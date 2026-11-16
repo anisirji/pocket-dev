@@ -106,7 +106,11 @@
 .chat-user-file { max-width: 100%; color: #a9c4ee; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .chat-assistant { min-width: 0; padding: 0 2px; line-height: 1.5; overflow-wrap: anywhere; }
-.chat-model { margin-top: 3px; color: #5c6577; font: 11px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-foot { display: flex; align-items: baseline; gap: 8px; margin-top: 3px; min-width: 0; }
+.chat-model { color: #5c6577; font: 11px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-time { color: #5c6577; font: 11px var(--mono); white-space: nowrap; flex: none; }
+.chat-time-user { display: block; margin-top: 4px; text-align: right; color: #7f93b5; }
+.chat-foot .chat-time { margin-left: auto; }
 .chat-md-p { margin: 0 0 8px; white-space: pre-wrap; }
 .chat-md-h { margin: 12px 0 6px; font-weight: 700; font-size: 15px; }
 .chat-assistant > :first-child { margin-top: 0; }
