@@ -77,7 +77,8 @@
         "Configure optional internet access from the computer’s Admin page.",
         "Keep the computer running; Pocket Dev does not wake sleeping hardware.",
         "Use the shared Local and Remote selector to copy or open the intended connection. Sharing an address does not grant a login.",
-        "To pair computers, open Connected computers in local Admin or phone Settings. Select My computer only for a computer you own, then Show QR on one and Scan QR on the other. Choose QR photo when the browser cannot use its camera. Both sides must select My computer for computer access; otherwise the connection is AI-only."
+        "To pair computers, open Connected computers in local Admin or phone Settings. Select My computer only for a computer you own, then Show QR on one and Scan QR on the other. Choose QR photo when the browser cannot use its camera. Both sides must select My computer for computer access; otherwise the connection is AI-only.",
+        "A room connects computers, not phones. Connected computers shows Not in a room, Hosting or Joined, with Create, Join and confirmed Leave actions. A host can transfer its room or explicitly end it for all members. On HTTP, Take QR photo uses the native photo chooser instead of a disabled live scanner."
       ],
       "troubleshooting": "Check the current address and private-network firewall rules. A Wi-Fi HTTP address supports live alerts, but browser push and phone microphone access require a supported secure context.",
       "video": null

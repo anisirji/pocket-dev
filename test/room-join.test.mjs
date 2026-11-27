@@ -70,9 +70,9 @@ test('join refuses a loopback host or loopback own address before any request, u
   const ownLoopback = await call('POST', 'join', { code: 'ABCD-EFGH', host: 'http://192.168.1.24:7777', addresses: ['http://localhost:7777'], level: 'admin' });
   assert.equal(ownLoopback.status, 400);
   assert.equal(ownLoopback.data.code, 'loopback');
-  // With the opt-in, the same host passes validation and fails only because nothing answers.
+  // With the opt-in, a different loopback endpoint passes validation and fails only because nothing answers.
   const open = local(t, { allowLoopback: true, urls: { lan: 'http://127.0.0.1:7777' } });
-  const r = await open.call('POST', 'join', { code: 'ABCD-EFGH', host: 'http://127.0.0.1:7777', level: 'admin' });
+  const r = await open.call('POST', 'join', { code: 'ABCD-EFGH', host: 'http://127.0.0.1:8888', level: 'admin' });
   assert.equal(r.status, 502);
 });
 

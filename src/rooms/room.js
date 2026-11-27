@@ -55,7 +55,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
   let accessResolver = null, keyResolver = null;
   const nonces = new Map();
   const invitations = new Map();
-  let joining = false;
+  let joining = false, ending = false;
   // Peers this device could not reach on its last try. Local only; the lastSeen age covers a device that stays silent.
   const unreachable = new Set();
   // A peer that has not answered for two intervals (plus a little slack for a slow answer) counts as offline.
@@ -170,6 +170,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
   }
 
   function invite(req, body = {}) {
+    if (ending) fail(409, 'This room is closing. Wait for it to finish.');
     if (joining) fail(409, 'A computer connection is already in progress. Try again when it finishes.');
     needHost();
     // Spent and expired codes are remembered for an hour so the joiner is told which it was.
@@ -184,6 +185,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
 
   // On the joining device: its owner picks the level and folders other room members get on this device.
   async function join(body, req) {
+    if (ending) fail(409, 'This room is closing. Wait for it to finish.');
     if (joining) fail(409, 'A computer connection is already in progress.');
     // Showing an invite creates a host with no peers. It must not prevent that
     // same computer from scanning the other computer's invite instead.
@@ -195,6 +197,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
       const code = text(body.code, 200) || fail(400, 'Give the join code.');
       const hostAddresses = addresses(Array.isArray(body.host) ? body.host : [body.host], { host: true });
       const self = { deviceId: data.deviceId, name: text(body.name) || os.hostname(), publicKey: data.identity.publicKey, addresses: addresses(body.addresses ?? myAddresses(req)), ...access(body) };
+      if (hostAddresses.some((address) => self.addresses.includes(address))) fail(400, 'This QR belongs to this computer. Show the QR on the other computer and scan that one.', 'same-computer');
       const hostSecret = secret();
       const r = await send({ addresses: hostAddresses }, 'accept', { code, hostSecret, ...self, connectionType: body.connectionType });
       if (r.status === 0) fail(502, `Could not reach the host at ${hostAddresses.join(' or ')}.`, 'unreachable');
@@ -240,6 +243,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
 
   // On the host: a device presents a join code. Public route, the code is the credential.
   async function accept(body) {
+    if (ending) fail(409, 'This room is closing. Ask for a new QR after it finishes.');
     if (joining) fail(409, 'A computer connection is already in progress. Try again when it finishes.');
     needHost();
     const key = hash(normalizeCode(body.code));
@@ -268,6 +272,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
   }
 
   async function leave() {
+    if (ending) fail(409, 'This room is closing. Wait for it to finish.');
     if (joining) fail(409, 'A computer connection is already in progress.');
     need();
     if (isHost()) {
@@ -280,6 +285,18 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
     const r = await send(host, 'notify', note);
     if (!arrived(r)) queue(host, note);
     return view();
+  }
+
+  async function end() {
+    needHost();
+    if (joining || ending) fail(409, 'A room change is already in progress.');
+    ending = true;
+    try {
+      for (const peer of [...data.room.members].filter((m) => m.deviceId !== data.deviceId)) {
+        if (data.room.members.some((m) => m.deviceId === peer.deviceId)) await kick({ deviceId: peer.deviceId });
+      }
+      drop(); return view();
+    } finally { ending = false; }
   }
 
   async function kick(body) {
@@ -301,6 +318,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
   }
 
   async function handover(body) {
+    if (ending || joining) fail(409, 'A room change is already in progress.');
     needHost();
     const target = data.room.members.find((m) => m.deviceId === body.deviceId);
     if (!target) fail(404, 'No such device in the room.');
@@ -550,7 +568,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
   return { handleApi, view, tick, members: () => data.room ? publicMembers() : [],
     signMessage: (message) => crypto.sign(null, Buffer.from(message), data.identity.privateKey).toString('base64'),
     verifyMessage: (id, message, signature) => { try { return typeof signature === 'string' && crypto.verify(null, Buffer.from(message), keyResolver?.(id) || data.room?.members.find((m) => m.deviceId === id)?.publicKey, Buffer.from(signature, 'base64')); } catch { return false; } },
-    create, invite, join, leave, kick, handover, devices, signRequest, legacyMembers, setLocalAccess,
+    create, invite, join, leave, end, kick, handover, devices, signRequest, legacyMembers, setLocalAccess,
     setAccessResolver: (resolve, keys) => { accessResolver = resolve; keyResolver = keys; },
     onPair: (fn) => pairHandlers.push(fn),
  isTrustedAdmin: (deviceId) => trustedAdmins().includes(deviceId), close: stopTimer, deviceId: () => data.deviceId, authPeerRequest, route, onDrop: (fn) => dropHandlers.push(fn),

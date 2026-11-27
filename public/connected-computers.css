@@ -39,3 +39,8 @@
 .cc .rs-body { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
 .cc-message { margin: 0; padding: 8px 16px; color: var(--ok, var(--text)); }
 .cc-message:empty { display: none; }
+.cc-room { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.cc-room > h3, .cc-room > p { width: 100%; margin: 0; }
+.cc-room select { max-width: 100%; }
+.cc .cc-filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.cc .cc-filters button[aria-pressed="false"] { background: var(--panel); border-color: var(--line); color: var(--text); }

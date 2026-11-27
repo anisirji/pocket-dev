@@ -28,6 +28,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
   let resourceController;
   const resources = new Map();
   const draft = { code: '', address: '' };
+  let leaveForm;
   const back = button('←', () => view === 'list' ? close() : showList(), 'rs-back'); back.setAttribute('aria-label', 'Back');
   head.append(back, title); root.append(head, error, message, body); document.body.append(root);
   const overlays = window.pocketDev?.overlays;
@@ -57,6 +58,55 @@ export function openConnectedComputers({ request = window.api } = {}) {
     } catch (err) { if (screen === root) error.textContent = err.message; }
   }
   function note(text) { return el('p', 'st-note', text); }
+  function currentRoom() {
+    if (state.room !== undefined) return state.room;
+    return state.pairing?.hostName ? { hostName: state.pairing.hostName, isHost: state.pairing.canShowQr, memberCount: state.computers.length } : null;
+  }
+  async function leaveRoom(continueJoining = false) {
+    stopScanner(); leaveForm?.remove();
+    const room = currentRoom();
+    if (!room) return;
+    const done = async () => { await refresh(); if (continueJoining) exchange(connectionType, 'scan'); else showList(); };
+    if (room.isHost && room.memberCount > 1) {
+      leaveForm = el('section', 'cc-room'); leaveForm.setAttribute('aria-label', 'Leave this room');
+      const next = el('select'); next.setAttribute('aria-label', 'Next room host');
+      for (const computer of state.computers.filter((c) => !c.self && c.online)) {
+        const option = el('option', null, computer.name); option.value = computer.deviceId; next.append(option);
+      }
+      leaveForm.append(el('h3', 'cc-title', 'Leave this room'), note('You host this room. Transfer it to another computer to keep the remaining connections, or end the room for everyone.'));
+      if (next.options.length) leaveForm.append(field('Keep the room on', next), button('Transfer and leave', () => run(async () => {
+        if (!await ask('Transfer the room to the selected computer and leave? This computer’s room access and shared AI sessions will stop.', 'Transfer and leave')) return;
+        await api('POST', '/api/connections/leave', { roomId: room.id, handoverTo: next.value, confirmed: true }); await done();
+      })));
+      else leaveForm.append(note('No other computer is online to take over the room.'));
+      leaveForm.append(button('End room and leave', () => run(async () => {
+        if (!await ask('End this room for all its computers? Their room connections and shared AI sessions will stop. Local files and personal chats stay on their computers.', 'End room')) return;
+        await api('POST', '/api/connections/leave', { roomId: room.id, endRoom: true, confirmed: true }); await done();
+      }), 'st-btn st-danger'), button('Cancel', () => leaveForm?.remove()));
+      body.prepend(leaveForm); leaveForm.scrollIntoView({ block: 'nearest' }); next.options.length ? next.focus() : leaveForm.querySelector('button')?.focus();
+      return;
+    }
+    if (!await ask('Leave this room? This computer’s room access and shared AI sessions will stop. Local files and personal chats stay on this computer.', 'Leave room')) return;
+    await api('POST', '/api/connections/leave', { roomId: room.id }); await done();
+  }
+  function roomPanel({ compact = false } = {}) {
+    const room = currentRoom(), panel = el('section', 'cc-room'); panel.setAttribute('aria-label', 'Computer room');
+    const openPairing = (mode) => enter('computer-connect', 'Connect computer', showList, () => exchange(connectionType, mode));
+    if (!room) {
+      panel.append(el('h3', 'cc-label', 'Not in a room'), note('Rooms connect computers. Logging in from a phone does not join a room.'));
+      if (!compact) panel.append(button('Create room', () => run(async () => { await api('POST', '/api/connections/create', {}); await refresh(); })), button('Join room', () => openPairing('scan')));
+    } else {
+      panel.append(el('h3', 'cc-label', `${room.hostName || 'This computer'}’s room`), note(`${room.isHost ? 'You host this room' : 'You joined this room'} · ${room.memberCount} ${room.memberCount === 1 ? 'computer' : 'computers'}`));
+      const actions = el('div', 'rs-row');
+      if (!compact) {
+        if (room.isHost) actions.append(button('Show room QR', () => openPairing('show')));
+        actions.append(button('Join another room', () => openPairing('scan')));
+      }
+      actions.append(button('Leave room', () => run(() => leaveRoom(compact)), 'st-btn st-danger'));
+      panel.append(actions, note('Room members are computers. Phones are logged-in devices.'));
+    }
+    return panel;
+  }
   function resourceRow(computer) {
     if (!computer.online || !computer.canOpen) return null;
     const row = el('small', 'cc-resources'); row.dataset.computerResources = computer.deviceId;
@@ -102,7 +152,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
     }
     if (!list.childElementCount) list.append(note(filter === 'all' ? 'Connect another computer to work across your devices or share AI.' : 'No computers in this group.'));
     const connect = button('Connect another computer', () => enter('computer-connect', 'Connect computer', showList, connectStep), 'st-primary');
-    body.replaceChildren(count, filters, list, connect);
+    body.replaceChildren(count, roomPanel(), filters, list, connect);
     if (state.computers.some((computer) => !computer.self && computer.needsApproval)) body.append(note('Existing connections need approval again to verify their identity. Saved chats and project copies remain on their original computers.'));
     refreshResources();
   }
@@ -172,10 +222,11 @@ export function openConnectedComputers({ request = window.api } = {}) {
     }), 'st-btn st-danger'));
   }
   function connectStep() { exchange(connectionType); }
-  function exchange(type) {
+  function exchange(type, initialMode = '') {
     stopScanner(); generation++; resourceController?.abort();
     message.textContent = ''; error.textContent = '';
     view = 'connect'; title.textContent = 'Connect computer';
+    const room = currentRoom(); let needsLeave = !!room && room.memberCount > 1, roomSummary;
     const own = el('input'); own.type = 'checkbox'; own.checked = type === 'personal';
     const ownership = field('My computer', own);
     const permissions = note('Off: connect for AI sharing only. On: both owners must select My computer to allow computer access.');
@@ -206,11 +257,16 @@ export function openConnectedComputers({ request = window.api } = {}) {
     async function showQr() {
       clear(); mode = 'show'; show.setAttribute('aria-pressed', 'true'); scan.setAttribute('aria-pressed', 'false');
       const ticket = pairingGeneration;
+      const known = new Set(state.computers.map((computer) => computer.deviceId));
       status.textContent = 'Creating connection QR…';
       try {
         const result = await api('POST', '/api/connections/invite', { connectionType });
         if (!valid() || ticket !== pairingGeneration) return;
         if (typeof result.svg !== 'string') throw new Error('Restart Pocket Dev on this computer to use the updated QR pairing.');
+        const fresh = await api('GET', '/api/connections');
+        if (!valid() || ticket !== pairingGeneration) return;
+        state = fresh; needsLeave = !!currentRoom() && currentRoom().memberCount > 1;
+        const nextRoom = roomPanel({ compact: true }); roomSummary.replaceWith(nextRoom); roomSummary = nextRoom;
         const qr = el('div', 'rs-qr cc-pair-qr'); qr.setAttribute('role', 'img'); qr.setAttribute('aria-label', 'One-time computer connection QR'); qr.innerHTML = result.svg;
         const expires = Date.now() + result.expiresInSeconds * 1000;
         const expiry = note(`One use · Expires at ${new Date(expires).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
@@ -227,7 +283,6 @@ export function openConnectedComputers({ request = window.api } = {}) {
           if (!valid() || ticket !== pairingGeneration) return;
           qr.replaceChildren(); expiry.textContent = 'QR expired. Choose New QR.';
         }, result.expiresInSeconds * 1000);
-        const known = new Set(state.computers.map((computer) => computer.deviceId));
         // Poll only while this QR is visible, so pairing finishes on both screens.
         const watch = async () => {
           if (!valid() || document.hidden || ticket !== pairingGeneration || Date.now() >= expires) return;
@@ -245,6 +300,11 @@ export function openConnectedComputers({ request = window.api } = {}) {
     }
     function scanQr() {
       clear(); mode = 'scan'; show.setAttribute('aria-pressed', 'false'); scan.setAttribute('aria-pressed', 'true');
+      if (needsLeave) {
+        status.textContent = 'This computer is already in the room shown above. To join a different room, leave this one first. To add a computer to this room, show its room QR instead.';
+        panel.append(button('Leave room and continue', () => run(() => leaveRoom(true))));
+        return;
+      }
       const support = cameraSupport({ isSecureContext: window.isSecureContext, hasCamera: !!navigator.mediaDevices?.getUserMedia, port: location.port });
       status.textContent = 'Scan the QR shown by the other computer. You can also choose a photo or screenshot.';
       const video = el('video', 'rs-video'); video.hidden = true; video.setAttribute('aria-label', 'Connection QR scanner');
@@ -261,18 +321,23 @@ export function openConnectedComputers({ request = window.api } = {}) {
           scanner = active;
         } catch (err) { video.hidden = true; throw new Error(cameraError(err)); }
       }), 'st-primary');
-      camera.disabled = !support.ok;
+      const captured = el('input'); captured.type = 'file'; captured.accept = 'image/*'; captured.setAttribute('capture', 'environment'); captured.hidden = true;
       const photo = el('input'); photo.type = 'file'; photo.accept = 'image/*'; photo.hidden = true;
-      photo.onchange = () => run(async () => {
-        const file = photo.files?.[0]; if (!file) return;
+      const readPhoto = (source) => run(async () => {
+        const file = source.files?.[0]; if (!file) return;
         stopScanner(); video.hidden = true; const ticket = pairingGeneration;
         const text = await decodePhoto(file);
         if (!valid() || ticket !== pairingGeneration) return;
         if (!text) throw new Error('No QR found. Choose a clear photo showing the whole QR.');
         await connect(text);
-      }).finally(() => { photo.value = ''; });
-      panel.append(video, camera, button('Choose QR photo', () => photo.click()), photo);
-      if (!support.ok) panel.append(note(window.isSecureContext ? support.text : 'On a Wi-Fi HTTP connection, choose a QR photo. Live camera scanning needs HTTPS or local Admin on the computer.'));
+      }).finally(() => { source.value = ''; });
+      photo.onchange = () => readPhoto(photo); captured.onchange = () => readPhoto(captured);
+      if (support.ok) panel.append(video, camera);
+      else {
+        panel.append(note(window.isSecureContext ? support.text : 'Live camera scanning is blocked on this HTTP address. Take a QR photo, choose a screenshot, or use local Admin on the computer.'),
+          button('Take QR photo', () => captured.click(), 'st-primary'));
+      }
+      panel.append(button('Choose QR photo', () => photo.click()), photo, captured);
     }
     const show = button('Show QR', () => run(showQr), 'st-primary');
     show.disabled = state.pairing?.canShowQr === false;
@@ -286,7 +351,15 @@ export function openConnectedComputers({ request = window.api } = {}) {
     const manual = el('details', 'cc-manual'); manual.append(el('summary', null, 'Enter connection details instead'),
       field('Connection details or code', received), field('Computer address (if entering only a code)', address),
       button('Connect', () => run(() => connect(received.value)), 'st-primary'));
-    body.replaceChildren(ownership, permissions, methods, status, panel, manual);
+    if (needsLeave) {
+      manual.prepend(note('Leave the current room before connecting to a different room.'));
+      manual.querySelector('button').onclick = () => run(() => leaveRoom(true));
+      manual.querySelector('button').textContent = 'Leave room and continue';
+    }
+    roomSummary = roomPanel({ compact: true });
+    body.replaceChildren(roomSummary, ownership, permissions, methods, status, panel, manual);
+    if (initialMode === 'show') run(showQr);
+    else if (initialMode === 'scan') scanQr();
   }
   function onKey(event) {
     if (hosted || screen !== root) return;

@@ -10,7 +10,7 @@ Free and open source. Runs on your computer. Your phone needs only a browser.
 
 [Website](https://www.theani.me/work/pocket-dev) · [All features](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURES.md) · [Setup](https://github.com/anisirji/pocket-dev/blob/main/docs/START_HERE.md) · [Validation](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md)
 
-> **Version 3.0.1:** planned features are implemented. Final manual stability testing remains pending. The npm badge identifies the currently published version. [Validation](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md) · [Release notes](https://github.com/anisirji/pocket-dev/blob/main/docs/RELEASE_3.0.md).
+> **Version 3.0.2 local preview:** planned features are implemented. Final manual stability testing remains pending. The npm badge identifies the currently published version. [Validation](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md) · [Release notes](https://github.com/anisirji/pocket-dev/blob/main/docs/RELEASE_3.0.md).
 
 ## Three reasons to use Pocket Dev
 

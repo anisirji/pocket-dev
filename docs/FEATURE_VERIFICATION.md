@@ -1,6 +1,6 @@
 # Version 3 feature verification
 
-**Implementation:** complete. **Final manual stability testing:** pending. **npm publication:** authorized by the owner. **Public GitHub release:** not requested.
+**Implementation:** complete. **Final manual stability testing:** pending. **npm publication:** not approved. **Public GitHub release:** not requested.
 
 This presentation refresh captures the actual shipping UI with isolated sample data. Screenshots and GIFs are evidence of the stated UI checks, not proof that every device, account or network is supported. Historical test results remain in [VALIDATION.md](VALIDATION.md); existing [release notes](RELEASE_3.0.md) are preserved.
 

@@ -1,0 +1,11 @@
+# Pocket Dev 3.0.2, local preview
+
+Not published to npm. This local fix follows the owner's report of an unclear room error and a disabled camera button.
+
+- Room status explicitly distinguishes not in a room, hosting and joined. Phones are logged-in devices; room members are computers.
+- Create a room, join another room or leave with confirmation. Hosts can transfer the room to an online member or explicitly end it for everyone. Ending requires confirmation and rejects new joins while closing. Stale confirmations cannot leave a different room.
+- A populated-room join shows the current room and a Leave and continue action before scanning; existing connections are not silently replaced.
+- HTTP pages offer Take QR photo and Choose QR photo without a disabled live-camera button. Live scanning still respects browser secure-context and camera-permission requirements. QR photos are decoded in the browser.
+- Scanning this computer's own QR produces a specific explanation. Showing a QR immediately updates the room status.
+
+The Mac browser checks exercise an actual insecure LAN origin, native photo-input attributes and real QR-image decoding, cancellation, create/join/leave/end and layouts at 320, 390 and 1280 pixels. API checks cover ownership, confirmed ending, host transfer and preserved state. See QR_PAIRING_UI_VALIDATION.md for the final run results and limits. Physical phone-camera interaction and the new room-control UI on Windows have not been certified by this local preview.

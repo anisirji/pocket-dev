@@ -2,7 +2,7 @@
 
 > Continue AI conversations across devices, share authorized AI capabilities and work on projects from one browser-based workspace.
 
-Target: 3.0.1, implemented; final manual stability testing pending. Verify the currently published npm version before updating. Node.js 22+. Exact package: @anisirji/pocket-dev. Start: pocket-dev start. No mobile app or required Pocket cloud account.
+Target: 3.0.2, implemented; final manual stability testing pending. Verify the currently published npm version before updating. Node.js 22+. Exact package: @anisirji/pocket-dev. Start: pocket-dev start. No mobile app or required Pocket cloud account.
 
 ## Canonical features
 

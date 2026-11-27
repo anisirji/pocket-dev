@@ -48,3 +48,37 @@ test('local Admin pairing retains origin and CSRF protection', async (t) => {
   assert.equal(foreign.status, 403);
   assert.equal(stored(a).room, null);
 });
+
+test('room state supports explicit create, safe leave and confirmed room ending', async (t) => {
+  const a = await startServer(t), b = await startServer(t);
+  assert.equal((await a.local('GET', '/api/connections')).data.room, null);
+  assert.equal((await a.local('POST', '/api/connections/create', {})).status, 200);
+  let state = (await a.local('GET', '/api/connections')).data;
+  assert.equal(state.room.isHost, true); assert.equal(state.room.memberCount, 1);
+  assert.equal((await a.local('POST', '/api/connections/leave', { roomId: 'previous-room' })).status, 409);
+  assert.equal((await a.local('GET', '/api/connections')).data.room.id, state.room.id);
+  assert.equal((await a.local('POST', '/api/connections/leave', {})).status, 200);
+  assert.equal((await a.local('GET', '/api/connections')).data.room, null);
+  const invite = (await a.local('POST', '/api/connections/invite', {})).data;
+  const self = await a.local('POST', '/api/connections/join', { host: a.base, code: invite.code });
+  assert.equal(self.status, 400); assert.match(self.data.error, /belongs to this computer/);
+  assert.equal((await b.local('POST', '/api/connections/join', { host: a.base, code: invite.code })).status, 200);
+  state = (await b.local('GET', '/api/connections')).data;
+  assert.equal(state.room.isHost, false); assert.equal(state.room.memberCount, 2);
+  assert.equal((await a.local('POST', '/api/connections/leave', { endRoom: true })).status, 400);
+  assert.equal((await b.local('POST', '/api/connections/leave', { endRoom: true, confirmed: true })).status, 403);
+  assert.equal((await a.local('GET', '/api/connections')).data.room.memberCount, 2);
+  assert.equal((await a.local('POST', '/api/connections/leave', { endRoom: true, confirmed: true })).status, 200);
+  for (const s of [a,b]) assert.equal((await s.local('GET', '/api/connections')).data.room, null);
+});
+
+test('a host can explicitly transfer its room before leaving', async (t) => {
+  const a = await startServer(t), b = await startServer(t);
+  const invite = (await a.local('POST', '/api/connections/invite', {})).data;
+  assert.equal((await b.local('POST', '/api/connections/join', { host: a.base, code: invite.code })).status, 200);
+  const bId = (await b.local('GET', '/api/connections')).data.deviceId;
+  assert.equal((await a.local('POST', '/api/connections/leave', { handoverTo: bId, confirmed: true })).status, 200);
+  assert.equal((await a.local('GET', '/api/connections')).data.room, null);
+  const state = (await b.local('GET', '/api/connections')).data;
+  assert.equal(state.room.isHost, true); assert.equal(state.room.memberCount, 1);
+});

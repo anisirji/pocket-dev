@@ -44,3 +44,5 @@ node bin/pocket-dev.js start
 Inspect any existing server first. Do not start a competing copy on the same ports or replace an installed service while work is active. Preserve the existing config and state. Run only the manual checks you intend to authorize, and keep sign-ins and system permission dialogs under your control.
 
 The documentation visuals use the real application with disposable sample data. They do not certify every device or provider. Read the [verification matrix](FEATURE_VERIFICATION.md) before approving a release.
+
+Local source preview **3.0.2** adds explicit room controls and an HTTP QR-photo fallback. It is not published to npm; the published package remains 3.0.1 until a further release is approved.

@@ -68,6 +68,8 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
     const shared = await available();
     const network = room.view?.().room;
     return { deviceId: room.deviceId(), migration: data.migration,
+      room: network ? { id: network.id, hostId: network.hostId, hostName: members().find((m) => m.deviceId === network.hostId)?.name || '',
+        isHost: network.hostId === room.deviceId(), memberCount: members().length } : null,
       pairing: { canShowQr: !network || network.hostId === room.deviceId(), hostName: members().find((m) => m.deviceId === network?.hostId)?.name || '' },
       computers: (members().length ? members() : [{ deviceId: room.deviceId(), name: os.hostname(), status: 'online', addresses: [] }]).map((m) => {
       const self = m.deviceId === room.deviceId(), local = grant(m.deviceId);
@@ -85,6 +87,7 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
       if (url.pathname === '/api/ai/providers' && req.method === 'GET' && req.roomPeer) return sendJson(res, 200, await directory(req.roomPeer.origin));
       if (!owner || req.roomPeer) return sendJson(res, 403, { error: 'Connection permissions must be approved on this computer.' });
       const [, , , id, action] = url.pathname.split('/');
+      if (req.method === 'POST' && id === 'create') return sendJson(res, 200, await room.create({}, req));
       if (req.method === 'POST' && id === 'invite') {
         const body = await readJson(req);
         if (!room.view().room) await room.create({}, req);
@@ -99,7 +102,19 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
         changed();
         return sendJson(res, 200, result);
       }
-      if (req.method === 'POST' && id === 'leave') return sendJson(res, 200, await room.leave());
+      if (req.method === 'POST' && id === 'leave') {
+        const body = await readJson(req);
+        if (body.roomId !== undefined && body.roomId !== room.view().room?.id) fail(409, 'The room changed. Review the current room before leaving.');
+        if (body.endRoom === true) {
+          if (body.confirmed !== true) fail(400, 'Confirm that ending this room disconnects its computers and shared AI sessions.');
+          if (room.view().room?.hostId !== room.deviceId()) fail(403, 'Only the room host can end this room.');
+          return sendJson(res, 200, await room.end());
+        } else if (body.handoverTo) {
+          if (body.confirmed !== true) fail(400, 'Confirm the room transfer before leaving.');
+          await room.handover({ deviceId: body.handoverTo });
+        }
+        return sendJson(res, 200, await room.leave());
+      }
       if (req.method === 'POST' && id === 'handover') return sendJson(res, 200, await room.handover(await readJson(req)));
       if (req.method === 'GET' && !id) return sendJson(res, 200, await summary());
       if (req.method === 'PATCH' && id === 'providers' && PROVIDERS.includes(action)) {

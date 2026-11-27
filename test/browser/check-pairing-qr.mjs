@@ -48,7 +48,7 @@ try {
     await guest.getByRole('button', { name: 'Connect another computer', exact: true }).click();
     await guest.getByRole('button', { name: 'Scan QR', exact: true }).click();
     const blank = await guest.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 100; c.getContext('2d').fillRect(0, 0, 100, 100); return c.toDataURL().split(',')[1]; });
-    await guest.locator('.cc input[type=file]').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(blank, 'base64') });
+    await guest.locator('.cc input[type=file]:not([capture])').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(blank, 'base64') });
     await until(async () => (await guest.locator('.cc .st-err').innerText()).includes('No QR found'));
     await noOverflow(guest);
     // Ownership choice survives going Back and entering the pairing screen again.
@@ -58,7 +58,7 @@ try {
       await guest.evaluate((text) => { window.BarcodeDetector = class { async detect() { return [{ rawValue: text }]; } }; }, inviteText);
       await guest.getByRole('button', { name: 'Use camera', exact: true }).click();
     } else {
-      await guest.locator('.cc input[type=file]').setInputFiles({ name: 'connection.png', mimeType: 'image/png', buffer: image });
+      await guest.locator('.cc input[type=file]:not([capture])').setInputFiles({ name: 'connection.png', mimeType: 'image/png', buffer: image });
     }
     await until(async () => await guest.locator('.cc-computer').count() === 2);
     await until(async () => await host.locator('.cc-computer').count() === 2);
