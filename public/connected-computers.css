@@ -1,4 +1,4 @@
-.cc .rs-body { width: min(100%, 720px); margin: 0 auto; box-sizing: border-box; }
+.cc .rs-body { width: min(100%, 720px); margin: 0 auto; box-sizing: border-box; grid-auto-rows: max-content; }
 .cc > .st-err { padding: 0 16px; }
 .cc > .st-err:empty { display: none; }
 .cc-summary { margin: 0; color: var(--muted); }
