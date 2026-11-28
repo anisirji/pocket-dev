@@ -39,20 +39,20 @@ async function start(name) {
 }
 try {
   const a=await start('A'),b=await start('B');
-  // Ownership choices must agree; showing a QR first must not block a later scan.
-  for(const [show,scan] of [['personal','personal'],['personal','external'],['external','personal'],['external','external']]) {
-    const invite=await a.call('POST','/api/connections/invite',{connectionType:show},true);assert.equal(invite.status,200);assert.match(invite.data.svg,/<svg/);assert.equal(new URL(invite.data.address).port,new URL(a.base).port);
-    assert.equal((await b.call('POST','/api/connections/invite',{connectionType:scan},true)).status,200);
+  // Pairing is AI-only until the host answers; showing a QR first must not block a later scan.
+  for(const run of [1,2]) {
+    const invite=await a.call('POST','/api/connections/invite',{},true);assert.equal(invite.status,200);assert.match(invite.data.svg,/<svg/);assert.equal(new URL(invite.data.address).port,new URL(a.base).port);
+    assert.equal((await b.call('POST','/api/connections/invite',{},true)).status,200);
     const before=fs.readFileSync(path.join(b.state,'room.json'),'utf8');
-    assert.equal((await b.call('POST','/api/connections/join',{code:'WRNG-WRNG',host:a.base,connectionType:scan})).status,403);
+    assert.equal((await b.call('POST','/api/connections/join',{code:'WRNG-WRNG',host:a.base})).status,403);
     assert.equal(fs.readFileSync(path.join(b.state,'room.json'),'utf8'),before);
-    const joined=await b.call('POST','/api/connections/join',{code:invite.data.code,host:a.base,connectionType:scan});assert.equal(joined.status,200);assert.equal(joined.data.callback.ok,true);
-    for(const s of [a,b]){const state=(await s.call('GET','/api/connections')).data;assert.equal(state.computers.find(c=>!c.self).computerAccess,show==='personal'&&scan==='personal');}
+    const joined=await b.call('POST','/api/connections/join',{code:invite.data.code,host:a.base});assert.equal(joined.status,200);assert.equal(joined.data.callback.ok,true);
+    for(const s of [a,b]){const state=(await s.call('GET','/api/connections')).data;assert.equal(state.computers.find(c=>!c.self).computerAccess,false);}
     assert.equal((await b.call('POST','/api/connections/join',{code:invite.data.code,host:a.base})).status,409);
     assert.equal((await b.call('POST','/api/connections/leave',{},true)).status,200);
     await until(async()=>(await a.call('GET','/api/connections')).data.computers.length===1,'leave preserves host');
   }
-  report.checks.push('four ownership combinations','empty-network recovery','invalid code preserves state','existing network protected','public port in QR','native callbacks in both directions');
+  report.checks.push('AI-only pairing','empty-network recovery','invalid code preserves state','existing network protected','public port in QR','native callbacks in both directions');
   const executable=[process.env['ProgramFiles(x86)'],process.env.ProgramFiles,process.env.LOCALAPPDATA].filter(Boolean).map(r=>path.join(r,'Microsoft','Edge','Application','msedge.exe')).find(fs.existsSync);assert.ok(executable);
   profile=path.join(work,'edge-profile');edge=spawn(executable,['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{windowsHide:true,stdio:'ignore'});
   const activePort=path.join(profile,'DevToolsActivePort');await until(()=>fs.existsSync(activePort),'Edge');
@@ -74,13 +74,11 @@ try {
   for(const width of [390,1280]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<700});
     await navigate(a.admin+'#devices');await click('#connectedComputersBtn');await clickText('Connect another computer');
-    await evaluate("const own=document.querySelector('.cc-field input[type=checkbox]');own.checked=true;own.dispatchEvent(new Event('change',{bubbles:true}))");
     await clickText('Show QR');await wait('.cc-pair-qr svg');
     await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
     const png=await send('Page.captureScreenshot',{format:'png'});const image=path.join(work,'connection.png');fs.writeFileSync(image,Buffer.from(png.data,'base64'));
     fs.writeFileSync(path.join(path.dirname(resultFile),`pairing-qr-windows-${width}.png`),Buffer.from(png.data,'base64'));
     await navigate(b.base);await click('#settingsBtn');await click('[data-category=computers]');await clickText('Connect another computer');
-    await evaluate("const own=document.querySelector('.cc-field input[type=checkbox]');own.checked=true;own.dispatchEvent(new Event('change',{bubbles:true}))");
     await clickText('Show QR');await wait('.cc-pair-qr svg');await clickText('Scan QR');await wait('.cc-manual summary');
     await click('.cc-manual summary');await wait('.cc-manual input');
     assert.equal(await evaluate("document.documentElement.scrollWidth>innerWidth || document.querySelector('.cc .rs-body').scrollWidth>document.querySelector('.cc .rs-body').clientWidth+1"),false);
@@ -89,7 +87,8 @@ try {
     await send('DOM.setFileInputFiles',{nodeId:input.nodeId,files:[image]});
     await until(async()=>{const error=await evaluate("document.querySelector('.cc .st-err')?.textContent || ''");if(error)throw new Error(error);return evaluate("document.querySelectorAll('.cc-computer').length===2");},'real QR photo pairing');
     assert.equal(await evaluate("document.querySelector('.cc-message').textContent"),'Computer connected.');
-    assert.equal((await b.call('GET','/api/connections')).data.computers.find(c=>!c.self).computerAccess,true);
+    assert.equal((await b.call('GET','/api/connections')).data.computers.find(c=>!c.self).computerAccess,false);
+    assert.equal((await a.call('GET','/api/connections')).data.computers.find(c=>!c.self).ownership,'ask');
     assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false);
     const done=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(path.dirname(resultFile),`pairing-done-windows-${width}.png`),Buffer.from(done.data,'base64'));
     report.screens.push({width,height:900,passed:true});

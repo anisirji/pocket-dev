@@ -21,16 +21,20 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
     // Legacy room access was implicitly granted to all members. Require fresh approval instead of trusting
     // identities that never had a public key. Existing collaborator project copies and history stay on disk.
   }
+  // Host side: computers that joined through this computer's QR or code and whose owner has not said whether they are theirs.
+  // Keyed by deviceId with the member's joinedAt, so an answer never applies to a later join of the same device.
+  data.ownershipQuestions ??= {};
   const changes = new Set();
   const members = () => room.members();
   const member = (id) => members().find((m) => m.deviceId === id && id !== room.deviceId());
   const persist = () => { fs.writeFileSync(`${file}.tmp`, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 }); fs.renameSync(`${file}.tmp`, file); };
   const connected = (id) => !!member(id) && data.grants[id]?.disconnected !== true;
   const grant = (id) => connected(id) ? data.grants[id] || none() : none();
+  const asking = (id) => !!member(id) && data.ownershipQuestions[id] === member(id).joinedAt;
   const allowed = (id, type) => Boolean(member(id) && supported().includes(type) && installed()[type] && data.providers[type] === true && grant(id).ai.includes(type));
   function announce() {
     room.setLocalAccess(Object.fromEntries(members().filter((m) => m.deviceId !== room.deviceId()).map((m) => [m.deviceId, {
-      computerAccess: grant(m.deviceId).computerAccess, ai: PROVIDERS.filter((type) => allowed(m.deviceId, type)),
+      computerAccess: grant(m.deviceId).computerAccess, ai: PROVIDERS.filter((type) => allowed(m.deviceId, type)), ...(asking(m.deviceId) && { ownershipPending: true }),
     }])));
   }
   const changed = () => { persist(); announce(); for (const fn of changes) fn(); };
@@ -38,15 +42,17 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
   room.onPair(({ deviceId }) => {
     const peer = member(deviceId);
     if (peer?.publicKey) data.grants[deviceId] = { ...none(), publicKey: peer.publicKey };
+    if (typeof peer?.joinedAt === 'number') data.ownershipQuestions[deviceId] = peer.joinedAt;
     changed();
   });
   room.onChange(() => {
     let removed = false;
     for (const id of Object.keys(data.grants)) if (!member(id)) { delete data.grants[id]; removed = true; }
+    for (const id of Object.keys(data.ownershipQuestions)) if (!asking(id)) { delete data.ownershipQuestions[id]; removed = true; }
     if (removed) persist();
     for (const fn of changes) fn();
   });
-  room.onDrop(() => { data.grants = {}; changed(); });
+  room.onDrop(() => { data.grants = {}; data.ownershipQuestions = {}; changed(); });
   persist();
 
   async function directory(origin) {
@@ -73,11 +79,12 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
       pairing: { canShowQr: !network || network.hostId === room.deviceId(), hostName: members().find((m) => m.deviceId === network?.hostId)?.name || '' },
       computers: (members().length ? members() : [{ deviceId: room.deviceId(), name: os.hostname(), status: 'online', addresses: [] }]).map((m) => {
       const self = m.deviceId === room.deviceId(), local = grant(m.deviceId);
-      const remote = m.access?.[room.deviceId()];
+      const remote = m.access?.[room.deviceId()], ask = asking(m.deviceId);
       return { deviceId: m.deviceId, name: m.name, self, online: m.status === 'online', transport: m.addresses?.some((a) => a.startsWith('https:')) ? 'internet' : 'wifi',
         connectionType: self || local.computerAccess || remote?.computerAccess ? 'personal' : 'external',
         computerAccess: local.computerAccess, disconnected: data.grants[m.deviceId]?.disconnected === true,
-        needsApproval: data.migration?.legacyDeviceIds?.includes(m.deviceId) && !local.computerAccess,
+        ownership: ask ? 'ask' : connected(m.deviceId) && remote?.ownershipPending === true ? 'waiting' : null, joinedAt: m.joinedAt,
+        needsApproval: !self && connected(m.deviceId) && !local.computerAccess && !ask,
         canOpen: self || (connected(m.deviceId) && remote?.computerAccess === true),
         sharing: local.ai, receiving: shared.filter((p) => p.deviceId === m.deviceId).map((p) => p.type) };
     }), providers: Object.fromEntries(PROVIDERS.map((type) => [type, { installed: !!installed()[type], enabled: data.providers[type] === true, supported: supported().includes(type) }])), shared };
@@ -127,18 +134,22 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
         data.grants[id] = { ...none(), publicKey: data.grants[id]?.publicKey || member(id).publicKey }; changed();
         return sendJson(res, 200, { connected: true });
       }
-      if (req.method === 'PATCH' && member(id)) {
+      if (req.method === 'PATCH' && id && !action) {
+        if (!member(id)) fail(404, 'That computer is no longer connected.');
         const body = await readJson(req), peer = member(id), prev = grant(id);
+        if (body.joinedAt !== undefined && body.joinedAt !== peer.joinedAt) fail(409, 'That computer connected again since this question. Review it again.');
         if (body.computerAccess !== undefined && typeof body.computerAccess !== 'boolean') fail(400, 'Invalid computer access.');
         if (body.computerAccess === true && body.confirmOwnership !== true) fail(400, 'Confirm that you own this computer before approving access.');
         if (body.ai !== undefined && (!Array.isArray(body.ai) || body.ai.some((type) => !PROVIDERS.includes(type)))) fail(400, 'Choose installed AI providers.');
         if (!peer.publicKey) fail(409, 'Reconnect this computer to verify its identity before granting access.');
         data.grants[id] = { computerAccess: body.computerAccess ?? prev.computerAccess, ai: [...new Set(body.ai ?? prev.ai)], publicKey: prev.publicKey || peer.publicKey };
+        if (body.computerAccess !== undefined) delete data.ownershipQuestions[id];
         changed();
         return sendJson(res, 200, { ...data.grants[id], publicKey: undefined });
       }
       if (req.method === 'DELETE' && member(id)) {
-        data.grants[id] = { ...none(), disconnected: true, publicKey: data.grants[id]?.publicKey || member(id).publicKey }; changed();
+        data.grants[id] = { ...none(), disconnected: true, publicKey: data.grants[id]?.publicKey || member(id).publicKey };
+        delete data.ownershipQuestions[id]; changed();
         return sendJson(res, 200, { disconnected: true });
       }
       return sendJson(res, 404, { error: 'Not found' });
