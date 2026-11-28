@@ -20,11 +20,11 @@ async function device(t) {
   s.to = (target, method, url, body) => s.call(method, `/m/${target.id}${url}`, body);
   return s;
 }
-async function pair(t, type = 'external') {
+async function pair(t) {
   const a = await device(t), b = await device(t);
-  const invite = await a.call('POST', '/api/connections/invite', { connectionType: type });
+  const invite = await a.call('POST', '/api/connections/invite', {});
   assert.equal(invite.status, 200, JSON.stringify(invite.data));
-  const joined = await b.call('POST', '/api/connections/join', { code: invite.data.code, host: a.base, name: 'Workspace B', connectionType: type, addresses: [b.base] });
+  const joined = await b.call('POST', '/api/connections/join', { code: invite.data.code, host: a.base, name: 'Workspace B', addresses: [b.base] });
   assert.equal(joined.status, 200, JSON.stringify(joined.data));
   return { a, b };
 }
@@ -48,12 +48,13 @@ test('membership gives neither computer access nor provider access; only target 
   assert.equal((await b.to(a, 'GET', '/api/files/places')).status, 403);
 });
 
-test('personal pairing explicitly grants only the paired computers; later members do not inherit access', async (t) => {
-  const { a, b } = await pair(t, 'personal');
+test('ownership approved on each computer grants only the paired computers; later members do not inherit access', async (t) => {
+  const { a, b } = await pair(t);
+  for (const [target, peer] of [[a, b], [b, a]]) assert.equal((await target.call('PATCH', `/api/connections/${peer.id}`, { computerAccess: true, confirmOwnership: true })).status, 200);
   assert.equal((await b.to(a, 'GET', '/api/files/places')).status, 200);
   assert.equal((await a.to(b, 'GET', '/api/files/places')).status, 200);
   const c = await device(t);
-  const invite = (await a.call('POST', '/api/connections/invite', { connectionType: 'external' })).data;
+  const invite = (await a.call('POST', '/api/connections/invite', {})).data;
   assert.equal((await c.call('POST', '/api/connections/join', { host: a.base, code: invite.code, addresses: [c.base] })).status, 200);
   await until(async () => (await b.call('GET', '/api/room')).data.room.members.length === 3);
   assert.equal((await c.to(b, 'GET', '/api/files/places')).status, 403);
@@ -135,7 +136,8 @@ test('workspace file tools reject traversal, symlinks, secrets, and require appr
 });
 
 test('room host cannot impersonate a trusted computer using its relay credentials', async (t) => {
-  const { a, b } = await pair(t, 'personal');
+  const { a, b } = await pair(t);
+  assert.equal((await a.call('PATCH', `/api/connections/${b.id}`, { computerAccess: true, confirmOwnership: true })).status, 200);
   const held = JSON.parse(fs.readFileSync(path.join(b.stateDir, 'room.json'), 'utf8'));
   const headers = { 'x-room-id': held.room.id, 'x-room-sender': b.id, 'x-room-from': b.id, 'x-room-secret': held.room.memberSecret, 'x-connection-target': a.id,
     'x-connection-time': String(Date.now()), 'x-connection-nonce': crypto.randomBytes(16).toString('hex'), 'x-connection-signature': 'forged' };
@@ -147,7 +149,7 @@ test('the real SDK MCP bridge reads and writes on the consumer and never on the 
   const a = await startServer(t, { env: { POCKET_DEV_CLAUDE: remoteFake, POCKET_DEV_ROOM_PING_MS: '200' } });
   a.cookie = (await a.login()).cookie; a.call = (m, u, body) => a.request(m, u, { cookie: a.cookie, body }); a.id = (await a.call('GET', '/api/room')).data.deviceId;
   const b = await device(t);
-  const invite = (await a.call('POST', '/api/connections/invite', { connectionType: 'external' })).data;
+  const invite = (await a.call('POST', '/api/connections/invite', {})).data;
   await b.call('POST', '/api/connections/join', { host: a.base, code: invite.code, addresses: [b.base] }); await share(a, b);
   fs.writeFileSync(path.join(a.home, 'identity.txt'), 'PROVIDER PRIVATE');
   fs.writeFileSync(path.join(b.home, 'identity.txt'), 'WORKSPACE CONTENT');

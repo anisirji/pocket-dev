@@ -15,8 +15,9 @@ try {
   fs.mkdirSync(projectA); fs.mkdirSync(projectB); fs.mkdirSync(path.join(b.home, '.hidden-project'));
   execFileSync('git', ['init', '-q', projectA]);
   for (const name of ['AstraTech', 'BeSafe', 'CollageMate', 'Projects', 'ScoreSense', ...Array.from({ length: 24 }, (_, i) => `project-${String(i).padStart(2, '0')}`)]) fs.mkdirSync(path.join(b.home, name));
-  const invite = (await a.call('POST', '/api/connections/invite', { connectionType: 'personal' })).data;
-  assert.equal((await b.call('POST', '/api/connections/join', { host: a.base, code: invite.code, addresses: [b.base], connectionType: 'personal', name: 'Workspace computer' })).status, 200);
+  const invite = (await a.call('POST', '/api/connections/invite', {})).data;
+  assert.equal((await b.call('POST', '/api/connections/join', { host: a.base, code: invite.code, addresses: [b.base], name: 'Workspace computer' })).status, 200);
+  assert.equal((await b.call('PATCH', `/api/connections/${a.id}`, { computerAccess: true, confirmOwnership: true })).status, 200);
   await until(async () => (await a.call('GET', '/api/room/devices')).data.devices.some((d) => d.deviceId === b.id && d.rank === 'admin'));
   browser = await chromium.launch({ ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }) });
   for (const width of [390, 1280]) {

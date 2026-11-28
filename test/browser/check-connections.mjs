@@ -13,7 +13,7 @@ try {
   const logins = await Promise.all([a.login(), b.login()]);
   const call = (s, method, url, body) => s.request(method, url, { cookie: logins[s === a ? 0 : 1].cookie, body });
   const aId = (await call(a, 'GET', '/api/room')).data.deviceId, bId = (await call(b, 'GET', '/api/room')).data.deviceId;
-  const invite = (await call(a, 'POST', '/api/connections/invite', { connectionType: 'external' })).data;
+  const invite = (await call(a, 'POST', '/api/connections/invite', {})).data;
   await call(b, 'POST', '/api/connections/join', { host: a.base, code: invite.code, name: 'Workspace laptop', addresses: [b.base] });
   await call(a, 'PATCH', `/api/connections/${bId}`, { ai: ['claude'] });
   await call(a, 'PATCH', '/api/connections/providers/claude', { enabled: true });

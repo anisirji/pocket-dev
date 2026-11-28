@@ -20,7 +20,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
   const head = el('header', 'rs-head'), title = el('h2', null, 'Connected computers');
   const body = el('div', 'rs-body'), error = el('p', 'st-err'); error.setAttribute('role', 'alert');
   const message = el('p', 'cc-message'); message.setAttribute('role', 'status');
-  let state, view = 'list', selected, filter = 'all', working = false, generation = 0, connectionType = 'external';
+  let state, view = 'list', selected, filter = 'all', working = false, generation = 0;
   let pairingGeneration = 0, scanner, cameraRequest;
   const pairingTimers = new Set();
   const later = (fn, ms) => { const id = setTimeout(() => { pairingTimers.delete(id); fn(); }, ms); pairingTimers.add(id); return id; };
@@ -66,7 +66,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
     stopScanner(); leaveForm?.remove();
     const room = currentRoom();
     if (!room) return;
-    const done = async () => { await refresh(); if (continueJoining) exchange(connectionType, 'scan'); else showList(); };
+    const done = async () => { await refresh(); if (continueJoining) exchange('scan'); else showList(); };
     if (room.isHost && room.memberCount > 1) {
       leaveForm = el('section', 'cc-room'); leaveForm.setAttribute('aria-label', 'Leave this room');
       const next = el('select'); next.setAttribute('aria-label', 'Next room host');
@@ -91,7 +91,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
   }
   function roomPanel({ compact = false } = {}) {
     const room = currentRoom(), panel = el('section', 'cc-room'); panel.setAttribute('aria-label', 'Computer room');
-    const openPairing = (mode) => enter('computer-connect', 'Connect computer', showList, () => exchange(connectionType, mode));
+    const openPairing = (mode) => enter('computer-connect', 'Connect computer', showList, () => exchange(mode));
     if (!room) {
       panel.append(el('h3', 'cc-label', 'Not in a room'), note('Rooms connect computers. Logging in from a phone does not join a room.'));
       if (!compact) panel.append(button('Create room', () => run(async () => { await api('POST', '/api/connections/create', {}); await refresh(); })), button('Join room', () => openPairing('scan')));
@@ -221,15 +221,12 @@ export function openConnectedComputers({ request = window.api } = {}) {
       if (hosted) window.pocketDevSettings.back(); else showList();
     }), 'st-btn st-danger'));
   }
-  function connectStep() { exchange(connectionType); }
-  function exchange(type, initialMode = '') {
+  function connectStep() { exchange(); }
+  function exchange(initialMode = '') {
     stopScanner(); generation++; resourceController?.abort();
     message.textContent = ''; error.textContent = '';
     view = 'connect'; title.textContent = 'Connect computer';
     const room = currentRoom(); let needsLeave = !!room && room.memberCount > 1, roomSummary;
-    const own = el('input'); own.type = 'checkbox'; own.checked = type === 'personal';
-    const ownership = field('My computer', own);
-    const permissions = note('Off: connect for AI sharing only. On: both owners must select My computer to allow computer access.');
     const methods = el('div', 'cc-filters'); methods.setAttribute('role', 'group'); methods.setAttribute('aria-label', 'Pair computers');
     const panel = el('div', 'cc-pair-panel');
     const received = input('Paste connection details'), address = input('Computer address');
@@ -237,14 +234,14 @@ export function openConnectedComputers({ request = window.api } = {}) {
     received.oninput = () => { draft.code = received.value; };
     address.oninput = () => { draft.address = address.value; };
     const status = note('Show a QR here and scan it from the other computer’s Admin or phone Settings.'); status.setAttribute('role', 'status');
-    let mode = '', invitationTimer;
+    let invitationTimer;
     const valid = () => screen === root && view === 'connect' && panel.isConnected;
     const clear = () => { stopScanner(); clearTimeout(invitationTimer); panel.replaceChildren(); error.textContent = ''; };
     async function connect(text) {
       const parsed = parseInvite(text);
       const host = parsed.host || hostAddress(address.value.trim());
       if (!isCode(parsed.code) || !host) throw new Error('Scan a Pocket Dev computer QR, or paste its connection details.');
-      const result = await api('POST', '/api/connections/join', { code: parsed.code, host, connectionType });
+      const result = await api('POST', '/api/connections/join', { code: parsed.code, host });
       if (!valid()) return;
       clear(); await refresh();
       if (result.callback?.ok === false) {
@@ -255,12 +252,12 @@ export function openConnectedComputers({ request = window.api } = {}) {
       }
     }
     async function showQr() {
-      clear(); mode = 'show'; show.setAttribute('aria-pressed', 'true'); scan.setAttribute('aria-pressed', 'false');
+      clear(); show.setAttribute('aria-pressed', 'true'); scan.setAttribute('aria-pressed', 'false');
       const ticket = pairingGeneration;
       const known = new Set(state.computers.map((computer) => computer.deviceId));
       status.textContent = 'Creating connection QR…';
       try {
-        const result = await api('POST', '/api/connections/invite', { connectionType });
+        const result = await api('POST', '/api/connections/invite', {});
         if (!valid() || ticket !== pairingGeneration) return;
         if (typeof result.svg !== 'string') throw new Error('Restart Pocket Dev on this computer to use the updated QR pairing.');
         const fresh = await api('GET', '/api/connections');
@@ -299,7 +296,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
       } catch (err) { if (valid() && ticket === pairingGeneration) { status.textContent = ''; throw err; } }
     }
     function scanQr() {
-      clear(); mode = 'scan'; show.setAttribute('aria-pressed', 'false'); scan.setAttribute('aria-pressed', 'true');
+      clear(); show.setAttribute('aria-pressed', 'false'); scan.setAttribute('aria-pressed', 'true');
       if (needsLeave) {
         status.textContent = 'This computer is already in the room shown above. To join a different room, leave this one first. To add a computer to this room, show its room QR instead.';
         panel.append(button('Leave room and continue', () => run(() => leaveRoom(true))));
@@ -344,10 +341,6 @@ export function openConnectedComputers({ request = window.api } = {}) {
     if (show.disabled) status.textContent = `To add another computer, show the QR from ${state.pairing.hostName || 'your network’s first computer'} and scan it on the new computer. Your existing connections stay connected.`;
     const scan = button('Scan QR', scanQr);
     methods.append(show, scan);
-    own.onchange = () => {
-      connectionType = own.checked ? 'personal' : 'external';
-      if (mode === 'show') run(showQr);
-    };
     const manual = el('details', 'cc-manual'); manual.append(el('summary', null, 'Enter connection details instead'),
       field('Connection details or code', received), field('Computer address (if entering only a code)', address),
       button('Connect', () => run(() => connect(received.value)), 'st-primary'));
@@ -357,7 +350,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
       manual.querySelector('button').textContent = 'Leave room and continue';
     }
     roomSummary = roomPanel({ compact: true });
-    body.replaceChildren(roomSummary, ownership, permissions, methods, status, panel, manual);
+    body.replaceChildren(roomSummary, methods, status, panel, manual);
     if (initialMode === 'show') run(showQr);
     else if (initialMode === 'scan') scanQr();
   }
@@ -381,10 +374,6 @@ export function openConnectedComputers({ request = window.api } = {}) {
       if (computer) enter('computer-detail', computer.name, showList, () => details(id), id);
     });
     window.pocketDevSettings.registerRoute('computer-connect', () => enter('computer-connect', 'Connect computer', showList, connectStep));
-    window.pocketDevSettings.registerRoute('computer-code', (type) => {
-      connectionType = type === 'external' ? 'external' : 'personal';
-      enter('computer-code', 'Connect computer', connectStep, () => exchange(connectionType), connectionType);
-    });
   }
   showList(); const ready = refresh(); if (!hosted) back.focus();
   return ready;

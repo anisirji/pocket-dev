@@ -169,7 +169,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
     return view();
   }
 
-  function invite(req, body = {}) {
+  function invite(req) {
     if (ending) fail(409, 'This room is closing. Wait for it to finish.');
     if (joining) fail(409, 'A computer connection is already in progress. Try again when it finishes.');
     needHost();
@@ -179,7 +179,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
     if (!reachable.length) reachable.push(...me().addresses.filter((a) => allowLoopback() || !loopbackIn(a)));
     if (!reachable.length) fail(409, NO_ADDRESS, 'no-address');
     const code = newCode();
-    invitations.set(hash(code), { expiresAt: now() + INVITE_MS, personal: body.connectionType === 'personal' });
+    invitations.set(hash(code), { expiresAt: now() + INVITE_MS });
     return { code: formatCode(code), expiresInSeconds: INVITE_MS / 1000, roomId: data.room.id, addresses: reachable, address: reachable[0], invite: inviteLine(reachable[0], code) };
   }
 
@@ -199,7 +199,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
       const self = { deviceId: data.deviceId, name: text(body.name) || os.hostname(), publicKey: data.identity.publicKey, addresses: addresses(body.addresses ?? myAddresses(req)), ...access(body) };
       if (hostAddresses.some((address) => self.addresses.includes(address))) fail(400, 'This QR belongs to this computer. Show the QR on the other computer and scan that one.', 'same-computer');
       const hostSecret = secret();
-      const r = await send({ addresses: hostAddresses }, 'accept', { code, hostSecret, ...self, connectionType: body.connectionType });
+      const r = await send({ addresses: hostAddresses }, 'accept', { code, hostSecret, ...self });
       if (r.status === 0) fail(502, `Could not reach the host at ${hostAddresses.join(' or ')}.`, 'unreachable');
       if (r.status !== 200) fail(r.status, r.body.error || 'The host did not accept the code.', r.body.code);
       const { roomId, hostId, memberSecret, members, revoked } = r.body;
@@ -211,7 +211,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
       // The host now calls this device back. A device the host cannot reach is in the room but cut off, so say so.
       const host = hostName();
       const check = await send(host, 'ping', { roomId, from: data.deviceId, secret: memberSecret, check: true });
-      return { ...view(), pairing: { deviceId: hostId, personal: body.connectionType === 'personal' && r.body.personal === true }, callback: check.body.callback ?? { ok: false, address: self.addresses[0], tried: self.addresses, error: 'The host did not answer the check.' } };
+      return { ...view(), pairing: { deviceId: hostId }, callback: check.body.callback ?? { ok: false, address: self.addresses[0], tried: self.addresses, error: 'The host did not answer the check.' } };
     } finally { joining = false; }
   }
 
@@ -266,9 +266,8 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
     announce(deviceId);
 
     changed();
-    const personal = entry.personal === true && body.connectionType === 'personal';
-    for (const fn of pairHandlers) fn({ deviceId, personal });
-    return { personal, roomId: data.room.id, hostId: data.room.hostId, memberSecret, members: publicMembers(), revoked: data.room.revoked };
+    for (const fn of pairHandlers) fn({ deviceId });
+    return { roomId: data.room.id, hostId: data.room.hostId, memberSecret, members: publicMembers(), revoked: data.room.revoked };
   }
 
   async function leave() {
@@ -542,7 +541,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
       const routes = {
         'GET ': async () => ({ ...(url.searchParams.get('live') ? await live() : view()), advertised: myAddresses(req), allowLoopback: allowLoopback() }),
         'GET devices': () => devices(url.searchParams.get('live')),
-        'POST create': () => create(body, req), 'POST invite': () => invite(req, body), 'POST join': () => join(body, req), 'POST leave': leave, 'POST address': () => setAddress(body, req),
+        'POST create': () => create(body, req), 'POST invite': () => invite(req), 'POST join': () => join(body, req), 'POST leave': leave, 'POST address': () => setAddress(body, req),
         'POST kick': () => kick(body), 'POST handover': () => handover(body),
         'POST ping': () => ping(body), 'POST accept': () => accept(body), 'POST notify': () => notify(body),
       };

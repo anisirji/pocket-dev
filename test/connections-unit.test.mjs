@@ -32,7 +32,7 @@ function fixture(t) {
     return result;
   };
   return { stateDir, room, connections, call, publicKey, resolver: (id) => resolver(id), pin: (id) => keyResolver(id),
-    advertised: () => advertised, pair: (personal) => pair.forEach((fn) => fn({ deviceId: 'bbbb', personal })),
+    advertised: () => advertised, pair: () => pair.forEach((fn) => fn({ deviceId: 'bbbb' })),
     remove: () => { members = members.slice(0, 1); listeners.forEach((fn) => fn()); } };
 }
 
@@ -78,14 +78,12 @@ test('disconnect revokes access and provider sessions; reconnect restores no pre
   assert.equal(JSON.parse(fs.readFileSync(path.join(f.stateDir, 'connections.json'))).grants.bbbb, undefined);
 });
 
-test('personal pairing is specific to the peer and pins its identity; external pairing grants no computer access', (t) => {
+test('a fresh pairing pins the peer identity and grants no computer access', (t) => {
   const f = fixture(t);
-  f.pair(false);
+  f.pair();
   assert.equal(f.resolver('bbbb').computerAccess, false);
   assert.equal(f.pin('bbbb'), f.publicKey);
-  f.pair(true);
-  assert.equal(f.resolver('bbbb').computerAccess, true);
-  assert.equal(f.resolver('cccc').computerAccess, false);
+  assert.equal(f.advertised().bbbb.computerAccess, false);
 });
 
 function identities() {
@@ -176,14 +174,12 @@ test('real Room pairing signs identities end to end without granting transitive 
   };
   const a = make('host'), b = make('personal'), c = make('external');
   await a.room.create({ addresses: [a.address] });
-  const personal = a.room.invite({}, { connectionType: 'personal' });
-  await b.call('POST', '/api/connections/join', { code: personal.code, host: a.address, addresses: [b.address], connectionType: 'personal' });
-  assert.equal(a.connections.grant(b.room.deviceId()).computerAccess, true);
-  assert.equal(b.connections.grant(a.room.deviceId()).computerAccess, true);
-  const external = a.room.invite({}, { connectionType: 'external' });
-  await c.call('POST', '/api/connections/join', { code: external.code, host: a.address, addresses: [c.address], connectionType: 'personal' });
+  await b.call('POST', '/api/connections/join', { code: a.room.invite({}).code, host: a.address, addresses: [b.address] });
+  await a.call('PATCH', `/api/connections/${b.room.deviceId()}`, { computerAccess: true, confirmOwnership: true });
+  await b.call('PATCH', `/api/connections/${a.room.deviceId()}`, { computerAccess: true, confirmOwnership: true });
+  await c.call('POST', '/api/connections/join', { code: a.room.invite({}).code, host: a.address, addresses: [c.address], connectionType: 'personal' });
   await b.room.tick();
-  assert.equal(a.connections.grant(c.room.deviceId()).computerAccess, false, 'joiner cannot promote an external invitation');
+  assert.equal(a.connections.grant(c.room.deviceId()).computerAccess, false, 'a stale connectionType flag from a joiner grants nothing');
   assert.equal(b.connections.grant(c.room.deviceId()).computerAccess, false, 'personal trust does not extend to new members');
   const route = b.room.route(a.room.deviceId());
   const headers = { 'x-room-id': route.roomId, 'x-room-sender': route.sender, 'x-room-secret': route.secret, 'x-room-from': b.room.deviceId(),

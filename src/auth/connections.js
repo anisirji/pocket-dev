@@ -35,9 +35,9 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
   }
   const changed = () => { persist(); announce(); for (const fn of changes) fn(); };
   room.setAccessResolver(grant, (id) => data.grants[id]?.publicKey);
-  room.onPair(({ deviceId, personal }) => {
+  room.onPair(({ deviceId }) => {
     const peer = member(deviceId);
-    if (peer?.publicKey) data.grants[deviceId] = { ...none(), computerAccess: personal === true, publicKey: peer.publicKey };
+    if (peer?.publicKey) data.grants[deviceId] = { ...none(), publicKey: peer.publicKey };
     changed();
   });
   room.onChange(() => {
@@ -89,16 +89,15 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
       const [, , , id, action] = url.pathname.split('/');
       if (req.method === 'POST' && id === 'create') return sendJson(res, 200, await room.create({}, req));
       if (req.method === 'POST' && id === 'invite') {
-        const body = await readJson(req);
         if (!room.view().room) await room.create({}, req);
-        const invitation = room.invite(req, body);
+        const invitation = room.invite(req);
         return sendJson(res, 200, { ...invitation, svg: await svgQr(invitation.invite) });
       }
       if (req.method === 'POST' && id === 'join') {
         const body = await readJson(req);
         const result = await room.join(body, req);
         const peer = member(result.pairing.deviceId);
-        if (peer?.publicKey) data.grants[peer.deviceId] = { ...none(), computerAccess: result.pairing.personal, publicKey: peer.publicKey };
+        if (peer?.publicKey) data.grants[peer.deviceId] = { ...none(), publicKey: peer.publicKey };
         changed();
         return sendJson(res, 200, result);
       }

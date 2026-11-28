@@ -112,7 +112,7 @@ try {
     const b=await startServer(t,{env:{POCKET_DEV_CLAUDE:fake,POCKET_DEV_ROOM_PING_MS:'200'}});b.demo=b.home;
     const bCookie=(await b.login()).cookie;const bc=(method,url,body)=>b.request(method,url,{cookie:bCookie,body});
     const aId=(await call('GET','/api/room')).data.deviceId;const bId=(await bc('GET','/api/room')).data.deviceId;
-    const invite=(await call('POST','/api/connections/invite',{connectionType:'external'})).data;
+    const invite=(await call('POST','/api/connections/invite',{})).data;
     assert.equal((await bc('POST','/api/connections/join',{host:a.base,code:invite.code,name:'Demo workspace',addresses:[b.base]})).status,200);
     await call('PATCH',`/api/connections/${bId}`,{ai:['claude']});await call('PATCH','/api/connections/providers/claude',{enabled:true});
     await until(async()=> (await bc('GET','/api/connections')).data.computers.some(c=>c.deviceId===aId),15000);
