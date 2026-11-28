@@ -36,6 +36,7 @@ const FILES = {
   '/room.css': ['room.css', 'text/css; charset=utf-8'],
   '/room-invite.js': ['room-invite.js', 'text/javascript; charset=utf-8'],
   '/room-scan.js': ['room-scan.js', 'text/javascript; charset=utf-8'],
+  '/code-boxes.js': ['code-boxes.js', 'text/javascript; charset=utf-8'],
   '/vendor/jsqr/jsQR.js': ['vendor/jsqr/jsQR.js', 'text/javascript; charset=utf-8'],
   '/feature-guides.js': ['feature-guides.js', 'text/javascript; charset=utf-8'],
   '/feature-guides.css': ['feature-guides.css', 'text/css; charset=utf-8'],
