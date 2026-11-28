@@ -84,6 +84,7 @@ test('a fresh pairing pins the peer identity and grants no computer access', (t)
   assert.equal(f.resolver('bbbb').computerAccess, false);
   assert.equal(f.pin('bbbb'), f.publicKey);
   assert.equal(f.advertised().bbbb.computerAccess, false);
+  assert.equal(f.advertised().bbbb.ownershipPending, undefined, 'no question without a recorded join');
 });
 
 function identities() {

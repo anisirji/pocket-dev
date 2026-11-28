@@ -30,7 +30,7 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
   const persist = () => { fs.writeFileSync(`${file}.tmp`, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 }); fs.renameSync(`${file}.tmp`, file); };
   const connected = (id) => !!member(id) && data.grants[id]?.disconnected !== true;
   const grant = (id) => connected(id) ? data.grants[id] || none() : none();
-  const asking = (id) => !!member(id) && data.ownershipQuestions[id] === member(id).joinedAt;
+  const asking = (id) => { const at = member(id)?.joinedAt; return typeof at === 'number' && data.ownershipQuestions[id] === at; };
   const allowed = (id, type) => Boolean(member(id) && supported().includes(type) && installed()[type] && data.providers[type] === true && grant(id).ai.includes(type));
   function announce() {
     room.setLocalAccess(Object.fromEntries(members().filter((m) => m.deviceId !== room.deviceId()).map((m) => [m.deviceId, {
