@@ -108,6 +108,9 @@ try {
     await guest.getByText(/^Waiting for .+ to confirm…$/).waitFor();
     assert.equal(await guest.locator('.cc-ask-title').count(), 0, 'the joiner is never asked');
     assert.equal(await guest.getByRole('button', { name: 'Yes, it’s mine' }).count(), 0);
+    await guest.getByRole('button', { name: 'Connect another computer', exact: true }).focus();
+    await guest.waitForTimeout(2000);
+    assert.equal(await guest.evaluate(() => document.activeElement?.textContent), 'Connect another computer', 'polling while waiting keeps focus');
     await noOverflow(host); await noOverflow(guest);
     await host.screenshot({ path: `/tmp/pocket-pairing-ask-${width}.png` });
     await guest.screenshot({ path: `/tmp/pocket-pairing-waiting-${width}.png` });

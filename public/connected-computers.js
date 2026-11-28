@@ -32,7 +32,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
   const back = button('←', () => view === 'list' ? close() : showList(), 'rs-back'); back.setAttribute('aria-label', 'Back');
   head.append(back, title); root.append(head, error, message, body); document.body.append(root);
   const overlays = window.pocketDev?.overlays;
-  const hide = () => { stopScanner(); generation++; resourceController?.abort(); clearInterval(timer); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', visibleAgain); root.remove(); screen = null; previousFocus?.focus?.(); };
+  const hide = () => { stopScanner(); clearTimeout(ownerTimer); generation++; resourceController?.abort(); clearInterval(timer); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', visibleAgain); root.remove(); screen = null; previousFocus?.focus?.(); };
   const close = () => overlays ? overlays.close('computers') : hide();
   const hosted = window.pocketDevSettings?.presentPanel(root, 'computers', hide);
   if (!hosted) overlays?.open('computers', hide);
@@ -52,14 +52,26 @@ export function openConnectedComputers({ request = window.api } = {}) {
       const fresh = await api('GET', '/api/connections');
       if (screen !== root || ticket !== generation) return;
       const waited = state?.computers.filter((m) => m.ownership === 'waiting').map((m) => m.deviceId) || [];
+      // Re-rendering an unchanged screen would move keyboard and screen-reader focus on every poll.
+      const same = JSON.stringify(fresh) === JSON.stringify(state);
       state = fresh;
       for (const computer of state.computers.filter((m) => waited.includes(m.deviceId) && !m.ownership)) {
         message.textContent = computer.canOpen ? `${computer.name} confirmed this is its owner’s computer.` : `${computer.name} kept this connection to AI sharing.`;
       }
       window.dispatchEvent(new CustomEvent('pd-computers-changed', { detail: state.computers }));
-      if (view === 'list') { const scroll = body.scrollTop; showList(); body.scrollTop = scroll; }
+      if (view === 'list' && !same) { const scroll = body.scrollTop; showList(); body.scrollTop = scroll; }
       else if (view === 'details' && !state.computers.some((m) => m.deviceId === selected)) showList();
+      else if (view === 'details' && !same) details(selected);
+      watchOwner();
     } catch (err) { if (screen === root) error.textContent = err.message; }
+  }
+  // The joiner checks often for two minutes while the other computer's owner decides; the 10 s refresh covers longer waits.
+  let ownerTimer, waitingSince = 0;
+  function watchOwner() {
+    clearTimeout(ownerTimer);
+    if (!state?.computers.some((m) => m.ownership === 'waiting')) { waitingSince = 0; return; }
+    waitingSince ||= Date.now();
+    if (!document.hidden && Date.now() - waitingSince < 120_000) ownerTimer = setTimeout(refresh, 1500);
   }
   function note(text) { return el('p', 'st-note', text); }
   function currentRoom() {
@@ -185,8 +197,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
     const notices = state.computers.filter((computer) => !computer.self).map((computer) => ownershipNotice(computer, true)).filter(Boolean);
     body.replaceChildren(count, ...notices, roomPanel(), filters, list, connect);
     if (state.computers.some((computer) => !computer.self && !computer.computerAccess && state.migration?.legacyDeviceIds?.includes(computer.deviceId))) body.append(note('Existing connections need approval again to verify their identity. Saved chats and project copies remain on their original computers.'));
-    // The joiner checks often while the other computer's owner decides, so the answer appears promptly.
-    if (state.computers.some((computer) => computer.ownership === 'waiting')) later(refresh, 1500);
+    watchOwner();
     refreshResources();
   }
   function details(id) {
@@ -395,7 +406,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
   document.addEventListener('keydown', onKey);
   function visibleAgain() { if (document.hidden) { resourceController?.abort(); stopScanner(); } else if (root.getClientRects().length) { if (view === 'list') refresh(); else if (view === 'connect') connectStep(); else refreshResources(); } }
   document.addEventListener('visibilitychange', visibleAgain);
-  const timer = setInterval(() => { if (!working && !document.hidden && root.getClientRects().length) { if (view === 'list') refresh(); else if (view === 'details') refreshResources(); } }, 10000);
+  const timer = setInterval(() => { if (!working && !document.hidden && root.getClientRects().length) { if (view === 'list' || view === 'details') refresh(); if (view === 'details') refreshResources(); } }, 10000);
   if (hosted) {
     window.pocketDevSettings.registerRoute('computer-detail', (id) => {
       const computer = state?.computers.find((item) => item.deviceId === id);
