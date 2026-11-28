@@ -1,4 +1,4 @@
-# Pocket Dev 3.0.2, local preview
+# Pocket Dev 3.0.3, local preview
 
 Not published to npm. This local fix follows the owner's report of an unclear room error and a disabled camera button.
 

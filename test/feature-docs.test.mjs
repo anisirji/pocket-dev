@@ -23,6 +23,6 @@ test('existing app help exposes canonical instructions and retains no-link tutor
   for(const f of catalogue.features){const actual=window.PocketGuides.definitions[f.helpKey];assert.ok(actual,f.id);assert.deepEqual(Array.from(actual.steps),f.instructions,f.id);assert.equal(actual.video,null);}
 });
 test('current pairing guidance never asks people to tick My computer before pairing', () => {
-  const current = ['docs/UNIFIED_CONNECTIONS.md', 'docs/START_HERE.md', 'docs/RELEASE_3.0.2.md', 'README.md', 'llms.txt', ...buildOutputs(catalogue).keys()];
+  const current = ['docs/UNIFIED_CONNECTIONS.md', 'docs/START_HERE.md', 'docs/RELEASE_3.0.3.md', 'README.md', 'llms.txt', ...buildOutputs(catalogue).keys()];
   for (const name of new Set(current)) assert.doesNotMatch(fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8'), /select (\*\*)?My computer|both (sides|owners|computers) must/i, name);
 });

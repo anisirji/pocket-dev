@@ -45,4 +45,4 @@ Inspect any existing server first. Do not start a competing copy on the same por
 
 The documentation visuals use the real application with disposable sample data. They do not certify every device or provider. Read the [verification matrix](FEATURE_VERIFICATION.md) before approving a release.
 
-Local source preview **3.0.2** adds explicit room controls, an HTTP QR-photo fallback, and an ownership question asked on the computer that showed the QR after the other computer joins. It is not published to npm; the published package remains 3.0.1 until a further release is approved.
+Local source preview **3.0.3** adds explicit room controls, an HTTP QR-photo fallback, and an ownership question asked on the computer that showed the QR after the other computer joins. It is not published to npm; the published package remains 3.0.1 until a further release is approved.

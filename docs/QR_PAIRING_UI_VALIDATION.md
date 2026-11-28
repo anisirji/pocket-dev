@@ -6,7 +6,7 @@ Scope: local source changes after npm 3.0.0 was published. Package and lockfile 
 
 - Local Admin: Devices & access → Connect or manage computers → Connect another computer.
 - Phone or desktop app: Settings → Connected computers → Connect another computer.
-- Show QR on one computer and Scan QR on the other. There is no ownership choice before pairing (changed in local preview 3.0.2; see the last section).
+- Show QR on one computer and Scan QR on the other. There is no ownership choice before pairing (changed in local preview 3.0.3; see the last section).
 - Every pairing starts AI-only. The computer that showed the QR then asks whether the joined computer is its owner's. Provider sharing still needs its existing grants.
 - QR photo/screenshot decoding works when live camera scanning is unavailable. Live camera scanning requires a supported secure context; plain Wi-Fi HTTP uses the photo fallback.
 - Manual address/code entry remains collapsed. QR expiry removes the image without automatically generating another invitation.
@@ -75,19 +75,19 @@ Both Windows reports recorded successful cleanup of their isolated servers, brow
 
 ## Local room-controls follow-up, 27 November 2026
 
-Local preview 3.0.2 addresses the owner's HTTP scanner and room-state report. It is not published to npm. Both live computers were inspected read-only; each room contained only its own computer. No live membership was changed during investigation.
+Local preview 3.0.3 addresses the owner's HTTP scanner and room-state report. It is not published to npm. Both live computers were inspected read-only; each room contained only its own computer. No live membership was changed during investigation.
 
 The app now distinguishes no room, hosting and joined; phones are explicitly described as logged-in devices rather than room members. Create/Join/Leave are visible, populated-room joins guide the user through leaving, and a host can transfer or explicitly end a room. Ending requires confirmation and blocks concurrent joins; stale room confirmations are refused. Own-computer QR scans get a specific error. QR creation refreshes room status immediately.
 
 On an actual insecure HTTP LAN origin, the browser check found no disabled live-camera button and successfully decoded a QR through the native-photo input (`accept=image/*`, `capture=environment`). It tested create/join/leave/end, cancellation, populated-room guidance and 320/390/1280 layouts. Separate API tests passed all four ownership choices, state preservation, create/leave/end, stale confirmation protection and host transfer. The full Mac runtime suite passed **994 tests: 991 passed, 3 platform-specific skips, 0 failures**; version/documentation checks passed separately after preview metadata changed. The existing QR-pairing browser test passed all three widths; the 14-size responsive sweep passed again. Settings and refresh/navigation checks were rerun. Active selection styles distinguish Scan QR from Show QR.
 
-Physical phone-camera chooser interaction and the new room-controls UI on Windows remain manual/unverified for 3.0.2. The earlier native Windows/Edge results above cover 3.0.1. No room on the owner's Mac or Windows PC was created, joined, left, transferred or ended by these tests.
+Physical phone-camera chooser interaction and the new room-controls UI on Windows remain manual/unverified for 3.0.3. The earlier native Windows/Edge results above cover 3.0.1. No room on the owner's Mac or Windows PC was created, joined, left, transferred or ended by these tests.
 
 The final 844×390 landscape check exposed grid rows shrinking under the extra room summary. The room screen now uses content-sized grid rows and scrolls rather than overlapping controls. Settings passed again at 320×844, 390×844, 844×390 and 1280×844; the full 14-size responsive check also passed. The native-photo HTTP browser test and refresh/history regression passed.
 
 ## Ownership question and guided entry, 28 November 2026
 
-Local preview 3.0.2 replaces the My computer checkbox. It is not published to npm, and the package version stays 3.0.2. Pairing now always starts AI-only. After a computer joins, only the computer that showed the QR or issued the code asks "*name* joined. Is this your computer?". The pending question is stored in that computer's `connections.json` as `ownershipQuestions: { deviceId: joinedAt }`. It survives reloads and restarts. It clears when the question is answered or when the computer leaves, is disconnected or the room ends. Answers use the existing ownership-confirmed `PATCH /api/connections/:id` with the member's `joinedAt`, so an answer from an old screen cannot apply to a later join. Room peers still receive HTTP 403, and a computer that left returns HTTP 404. Yes grants the joined computer access to the asking computer only. The joined computer sees "Waiting for *name* to confirm…" and then the answer, and can approve the other direction with Approve as my computer.
+Local preview 3.0.3 replaces the My computer checkbox. It is not published to npm, and the package version stays 3.0.3. Pairing now always starts AI-only. After a computer joins, only the computer that showed the QR or issued the code asks "*name* joined. Is this your computer?". The pending question is stored in that computer's `connections.json` as `ownershipQuestions: { deviceId: joinedAt }`. It survives reloads and restarts. It clears when the question is answered or when the computer leaves, is disconnected or the room ends. Answers use the existing ownership-confirmed `PATCH /api/connections/:id` with the member's `joinedAt`, so an answer from an old screen cannot apply to a later join. Room peers still receive HTTP 403, and a computer that left returns HTTP 404. Yes grants the joined computer access to the asking computer only. The joined computer sees "Waiting for *name* to confirm…" and then the answer, and can approve the other direction with Approve as my computer.
 
 Enter connection details instead is now a guided entry with one real input per field. The code shows as ABCD EFGH and refuses 0, O, 1, I and L with a hint. The address uses a decimal keypad and a separate port, or a web address. A pasted connection line fills every field.
 
