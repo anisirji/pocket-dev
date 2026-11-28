@@ -141,7 +141,8 @@ export function openConnectedComputers({ request = window.api } = {}) {
     await refresh(); if (view === 'details') details(computer.deviceId);
   });
   const answer = (computer, yes) => run(async () => {
-    await api('PATCH', `/api/connections/${computer.deviceId}`, { computerAccess: yes, confirmOwnership: yes, joinedAt: computer.joinedAt });
+    // A stale question (the computer left or joined again) is refused; show the current state with the error.
+    await api('PATCH', `/api/connections/${computer.deviceId}`, { computerAccess: yes, confirmOwnership: yes, joinedAt: computer.joinedAt }).catch(async (err) => { await refresh(); throw err; });
     await refresh(); if (view === 'details') details(computer.deviceId);
     message.textContent = yes ? `${computer.name} can now use this computer. To use ${computer.name} from here, approve this computer on ${computer.name} too.` : `${computer.name} stays connected for AI sharing only.`;
   });
