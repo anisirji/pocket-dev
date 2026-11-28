@@ -29,14 +29,14 @@ const addressText = (values) => {
 };
 
 // Every focusable place in reading order: the code boxes, then the address boxes or the single web field.
-export const slots = (state) => [
+const slots = (state) => [
   ...FIELDS.code.map((_, index) => ({ group: 'code', index })),
   ...(state.mode === 'web' ? [{ group: 'web', index: 0 }] : FIELDS.address.map((_, index) => ({ group: 'address', index }))),
 ];
 const slotIndex = (state, at) => slots(state).findIndex((s) => s.group === at.group && s.index === at.index);
 const isEmpty = (state, s) => !(s.group === 'web' ? state.web.trim() : state[s.group][s.index]);
 
-export function neighbor(state, at, step) {
+function neighbor(state, at, step) {
   const all = slots(state);
   return all[Math.min(all.length - 1, Math.max(0, slotIndex(state, at) + step))];
 }
