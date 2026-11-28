@@ -1,156 +1,110 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIELDS, INCOMPLETE_ADDRESS, emptyEntry, typeInto, eraseBack, pasteInto, toggleMode, readEntry, ipv4Parts } from '../public/code-boxes.js';
+import { CODE_HINT, INCOMPLETE_ADDRESS, MISSING_PORT, emptyEntry, codeInput, addressInput, portInput, pasteInto, toggleMode, readEntry } from '../public/code-boxes.js';
 
-const code = (i) => ({ group: 'code', index: i }), octet = (i) => ({ group: 'address', index: i }), web = { group: 'web', index: 0 };
-const typeAll = (state, at, text) => {
-  let focus = at;
+// Types each character at the end, as a keyboard would, feeding back the shown value and caret.
+const typeCode = (text, start = { code: '', value: '' }) => {
+  let r = { ...start, caret: start.value.length };
   for (const c of text) {
-    const value = focus.group === 'web' ? state.web + c : focus.caret === 'end' ? state[focus.group][focus.index] + c : c;
-    ({ state, focus } = typeInto(state, focus, value)); focus ??= web;
+    const raw = r.value.slice(0, r.caret) + c + r.value.slice(r.caret);
+    r = codeInput(raw, r.caret + 1, { prev: r.code, inputType: 'insertText' });
   }
-  return { state, focus };
+  return r;
 };
-const filled = () => ({ ...emptyEntry(), code: [...'ABCDEFGH'], address: ['192', '168', '1', '24', '7777'] });
+const filled = () => ({ ...emptyEntry(), code: 'ABCDEFGH', address: '192.168.1.24', port: '7777' });
 
-test('the boxes describe an 8-character code and a four-number address with a port', () => {
-  assert.equal(FIELDS.code.length, 8);
-  assert.deepEqual(FIELDS.address.map((s) => s.label), ['Address number 1 of 4', 'Address number 2 of 4', 'Address number 3 of 4', 'Address number 4 of 4', 'Port']);
-  assert.deepEqual(FIELDS.address.map((s) => s.inputMode), ['decimal', 'decimal', 'decimal', 'decimal', 'numeric']);
-  assert.equal(FIELDS.code[2].label, 'Code character 3 of 8');
-});
-
-test('a full invite line pasted anywhere fills the code boxes and the address boxes', () => {
-  for (const [text, at] of [['192.168.1.24:58765  ABCD-EFGH', code(3)], ['http://192.168.1.24:58765/abcdefgh', octet(0)], ['192.168.1.24:58765 abcd efgh', code(0)]]) {
-    const { state, focus } = pasteInto(emptyEntry(), at, text);
-    assert.deepEqual(state.code, [...'ABCDEFGH'], text);
-    assert.deepEqual(state.address, ['192', '168', '1', '24', '58765'], text);
-    assert.equal(state.mode, 'ipv4');
-    assert.deepEqual(focus, octet(4), 'nothing is empty, so focus lands on the last box');
+test('a full invite line pasted into any field fills the code, the address and the port', () => {
+  for (const field of ['code', 'address', 'port']) {
+    for (const text of ['192.168.1.24:58765  ABCD-EFGH', 'http://192.168.1.24:58765/abcdefgh', '192.168.1.24:58765 abcd efgh']) {
+      assert.deepEqual(pasteInto(emptyEntry(), field, text), { code: 'ABCDEFGH', address: '192.168.1.24', port: '58765', mode: 'wifi' }, `${field}: ${text}`);
+    }
   }
 });
 
-test('an invite with a web address fills the code and switches the address to the web field', () => {
-  const { state, focus } = pasteInto(emptyEntry(), code(0), 'https://mac.example.com/ABCD-EFGH');
-  assert.deepEqual(state.code, [...'ABCDEFGH']);
-  assert.equal(state.mode, 'web'); assert.equal(state.web, 'https://mac.example.com');
-  assert.equal(focus.group, 'web');
+test('an invite with a web address fills the code and switches to a web address', () => {
+  assert.deepEqual(pasteInto(emptyEntry(), 'code', 'https://mac.example.com/ABCD-EFGH'), { code: 'ABCDEFGH', address: 'https://mac.example.com', port: '', mode: 'web' });
 });
 
-test('a whole code pasted fills all eight boxes and moves focus to the empty address', () => {
-  const { state, focus } = pasteInto(emptyEntry(), code(5), 'abcd-efgh');
-  assert.deepEqual(state.code, [...'ABCDEFGH']);
-  assert.deepEqual(state.address, ['', '', '', '', '']);
-  assert.deepEqual(focus, octet(0));
+test('a whole code pasted alone fills the code and leaves the address as it was', () => {
+  const start = { ...emptyEntry(), address: '10.0.0.5', port: '7681' };
+  for (const field of ['code', 'address']) assert.deepEqual(pasteInto(start, field, ' abcd-efgh '), { ...start, code: 'ABCDEFGH' }, field);
 });
 
-test('a partial code pasted fills from the current box', () => {
-  const start = { ...emptyEntry(), code: ['A', 'B', '', '', '', '', '', ''] };
-  const { state, focus } = pasteInto(start, code(2), 'cd e');
-  assert.deepEqual(state.code, ['A', 'B', 'C', 'D', 'E', '', '', '']);
-  assert.deepEqual(focus, code(5));
-  assert.deepEqual(pasteInto(emptyEntry(), code(6), 'WXYZ').state.code, ['', '', '', '', '', '', 'W', 'X'], 'stops at the last box');
+test('address text pasted into the code goes to the address, never into code characters', () => {
+  assert.deepEqual(pasteInto(emptyEntry(), 'code', '192.168.1.24:7777'), { code: '', address: '192.168.1.24', port: '7777', mode: 'wifi' });
+  assert.deepEqual(pasteInto(emptyEntry(), 'code', 'laptop.example.com'), { code: '', address: 'laptop.example.com', port: '', mode: 'web' });
+  assert.deepEqual(pasteInto(emptyEntry(), 'port', '10.0.0.5:7681'), { code: '', address: '10.0.0.5', port: '7681', mode: 'wifi' });
 });
 
-test('an address pasted into the code boxes goes to the address, not into code characters', () => {
-  const { state, focus } = pasteInto(emptyEntry(), code(0), '192.168.1.24:7777');
-  assert.deepEqual(state.code, ['', '', '', '', '', '', '', '']);
-  assert.deepEqual(state.address, ['192', '168', '1', '24', '7777']);
-  assert.deepEqual(focus, code(0), 'the code is still empty');
+test('anything else pasted is left to the browser and the input rules', () => {
+  assert.equal(pasteInto(emptyEntry(), 'code', 'abc'), null);
+  assert.equal(pasteInto(emptyEntry(), 'address', '192.168.1.24:7777'), null);
+  assert.equal(pasteInto(emptyEntry(), 'port', '7777'), null);
 });
 
-test('an IPv4 address pasted into an address box fills the four numbers and the port', () => {
-  assert.deepEqual(pasteInto(emptyEntry(), octet(2), ' 10.0.0.5:7681 ').state.address, ['10', '0', '0', '5', '7681']);
-  assert.deepEqual(pasteInto(emptyEntry(), octet(0), 'http://10.0.0.5:7681/').state.address, ['10', '0', '0', '5', '7681']);
+test('typing groups the code 4 + 4 with a display-only space and the caret after the typed character', () => {
+  assert.deepEqual(typeCode('abcd'), { code: 'ABCD', value: 'ABCD', caret: 4, refused: false });
+  assert.deepEqual(typeCode('abcde'), { code: 'ABCDE', value: 'ABCD E', caret: 6, refused: false });
+  assert.deepEqual(typeCode('abcdefgh'), { code: 'ABCDEFGH', value: 'ABCD EFGH', caret: 9, refused: false });
+  assert.equal(typeCode('abcdefghjk').code, 'ABCDEFGH', 'a ninth character is dropped');
 });
 
-test('non-IPv4 text pasted into an address box switches to the web field', () => {
-  for (const text of ['laptop.example.com', 'https://192.168.1.24:7777', 'mac.local:7777']) {
-    const { state, focus } = pasteInto(emptyEntry(), octet(1), text);
-    assert.equal(state.mode, 'web', text); assert.equal(state.web, text);
-    assert.deepEqual(focus, { ...web, caret: 'end' });
+test('typing in the middle keeps the caret right after the new character across the regrouping', () => {
+  // "ABCE FGH" with the caret after C; typing D pushes E across the group space.
+  assert.deepEqual(codeInput('ABCDE FGH', 4, { prev: 'ABCEFGH', inputType: 'insertText' }), { code: 'ABCDEFGH', value: 'ABCD EFGH', caret: 5, refused: false });
+  assert.deepEqual(codeInput('AXBCD EFG', 2, { prev: 'ABCDEFG', inputType: 'insertText' }), { code: 'AXBCDEFG', value: 'AXBC DEFG', caret: 2, refused: false });
+});
+
+test('Backspace and Delete across the group space remove the character beyond it', () => {
+  // The browser deleted only the space from "ABCD EFGH": caret was after it.
+  assert.deepEqual(codeInput('ABCDEFGH', 4, { prev: 'ABCDEFGH', inputType: 'deleteContentBackward' }), { code: 'ABCEFGH', value: 'ABCE FGH', caret: 3, refused: false });
+  assert.deepEqual(codeInput('ABCDEFGH', 4, { prev: 'ABCDEFGH', inputType: 'deleteContentForward' }), { code: 'ABCDFGH', value: 'ABCD FGH', caret: 5, refused: false });
+  assert.deepEqual(codeInput('ABCD ', 5, { prev: 'ABCDE', inputType: 'deleteContentBackward' }), { code: 'ABCD', value: 'ABCD', caret: 4, refused: false }, 'an ordinary Backspace');
+});
+
+test('characters outside the code alphabet are dropped and flag the hint; separators are dropped quietly', () => {
+  for (const c of ['0', 'O', 'o', '1', 'I', 'i', 'L', 'l', '.', '!', ':', '_']) {
+    const r = codeInput(`AB${c}`, 3, { prev: 'AB', inputType: 'insertText' });
+    assert.deepEqual([r.code, r.caret, r.refused], ['AB', 2, true], JSON.stringify(c));
   }
-  assert.equal(pasteInto({ ...emptyEntry(), mode: 'web' }, web, 'laptop.example.com'), null, 'plain text in the web field pastes natively');
+  for (const c of ['-', ' ']) assert.equal(codeInput(`AB${c}`, 3, { prev: 'AB' }).refused, false, JSON.stringify(c));
+  assert.equal(CODE_HINT, 'No 0, O, 1, I or L');
 });
 
-test('typing a code character uppercases it and moves to the next box, across into the address', () => {
-  let { state, focus } = typeInto(emptyEntry(), code(0), 'a');
-  assert.equal(state.code[0], 'A'); assert.deepEqual(focus, code(1));
-  ({ state, focus } = typeAll(emptyEntry(), code(0), 'abcdefgh'));
-  assert.deepEqual(state.code, [...'ABCDEFGH']);
-  assert.deepEqual(focus, octet(0));
+test('an IPv4 address with a port splits into the address and the port', () => {
+  assert.deepEqual(addressInput(emptyEntry(), '192.168.1.24:7777'), { ...emptyEntry(), address: '192.168.1.24', port: '7777' });
+  assert.deepEqual(addressInput({ ...emptyEntry(), port: '7777' }, '192.168.1.24:'), { ...emptyEntry(), address: '192.168.1.24', port: '7777' }, 'a bare colon keeps the port');
+  assert.deepEqual(addressInput(emptyEntry(), '192,168,1,24'), { ...emptyEntry(), address: '192.168.1.24' }, 'a decimal comma is a dot');
+  assert.equal(portInput(emptyEntry(), '77a77777').port, '77777');
 });
 
-test('characters outside the code alphabet are not inserted and the box keeps its value', () => {
-  for (const c of ['0', 'O', 'o', '1', 'I', 'L', 'l', '-', '.', ' ', '!']) {
-    const { state, focus } = typeInto(emptyEntry(), code(0), c);
-    assert.equal(state.code[0], '', JSON.stringify(c)); assert.equal(focus.index, 0);
+test('a hostname or https address switches to web mode, keeps the text, and is read as given', () => {
+  for (const [text, host] of [['laptop.example.com', 'https://laptop.example.com'], ['https://abc.trycloudflare.com', 'https://abc.trycloudflare.com'], ['mac.local:7777', 'http://mac.local:7777']]) {
+    const draft = addressInput({ ...emptyEntry(), code: 'ABCDEFGH', port: '7777' }, text);
+    assert.deepEqual([draft.mode, draft.address], ['web', text], text);
+    assert.deepEqual(readEntry(draft), { code: 'ABCDEFGH', host, problem: '' }, text);
   }
-  const start = { ...emptyEntry(), code: ['A', '', '', '', '', '', '', ''] };
-  assert.equal(typeInto(start, code(0), '0').state.code[0], 'A', 'replacing a selected character with a rejected one keeps it');
-  assert.equal(typeInto(start, code(0), 'A0').state.code[0], 'A');
+  assert.equal(addressInput({ ...emptyEntry(), mode: 'web' }, '10.0.0.5:7681').address, '10.0.0.5:7681', 'web mode never splits');
 });
 
-test('typing into a filled box replaces it, wherever the caret was', () => {
-  const start = { ...emptyEntry(), code: ['A', '', '', '', '', '', '', ''] };
-  assert.equal(typeInto(start, code(0), 'AB').state.code[0], 'B');
-  assert.equal(typeInto(start, code(0), 'BA').state.code[0], 'B');
-});
-
-test('backspace in an empty box moves back and clears the previous one', () => {
-  const start = { ...emptyEntry(), code: ['A', 'B', '', '', '', '', '', ''] };
-  const { state, focus } = eraseBack(start, code(2));
-  assert.deepEqual(state.code.slice(0, 3), ['A', '', '']);
-  assert.deepEqual(focus, { ...code(1), caret: 'end' });
-  assert.deepEqual(eraseBack(filled(), octet(0)).state.code[7], '', 'from the first address box back into the code');
-  assert.deepEqual(eraseBack({ ...emptyEntry(), address: ['192', '', '', '', ''] }, octet(1)).state.address[0], '19', 'a number loses its last digit');
-  assert.deepEqual(eraseBack(emptyEntry(), code(0)).focus, code(0));
-});
-
-test('IPv4 typing advances on a dot, on three digits, and on a colon after the fourth number', () => {
-  const { state, focus } = typeAll(emptyEntry(), octet(0), '192.168.1.24:7777');
-  assert.deepEqual(state.address, ['192', '168', '1', '24', '7777']);
-  assert.equal(state.mode, 'ipv4'); assert.equal(focus.index, 4);
-  assert.deepEqual(typeAll(emptyEntry(), octet(0), '10002003').state.address, ['100', '020', '03', '', '']);
-  assert.deepEqual(typeAll(emptyEntry(), octet(0), '.').state.address[0], '', 'a dot in an empty box does nothing');
-  assert.deepEqual(typeInto({ ...emptyEntry(), address: ['', '168', '1', '24', '7777'] }, octet(0), '192.5').state.address, ['192', '5', '1', '24', '7777'], 'the dot after three digits is not a second advance');
-  assert.deepEqual(typeAll(emptyEntry(), octet(4), '1234567').state.address[4], '12345', 'the port takes five digits');
-});
-
-test('a letter typed in a number box switches to the web field with nothing lost', () => {
-  let { state, focus } = typeInto(emptyEntry(), octet(0), 'l');
-  assert.equal(state.mode, 'web'); assert.equal(state.web, 'l');
-  assert.deepEqual(focus, { ...web, caret: 'end' });
-  ({ state } = typeAll(emptyEntry(), octet(0), '192.m'));
-  assert.equal(state.web, '192.m');
-  ({ state } = typeAll(emptyEntry(), octet(0), 'laptop.local'));
-  assert.equal(state.web, 'laptop.local');
-});
-
-test('the web address toggle carries what was typed across', () => {
-  let { state, focus } = toggleMode({ ...emptyEntry(), address: ['192', '168', '1', '24', '7777'] });
-  assert.equal(state.mode, 'web'); assert.equal(state.web, '192.168.1.24:7777'); assert.equal(focus.group, 'web');
-  ({ state, focus } = toggleMode(state));
-  assert.equal(state.mode, 'ipv4'); assert.deepEqual(state.address, ['192', '168', '1', '24', '7777']);
-  ({ state, focus } = toggleMode({ ...emptyEntry(), mode: 'web', web: 'laptop.example.com' }));
-  assert.equal(state.mode, 'ipv4'); assert.deepEqual(state.address, ['', '', '', '', '']); assert.deepEqual(focus, octet(0));
-  assert.equal(toggleMode(state).state.web, 'laptop.example.com', 'switching back keeps the web text');
+test('the toggle carries the address and port across both ways', () => {
+  let draft = toggleMode(filled());
+  assert.deepEqual(draft, { ...filled(), mode: 'web', address: '192.168.1.24:7777', port: '' });
+  draft = toggleMode(draft);
+  assert.deepEqual(draft, filled());
+  draft = toggleMode({ ...filled(), mode: 'web', address: 'https://laptop.example.com' });
+  assert.deepEqual([draft.mode, draft.address, draft.port], ['wifi', 'https://laptop.example.com', '7777'], 'text that is not an address and port stays whole');
 });
 
 test('read gives the code, a full address and a plain problem sentence', () => {
   assert.deepEqual(readEntry(filled()), { code: 'ABCDEFGH', host: 'http://192.168.1.24:7777', problem: '' });
-  assert.deepEqual(readEntry({ ...filled(), address: ['127', '0', '0', '1', '7777'] }).problem, '', 'loopback is left to the server');
-  assert.match(readEntry({ ...filled(), code: [...'ABCDEFG', ''] }).problem, /8-character code/);
-  assert.equal(readEntry({ ...filled(), code: [...'ABCDEFG', ''] }).code, '');
-  const partial = readEntry({ ...filled(), address: ['192', '168', '', '24', '7777'] });
-  assert.deepEqual(partial, { code: 'ABCDEFGH', host: '', problem: INCOMPLETE_ADDRESS });
-  assert.equal(readEntry({ ...filled(), address: ['192', '168', '1', '24', ''] }).problem, INCOMPLETE_ADDRESS);
-  assert.deepEqual(readEntry({ ...filled(), mode: 'web', web: 'laptop.example.com' }), { code: 'ABCDEFGH', host: 'https://laptop.example.com', problem: '' });
-  assert.match(readEntry({ ...filled(), mode: 'web', web: '' }).problem, /address of the host/);
-  assert.match(readEntry({ ...filled(), address: ['999', '1', '1', '1', '7777'] }).problem, /does not look right/);
-});
-
-test('ipv4Parts reads only a plain or http IPv4 address', () => {
-  assert.deepEqual(ipv4Parts('192.168.1.24'), ['192', '168', '1', '24', '']);
-  for (const t of ['https://192.168.1.24', '192.168.1', 'laptop.local', '1.2.3.4.5']) assert.equal(ipv4Parts(t), null, t);
+  assert.deepEqual(readEntry({ ...filled(), address: '127.0.0.1' }).problem, '', 'loopback is allowed for test setups');
+  const short = readEntry({ ...filled(), code: 'ABCDEFG' });
+  assert.equal(short.code, '');
+  assert.match(short.problem, /8-character code/);
+  assert.match(readEntry({ ...filled(), address: '' }).problem, /address of the host/);
+  assert.deepEqual(readEntry({ ...filled(), port: '' }), { code: 'ABCDEFGH', host: '', problem: MISSING_PORT });
+  assert.deepEqual(readEntry({ ...filled(), address: '192.168.1' }), { code: 'ABCDEFGH', host: '', problem: INCOMPLETE_ADDRESS });
+  assert.match(readEntry({ ...filled(), address: '999.1.1.1' }).problem, /does not look right/);
+  assert.match(readEntry({ ...filled(), code: '', port: '' }).problem, /8-character code/, 'the code comes first');
 });
