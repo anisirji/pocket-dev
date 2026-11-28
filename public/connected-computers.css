@@ -49,3 +49,25 @@
 .cc-ask-title { font-size: 17px; margin: 0; }
 .cc-ask-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .cc-ask-actions button { flex: 1 1 140px; }
+.cc-entry { display: grid; gap: 14px; min-width: 0; }
+.cc-entry-field { display: grid; gap: 6px; min-width: 0; align-content: start; }
+.cc-entry-field[hidden] { display: none; }
+.cc-entry-label { color: var(--muted); font-size: 13px; }
+.cc-entry-hint { margin: 0; color: var(--danger); font-size: 13px; }
+.cc-entry-hint:empty { display: none; }
+/* Each cell is 1ch of glyph plus the letter-spacing; half the spacing as left padding centres every glyph in its
+   cell, and the fifth slot is the display-only space, so the two 4-cell layers leave a gap there. */
+.cc .cc-entry input.cc-entry-code {
+  --ls: 1.4ch; --cell: calc(1ch + var(--ls)); --gap: .35ch;
+  --cells: repeating-linear-gradient(90deg, var(--panel-2) 0 calc(var(--cell) - var(--gap)), transparent 0 var(--cell));
+  box-sizing: content-box; width: calc(9 * var(--cell) + var(--ls) / 2); min-width: 0; height: 48px; min-height: 44px; padding: 0 0 0 calc(var(--ls) / 2);
+  border: 0; border-radius: 6px; color: var(--text); caret-color: var(--accent);
+  font: 600 clamp(16px, 6vw, 24px)/1 var(--mono, ui-monospace, Menlo, monospace); letter-spacing: var(--ls);
+  background: var(--cells) calc(var(--gap) / 2) 0 / calc(4 * var(--cell)) 100% no-repeat, var(--cells) calc(5 * var(--cell) + var(--gap) / 2) 0 / calc(4 * var(--cell)) 100% no-repeat;
+}
+.cc-entry-where { display: flex; gap: 10px; min-width: 0; }
+.cc-entry-where > :first-child { flex: 1 1 0; }
+.cc-entry-port { flex: 0 0 6.5em; }
+.cc .cc-entry-where input { height: 48px; font-size: 16px; font-family: var(--mono, ui-monospace, Menlo, monospace); }
+.cc .cc-entry-where input::placeholder { color: var(--muted); opacity: .6; }
+.cc .cc-entry-toggle { justify-self: start; min-height: 44px; padding: 0; font-size: 16px; border: 0; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
