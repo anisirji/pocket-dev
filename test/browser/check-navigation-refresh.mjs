@@ -67,13 +67,11 @@ try {
     const computerName = await title.innerText();
     await reload(); assert.equal(await title.innerText(), computerName);
     await page.goBack(); await sheet.getByRole('button', { name: 'Connect another computer', exact: true }).click();
-    await sheet.getByLabel('My computer', { exact: true }).uncheck();
     await sheet.getByText('Enter connection details instead', { exact: true }).click();
-    await sheet.getByLabel('Connection details or code', { exact: true }).fill('private code');
+    await sheet.getByRole('textbox', { name: 'Join code, 8 characters' }).fill('ABCD');
     await reload(); await sheet.getByRole('button', { name: 'Show QR', exact: true }).waitFor();
-    assert.equal(await sheet.getByLabel('My computer', { exact: true }).isChecked(), false);
     await sheet.getByText('Enter connection details instead', { exact: true }).click();
-    assert.equal(await sheet.getByLabel('Connection details or code', { exact: true }).inputValue(), '');
+    assert.equal(await sheet.getByRole('textbox', { name: 'Join code, 8 characters' }).inputValue(), '');
     await page.goBack(); await sheet.getByRole('button', { name: 'Connect another computer', exact: true }).waitFor();
 
     await settings('controls'); await sheet.locator('[data-act="apps"]').click();

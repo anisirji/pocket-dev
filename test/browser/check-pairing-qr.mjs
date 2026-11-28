@@ -20,7 +20,7 @@ try {
     const a = await startServer(t, { env: { POCKET_DEV_ROOM_PING_MS: '200' } }), b = await startServer(t, { env: { POCKET_DEV_ROOM_PING_MS: '200' } });
     await a.local('POST', '/api/permissions/setup', { status: 'skipped' });
     const login = await b.login();
-    const context = await browser.newContext({ viewport: { width, height: 844 }, permissions: ['camera'] });
+    const context = await browser.newContext({ viewport: { width, height: 844 }, permissions: ['camera', 'clipboard-read', 'clipboard-write'] });
     await context.addInitScript(() => localStorage.setItem('pd-welcome-shown', '1'));
     const [name, value] = login.cookie.split('='); await context.addCookies([{ name, value, url: b.base }]);
     const host = await context.newPage(), guest = await context.newPage(), errors = [];
@@ -51,10 +51,49 @@ try {
     await guest.locator('.cc input[type=file]:not([capture])').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(blank, 'base64') });
     await until(async () => (await guest.locator('.cc .st-err').innerText()).includes('No QR found'));
     await noOverflow(guest);
+    if (width !== 1280) {
+      const summary = guest.getByText('Enter connection details instead', { exact: true });
+      await summary.click();
+      const code = guest.getByRole('textbox', { name: 'Join code, 8 characters' });
+      await until(() => code.evaluate((n) => n === document.activeElement), 3000);
+      await guest.keyboard.type('abcdefgh');
+      assert.equal(await code.inputValue(), 'ABCD EFGH');
+      await noOverflow(guest);
+      await guest.screenshot({ path: `/tmp/pocket-pairing-manual-${width}.png` });
+      await summary.click();
+    }
+    const inviteText = await host.locator('.rs-line').textContent();
     if (width === 390) {
-      const inviteText = await host.locator('.rs-line').textContent();
       await guest.evaluate((text) => { window.BarcodeDetector = class { async detect() { return [{ rawValue: text }]; } }; }, inviteText);
       await guest.getByRole('button', { name: 'Use camera', exact: true }).click();
+    } else if (width === 1280) {
+      // Manual entry with a real keyboard and clipboard: typing groups the code, a pasted invite line fills everything.
+      await guest.getByText('Enter connection details instead', { exact: true }).click();
+      const code = guest.getByRole('textbox', { name: 'Join code, 8 characters' }), address = guest.getByRole('textbox', { name: 'Computer address', exact: true });
+      await until(() => code.evaluate((n) => n === document.activeElement), 3000);
+      await guest.keyboard.type('abO');
+      assert.equal(await code.inputValue(), 'AB');
+      await guest.getByText('No 0, O, 1, I or L', { exact: true }).waitFor();
+      await guest.keyboard.type('cdefgh');
+      assert.equal(await code.inputValue(), 'ABCD EFGH');
+      await guest.getByRole('button', { name: 'Connect', exact: true }).click();
+      await guest.getByText('Type the address of the host too, like 192.168.1.24:7777.', { exact: true }).waitFor();
+      await noOverflow(guest);
+      await guest.screenshot({ path: `/tmp/pocket-pairing-manual-${width}.png` });
+      await address.click();
+      await guest.evaluate((text) => navigator.clipboard.writeText(text), inviteText);
+      await guest.keyboard.press('ControlOrMeta+V');
+      const [where, invited] = inviteText.trim().split(/\s+/);
+      assert.equal(await code.inputValue(), invited.replace('-', ' '), 'the pasted invite replaces the typed code');
+      assert.equal(await address.inputValue(), where, 'a host name switches to a web address');
+      await guest.getByRole('button', { name: 'Use a Wi-Fi address instead', exact: true }).click();
+      const port = guest.getByRole('textbox', { name: 'Port', exact: true });
+      assert.equal(await port.inputValue(), new URL(`http://${where}`).port);
+      await address.fill('');
+      await guest.keyboard.type('127.0.0.1');
+      assert.equal(await address.getAttribute('inputmode'), 'decimal');
+      await noOverflow(guest);
+      await guest.keyboard.press('Enter');
     } else {
       await guest.locator('.cc input[type=file]:not([capture])').setInputFiles({ name: 'connection.png', mimeType: 'image/png', buffer: image });
     }
@@ -116,7 +155,7 @@ try {
     await guest.screenshot({ path: `/tmp/pocket-pairing-${width}.png` });
     assert.deepEqual(errors, []);
     await context.close();
-    console.log(`PASS real QR photo pairing, Admin, phone Settings, host-only ownership prompt${width === 390 ? ' after reload' : ''}, ${width === 320 ? 'No' : 'Yes and reverse approval'}, camera cleanup, errors and layout at ${width}px`);
+    console.log(`PASS ${width === 1280 ? 'typed and pasted manual' : width === 390 ? 'camera' : 'QR photo'} pairing, boxed code entry, Admin, phone Settings, host-only ownership prompt${width === 390 ? ' after reload' : ''}, ${width === 320 ? 'No' : 'Yes and reverse approval'}, camera cleanup, errors and layout at ${width}px`);
   }
 } finally {
   await browser?.close();

@@ -68,8 +68,8 @@ export function joinError(message, { host = '', offline = false } = {}) {
     const port = (() => { try { return new URL(tried).port; } catch { return ''; } })();
     return `Could not reach the host at ${shortAddress(tried)}. The most likely causes: (1) the two devices are not on the same Wi-Fi; (2) a firewall on the host blocks it${port ? ` (allow port ${port}, on Windows allow Node.js through the firewall)` : ''}; (3) the port in the address is wrong.`;
   }
-  if (/already used/i.test(m)) return 'That code was already used. Each code works once. Ask the host to tap "Get a new code".';
-  if (/expired/i.test(m)) return 'That code has expired. Codes last 10 minutes. Ask the host to tap "Get a new code".';
+  if (/already used/i.test(m)) return 'That code was already used. Each code works once. On the other computer, choose New QR for a fresh code.';
+  if (/expired/i.test(m)) return 'That code has expired. Codes last 10 minutes. On the other computer, choose New QR for a fresh code.';
   if (/not right|not valid|wrong/i.test(m)) return 'That code is wrong. Check it against the host screen, letter by letter.';
   if (/too many/i.test(m)) return m;
   if (/not in a room/i.test(m)) return 'That device is not hosting a room. Check the address, or create the room on the host first.';

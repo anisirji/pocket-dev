@@ -1,11 +1,11 @@
-import { parseInvite, inviteLine, isCode, hostAddress } from './room-invite.js';
+import { parseInvite, inviteLine, isCode, joinError } from './room-invite.js';
+import { connectionEntry } from './code-boxes.js';
 import { cameraSupport, cameraError, startCamera, decodePhoto } from './room-scan.js';
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const button = (text, action, cls = 'st-btn') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = action; return b; };
 const api = (...args) => window.api(...args);
 const names = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', copilot: 'Copilot' };
 const field = (label, input) => { const wrapper = el('label', 'cc-field', label); wrapper.append(input); return wrapper; };
-const input = (placeholder) => { const n = el('input'); n.placeholder = placeholder; n.autocomplete = 'off'; n.autocapitalize = 'off'; n.spellcheck = false; return n; };
 let screen;
 export async function connectionSummary() {
   const state = await api('GET', '/api/connections');
@@ -27,7 +27,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
   const stopScanner = () => { pairingGeneration++; cameraRequest?.abort(); cameraRequest = null; scanner?.stop(); scanner = null; for (const id of pairingTimers) clearTimeout(id); pairingTimers.clear(); };
   let resourceController;
   const resources = new Map();
-  const draft = { code: '', address: '' };
+  const draft = {};
   let leaveForm;
   const back = button('←', () => view === 'list' ? close() : showList(), 'rs-back'); back.setAttribute('aria-label', 'Back');
   head.append(back, title); root.append(head, error, message, body); document.body.append(root);
@@ -258,19 +258,12 @@ export function openConnectedComputers({ request = window.api } = {}) {
     const room = currentRoom(); let needsLeave = !!room && room.memberCount > 1, roomSummary;
     const methods = el('div', 'cc-filters'); methods.setAttribute('role', 'group'); methods.setAttribute('aria-label', 'Pair computers');
     const panel = el('div', 'cc-pair-panel');
-    const received = input('Paste connection details'), address = input('Computer address');
-    received.value = draft.code; address.value = draft.address;
-    received.oninput = () => { draft.code = received.value; };
-    address.oninput = () => { draft.address = address.value; };
     const status = note('Show a QR here and scan it from the other computer’s Admin or phone Settings.'); status.setAttribute('role', 'status');
     let invitationTimer;
     const valid = () => screen === root && view === 'connect' && panel.isConnected;
     const clear = () => { stopScanner(); clearTimeout(invitationTimer); panel.replaceChildren(); error.textContent = ''; };
-    async function connect(text) {
-      const parsed = parseInvite(text);
-      const host = parsed.host || hostAddress(address.value.trim());
-      if (!isCode(parsed.code) || !host) throw new Error('Scan a Pocket Dev computer QR, or paste its connection details.');
-      const result = await api('POST', '/api/connections/join', { code: parsed.code, host });
+    async function connect({ code, host }) {
+      const result = await api('POST', '/api/connections/join', { code, host }).catch((err) => { throw new Error(joinError(err.message, { host })); });
       if (!valid()) return;
       clear(); await refresh();
       if (result.callback?.ok === false) {
@@ -280,6 +273,11 @@ export function openConnectedComputers({ request = window.api } = {}) {
         showList(); message.textContent = 'Computer connected.';
       }
     }
+    const scanned = (text) => {
+      const invite = parseInvite(text);
+      if (!isCode(invite.code) || !invite.host) throw new Error('Scan a Pocket Dev computer QR, or paste its connection details.');
+      return connect(invite);
+    };
     async function showQr() {
       clear(); show.setAttribute('aria-pressed', 'true'); scan.setAttribute('aria-pressed', 'false');
       const ticket = pairingGeneration;
@@ -340,7 +338,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
         video.hidden = false;
         try {
           const active = await startCamera(video, (text) => {
-            const finish = () => { if (!valid() || ticket !== pairingGeneration) return; if (working) later(finish, 50); else run(() => connect(text)); };
+            const finish = () => { if (!valid() || ticket !== pairingGeneration) return; if (working) later(finish, 50); else run(() => scanned(text)); };
             finish();
           }, { signal: cameraRequest.signal });
           if (!valid() || ticket !== pairingGeneration) { active.stop(); return; }
@@ -355,7 +353,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
         const text = await decodePhoto(file);
         if (!valid() || ticket !== pairingGeneration) return;
         if (!text) throw new Error('No QR found. Choose a clear photo showing the whole QR.');
-        await connect(text);
+        await scanned(text);
       }).finally(() => { source.value = ''; });
       photo.onchange = () => readPhoto(photo); captured.onchange = () => readPhoto(captured);
       if (support.ok) panel.append(video, camera);
@@ -370,13 +368,14 @@ export function openConnectedComputers({ request = window.api } = {}) {
     if (show.disabled) status.textContent = `To add another computer, show the QR from ${state.pairing.hostName || 'your network’s first computer'} and scan it on the new computer. Your existing connections stay connected.`;
     const scan = button('Scan QR', scanQr);
     methods.append(show, scan);
-    const manual = el('details', 'cc-manual'); manual.append(el('summary', null, 'Enter connection details instead'),
-      field('Connection details or code', received), field('Computer address (if entering only a code)', address),
-      button('Connect', () => run(() => connect(received.value)), 'st-primary'));
+    const entry = connectionEntry({ draft, onSubmit: () => go.click() });
+    const go = button('Connect', () => run(() => { const { problem, ...invite } = entry.read(); if (problem) throw new Error(problem); return connect(invite); }), 'st-primary');
+    const manual = el('details', 'cc-manual'); manual.append(el('summary', null, 'Enter connection details instead'), entry.element, go);
+    manual.ontoggle = () => { if (manual.open) entry.focus(); };
     if (needsLeave) {
       manual.prepend(note('Leave the current room before connecting to a different room.'));
-      manual.querySelector('button').onclick = () => run(() => leaveRoom(true));
-      manual.querySelector('button').textContent = 'Leave room and continue';
+      go.onclick = () => run(() => leaveRoom(true));
+      go.textContent = 'Leave room and continue';
     }
     roomSummary = roomPanel({ compact: true });
     body.replaceChildren(roomSummary, methods, status, panel, manual);

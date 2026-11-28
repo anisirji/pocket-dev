@@ -215,10 +215,10 @@ try {
   await inViewport('.st-sheet');
   await page.getByRole('button', { name: /Connected computers/ }).click();
   await page.getByRole('button', { name: 'Connect another computer', exact: true }).click();
-  await page.getByLabel('My computer', { exact: true }).uncheck();
   await page.getByText('Enter connection details instead', { exact: true }).click();
-  await page.getByLabel('Connection details or code', { exact: true }).fill('1234-5678');
-  await page.getByLabel('Computer address (if entering only a code)', { exact: true }).fill('http://192.168.1.20:7777');
+  await page.getByRole('textbox', { name: 'Join code, 8 characters' }).fill('ABCD-EFGH');
+  await page.getByRole('textbox', { name: 'Computer address', exact: true }).fill('192.168.1.20');
+  await page.getByRole('textbox', { name: 'Port', exact: true }).fill('7777');
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => setTestViewport({}));
