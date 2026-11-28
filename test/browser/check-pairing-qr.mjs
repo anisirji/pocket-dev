@@ -28,7 +28,7 @@ try {
     await host.goto(`${a.admin}#devices`);
     await host.getByRole('button', { name: 'Connect or manage computers' }).click();
     await host.getByRole('button', { name: 'Connect another computer', exact: true }).click();
-    await host.getByLabel('My computer', { exact: true }).check();
+    assert.equal(await host.locator('.cc input[type=checkbox]').count(), 0, 'pairing asks no ownership question up front');
     await host.getByRole('button', { name: 'Show QR', exact: true }).click();
     await host.locator('.cc-pair-qr svg').waitFor();
     await host.screenshot({ path: `/tmp/pocket-pairing-show-${width}.png` });
@@ -36,7 +36,7 @@ try {
     // Photo QR: works on a phone using plain HTTP, with no browser camera permission.
     const image = await host.locator('.cc-pair-qr').screenshot();
     await openPhone(guest, b.base);
-    await guest.getByLabel('My computer', { exact: true }).check();
+    assert.equal(await guest.locator('.cc input[type=checkbox]').count(), 0);
     await guest.getByRole('button', { name: 'Show QR', exact: true }).click();
     await guest.locator('.cc-pair-qr svg').waitFor();
     await guest.getByRole('button', { name: 'Scan QR', exact: true }).click();
@@ -51,8 +51,6 @@ try {
     await guest.locator('.cc input[type=file]:not([capture])').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(blank, 'base64') });
     await until(async () => (await guest.locator('.cc .st-err').innerText()).includes('No QR found'));
     await noOverflow(guest);
-    // Ownership choice survives going Back and entering the pairing screen again.
-    assert.equal(await guest.getByLabel('My computer', { exact: true }).isChecked(), true);
     if (width === 390) {
       const inviteText = await host.locator('.rs-line').textContent();
       await guest.evaluate((text) => { window.BarcodeDetector = class { async detect() { return [{ rawValue: text }]; } }; }, inviteText);
@@ -64,8 +62,40 @@ try {
     await until(async () => await host.locator('.cc-computer').count() === 2);
     assert.equal(await guest.locator('.cc-message').innerText(), 'Computer connected.');
     assert.equal(await host.locator('.cc-message').innerText(), 'Computer connected.');
-    const state = (await b.local('GET', '/api/connections')).data;
-    assert.equal(state.computers.find((computer) => !computer.self).computerAccess, true);
+    // Only the computer that showed the QR is asked; the joiner waits.
+    const yes = host.getByRole('button', { name: 'Yes, it’s mine', exact: true });
+    await yes.waitFor();
+    assert.match(await host.locator('.cc-ask-title').innerText(), / joined\. Is this your computer\?$/);
+    await guest.getByText(/^Waiting for .+ to confirm…$/).waitFor();
+    assert.equal(await guest.locator('.cc-ask-title').count(), 0, 'the joiner is never asked');
+    assert.equal(await guest.getByRole('button', { name: 'Yes, it’s mine' }).count(), 0);
+    await noOverflow(host); await noOverflow(guest);
+    await host.screenshot({ path: `/tmp/pocket-pairing-ask-${width}.png` });
+    await guest.screenshot({ path: `/tmp/pocket-pairing-waiting-${width}.png` });
+    const aId = (await a.local('GET', '/api/connections')).data.deviceId, bId = (await b.local('GET', '/api/connections')).data.deviceId;
+    const access = async (s, id) => (await s.local('GET', '/api/connections')).data.computers.find((c) => c.deviceId === id).computerAccess;
+    assert.equal(await access(a, bId), false, 'unanswered means AI only');
+    if (width === 390) {
+      await host.reload();
+      await host.getByRole('button', { name: 'Connect or manage computers' }).click();
+      await yes.waitFor();
+    }
+    if (width === 320) {
+      await host.getByRole('button', { name: 'No, AI only', exact: true }).click();
+      await guest.getByText(/kept this connection to AI sharing\.$/).waitFor();
+      assert.equal(await access(a, bId), false);
+      assert.equal(await host.locator('.cc-ask').count(), 0);
+    } else {
+      await yes.click();
+      await host.getByText(/can now use this computer\./).waitFor();
+      assert.equal(await access(a, bId), true);
+      assert.equal(await access(b, aId), false, 'Yes on the host never grants the host access to the joiner');
+      await guest.getByText(/says this is its owner’s computer\. Approve as my computer to let it use this one too\.$/).waitFor();
+      await guest.getByRole('button', { name: 'Approve as my computer', exact: true }).click();
+      await guest.locator('dialog.st-confirm').getByRole('button', { name: 'Approve', exact: true }).click();
+      await until(async () => await access(b, aId));
+      await until(async () => await guest.locator('.cc-ask').count() === 0);
+    }
     await noOverflow(host); await noOverflow(guest);
     if (width === 320) {
       await host.getByRole('button', { name: 'Connect another computer', exact: true }).click();
@@ -86,7 +116,7 @@ try {
     await guest.screenshot({ path: `/tmp/pocket-pairing-${width}.png` });
     assert.deepEqual(errors, []);
     await context.close();
-    console.log(`PASS real QR photo pairing, Admin, phone Settings, ownership, camera cleanup, errors and layout at ${width}px`);
+    console.log(`PASS real QR photo pairing, Admin, phone Settings, host-only ownership prompt${width === 390 ? ' after reload' : ''}, ${width === 320 ? 'No' : 'Yes and reverse approval'}, camera cleanup, errors and layout at ${width}px`);
   }
 } finally {
   await browser?.close();

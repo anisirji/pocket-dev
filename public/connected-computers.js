@@ -51,7 +51,11 @@ export function openConnectedComputers({ request = window.api } = {}) {
     try {
       const fresh = await api('GET', '/api/connections');
       if (screen !== root || ticket !== generation) return;
+      const waited = state?.computers.filter((m) => m.ownership === 'waiting').map((m) => m.deviceId) || [];
       state = fresh;
+      for (const computer of state.computers.filter((m) => waited.includes(m.deviceId) && !m.ownership)) {
+        message.textContent = computer.canOpen ? `${computer.name} confirmed this is its owner’s computer.` : `${computer.name} kept this connection to AI sharing.`;
+      }
       window.dispatchEvent(new CustomEvent('pd-computers-changed', { detail: state.computers }));
       if (view === 'list') { const scroll = body.scrollTop; showList(); body.scrollTop = scroll; }
       else if (view === 'details' && !state.computers.some((m) => m.deviceId === selected)) showList();
@@ -131,6 +135,31 @@ export function openConnectedComputers({ request = window.api } = {}) {
       for (const row of body.querySelectorAll('[data-computer-resources]')) if (row.dataset.computerResources === computer.deviceId) row.textContent = text;
     }));
   }
+  const approve = (computer) => run(async () => {
+    if (!await ask('I own this computer and approve this connection to access its files, terminals and conversations.', 'Approve')) return;
+    await api('PATCH', `/api/connections/${computer.deviceId}`, { computerAccess: true, confirmOwnership: true });
+    await refresh(); if (view === 'details') details(computer.deviceId);
+  });
+  const answer = (computer, yes) => run(async () => {
+    await api('PATCH', `/api/connections/${computer.deviceId}`, { computerAccess: yes, confirmOwnership: yes, joinedAt: computer.joinedAt });
+    await refresh(); if (view === 'details') details(computer.deviceId);
+    message.textContent = yes ? `${computer.name} can now use this computer. To use ${computer.name} from here, approve this computer on ${computer.name} too.` : `${computer.name} stays connected for AI sharing only.`;
+  });
+  // Only the computer that showed the QR is asked; the joiner's own owner approves the other direction on the joiner.
+  function ownershipNotice(computer, inList) {
+    const box = el('section', 'cc-ask'); box.setAttribute('aria-label', `${computer.name} ownership`);
+    if (computer.ownership === 'ask') {
+      const actions = el('div', 'cc-ask-actions');
+      actions.append(button('Yes, it’s mine', () => answer(computer, true), 'st-primary'), button('No, AI only', () => answer(computer, false)));
+      box.append(el('h3', 'cc-ask-title', `${computer.name} joined. Is this your computer?`), note('Yes lets it use this computer’s files, terminals and conversations. No, or no answer, keeps it to AI sharing.'), actions);
+      return box;
+    }
+    const text = computer.ownership === 'waiting' ? `Waiting for ${computer.name} to confirm…`
+      : computer.canOpen && computer.needsApproval ? `${computer.name} says this is its owner’s computer. Approve as my computer to let it use this one too.` : '';
+    if (text) box.append(note(text));
+    if (computer.needsApproval && (!inList || computer.canOpen)) box.append(button('Approve as my computer', () => approve(computer)));
+    return box.childElementCount ? box : null;
+  }
   function showList() {
     stopScanner();
     view = 'list'; title.textContent = 'Connected computers';
@@ -152,8 +181,11 @@ export function openConnectedComputers({ request = window.api } = {}) {
     }
     if (!list.childElementCount) list.append(note(filter === 'all' ? 'Connect another computer to work across your devices or share AI.' : 'No computers in this group.'));
     const connect = button('Connect another computer', () => enter('computer-connect', 'Connect computer', showList, connectStep), 'st-primary');
-    body.replaceChildren(count, roomPanel(), filters, list, connect);
-    if (state.computers.some((computer) => !computer.self && computer.needsApproval)) body.append(note('Existing connections need approval again to verify their identity. Saved chats and project copies remain on their original computers.'));
+    const notices = state.computers.filter((computer) => !computer.self).map((computer) => ownershipNotice(computer, true)).filter(Boolean);
+    body.replaceChildren(count, ...notices, roomPanel(), filters, list, connect);
+    if (state.computers.some((computer) => !computer.self && !computer.computerAccess && state.migration?.legacyDeviceIds?.includes(computer.deviceId))) body.append(note('Existing connections need approval again to verify their identity. Saved chats and project copies remain on their original computers.'));
+    // The joiner checks often while the other computer's owner decides, so the answer appears promptly.
+    if (state.computers.some((computer) => computer.ownership === 'waiting')) later(refresh, 1500);
     refreshResources();
   }
   function details(id) {
@@ -179,13 +211,9 @@ export function openConnectedComputers({ request = window.api } = {}) {
         }), 'st-primary'));
       return;
     }
-    if (computer.needsApproval) body.append(button('Approve as my computer', () => run(async () => {
-      if (!await ask('I own this computer and approve this connection to access its files, terminals and conversations.')) return;
-      await api('PATCH', `/api/connections/${id}`, { computerAccess: true, confirmOwnership: true });
-      await refresh(); details(id);
-    })));
+    const notice = ownershipNotice(computer, false); if (notice) body.append(notice);
     body.append(el('h3', 'cc-label', 'Access type'), el('p', null, computer.connectionType === 'personal' ? 'My computer' : 'AI only'));
-    if (computer.connectionType === 'personal') {
+    if (computer.computerAccess) {
       const access = el('input'); access.type = 'checkbox'; access.checked = computer.computerAccess;
       const label = field('Allow this computer to access my files, terminal and settings', access);
       access.onchange = () => run(async () => {
@@ -194,8 +222,8 @@ export function openConnectedComputers({ request = window.api } = {}) {
         try { await api('PATCH', `/api/connections/${id}`, { computerAccess: on, confirmOwnership: on }); await refresh(); details(id); } catch (err) { access.checked = !on; throw err; }
       });
       body.append(label);
-      if (computer.canOpen) body.append(button('Open computer', () => { localStorage.setItem('pd.machine', id); location.replace(location.pathname); }, 'st-primary'));
-    } else body.append(note('Computer access is not shared.'));
+    } else if (!computer.canOpen) body.append(note('Computer access is not shared.'));
+    if (computer.canOpen) body.append(button('Open computer', () => { localStorage.setItem('pd.machine', id); location.replace(location.pathname); }, 'st-primary'));
     body.append(el('h3', 'cc-label', 'Sharing with this computer'));
     for (const [type, provider] of Object.entries(state.providers).filter(([, p]) => p.installed)) {
       const toggle = el('input'); toggle.type = 'checkbox'; toggle.checked = computer.sharing.includes(type); toggle.disabled = !provider.supported;
