@@ -44,3 +44,17 @@
 .cc-room select { max-width: 100%; }
 .cc .cc-filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 .cc .cc-filters button[aria-pressed="false"] { background: var(--panel); border-color: var(--line); color: var(--text); }
+.cc-entry { display: grid; gap: 14px; min-width: 0; }
+.cc-entry-group { display: grid; gap: 6px; min-width: 0; }
+.cc-entry-label { color: var(--muted); font-size: 13px; }
+.cc-boxes { display: grid; gap: 6px; align-items: center; min-width: 0; max-width: 440px; }
+.cc-boxes[hidden] { display: none; }
+.cc-boxes-code { grid-template-columns: repeat(4, minmax(0, 1fr)) 4px repeat(4, minmax(0, 1fr)); }
+.cc-boxes-code input:nth-of-type(5) { grid-column-start: 6; }
+.cc-boxes-ip { grid-template-columns: repeat(4, minmax(0, 1fr) auto) minmax(0, 1.5fr); gap: 3px; }
+.cc .cc-boxes input { width: 100%; min-width: 0; height: 48px; min-height: 44px; padding: 0 2px; text-align: center; font: 600 18px/1 var(--mono, ui-monospace, Menlo, monospace); font-variant-numeric: tabular-nums; }
+.cc .cc-boxes input::placeholder { color: var(--muted); opacity: .45; font-weight: 400; }
+.cc .cc-boxes input:focus, .cc .cc-entry-web:focus { border-color: var(--accent); }
+.cc-boxes-sep { color: var(--muted); font: 600 18px/1 var(--mono, ui-monospace, Menlo, monospace); text-align: center; }
+.cc .cc-entry-web { min-height: 48px; font-size: 16px; }
+.cc .cc-entry-toggle { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
