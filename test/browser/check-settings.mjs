@@ -77,12 +77,12 @@ try {
     assert.match(await sheet.locator('.cc .rs-body').innerText(), /Access type/i);
     await page.goBack(); await sheet.getByRole('button', { name: 'Connect another computer', exact: true }).waitFor();
     await sheet.getByRole('button', { name: 'Connect another computer', exact: true }).click();
-    await sheet.getByLabel('My computer', { exact: true }).uncheck();
     await sheet.getByRole('button', { name: 'Scan QR', exact: true }).click();
     await sheet.getByRole('button', { name: 'Choose QR photo', exact: true }).waitFor();
     await fits(); await page.goBack();
     await sheet.getByRole('button', { name: 'Connect another computer', exact: true }).click();
-    assert.equal(await sheet.getByLabel('My computer', { exact: true }).isChecked(), false, 'Back preserves connection type');
+    await sheet.getByRole('button', { name: 'Show QR', exact: true }).waitFor();
+    assert.equal(await sheet.locator('.cc input[type=checkbox]').count(), 0, 'pairing asks no ownership question up front');
     await page.goBack(); await sheet.locator('.cc-computer').first().waitFor();
     await choose('controls'); await sheet.locator('.pw').waitFor();
     if (width === 1280) {
