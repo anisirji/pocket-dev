@@ -6,8 +6,8 @@ Scope: local source changes after npm 3.0.0 was published. Package and lockfile 
 
 - Local Admin: Devices & access → Connect or manage computers → Connect another computer.
 - Phone or desktop app: Settings → Connected computers → Connect another computer.
-- Select My computer only for a computer you own, then Show QR on one and Scan QR on the other.
-- Both sides must select My computer before pairing grants computer access. Otherwise, pairing is AI-only; provider sharing still needs its existing grants.
+- Show QR on one computer and Scan QR on the other. There is no ownership choice before pairing (changed in local preview 3.0.2; see the last section).
+- Every pairing starts AI-only. The computer that showed the QR then asks whether the joined computer is its owner's. Provider sharing still needs its existing grants.
 - QR photo/screenshot decoding works when live camera scanning is unavailable. Live camera scanning requires a supported secure context; plain Wi-Fi HTTP uses the photo fallback.
 - Manual address/code entry remains collapsed. QR expiry removes the image without automatically generating another invitation.
 - The QR screen detects a new peer and returns to the computer list. Back, Close and hidden pages stop camera tracks and QR polling. Pending camera permission/startup is also cancelled safely once the browser returns a stream.
