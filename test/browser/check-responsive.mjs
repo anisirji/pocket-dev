@@ -214,7 +214,7 @@ try {
   await settle();
   await inViewport('.st-sheet');
   await page.getByRole('button', { name: /Connected computers/ }).click();
-  await page.getByRole('button', { name: 'Connect another computer', exact: true }).click();
+  await page.getByRole('button', { name: 'Join using an invite', exact: true }).click();
   await page.getByText('Enter connection details instead', { exact: true }).click();
   await page.getByRole('textbox', { name: 'Join code, 8 characters' }).fill('ABCD-EFGH');
   await page.getByRole('textbox', { name: 'Computer address', exact: true }).fill('192.168.1.20');

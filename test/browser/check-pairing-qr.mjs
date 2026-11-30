@@ -8,7 +8,7 @@ async function openPhone(page, base) {
   await page.goto(base);
   await page.locator('#settingsBtn').click();
   await page.locator('.st-category[data-category="computers"]').click();
-  await page.getByRole('button', { name: 'Connect another computer', exact: true }).click();
+  await page.getByRole('button', { name: 'Join using an invite', exact: true }).click();
 }
 async function noOverflow(page) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
@@ -27,10 +27,9 @@ try {
     for (const page of [host, guest]) page.on('pageerror', (e) => errors.push(e.message));
     await host.goto(`${a.admin}#devices`);
     await host.getByRole('button', { name: 'Connect or manage computers' }).click();
-    await host.getByRole('button', { name: 'Connect another computer', exact: true }).click();
-    assert.equal(await host.locator('.cc input[type=checkbox]').count(), 0, 'pairing asks no ownership question up front');
-    await host.getByRole('button', { name: 'Show QR', exact: true }).click();
+    await host.getByRole('button', { name: 'Invite a computer', exact: true }).click();
     await host.locator('.cc-pair-qr svg').waitFor();
+    assert.equal(await host.locator('.cc input[type=checkbox]').count(), 0, 'pairing asks no ownership question up front');
     await host.screenshot({ path: `/tmp/pocket-pairing-show-${width}.png` });
     await noOverflow(host);
     // Photo QR: works on a phone using plain HTTP, with no browser camera permission.
@@ -45,7 +44,7 @@ try {
     await guest.evaluate(() => { window.pairTestTracks = document.querySelector('.rs-video').srcObject.getTracks(); });
     await guest.keyboard.press('Escape');
     assert.equal(await guest.evaluate(() => pairTestTracks.every((track) => track.readyState === 'ended')), true, 'Back stops camera tracks');
-    await guest.getByRole('button', { name: 'Connect another computer', exact: true }).click();
+    await guest.getByRole('button', { name: 'Join using an invite', exact: true }).click();
     await guest.getByRole('button', { name: 'Scan QR', exact: true }).click();
     const blank = await guest.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 100; c.getContext('2d').fillRect(0, 0, 100, 100); return c.toDataURL().split(',')[1]; });
     await guest.locator('.cc input[type=file]:not([capture])').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(blank, 'base64') });
@@ -104,13 +103,14 @@ try {
     // Only the computer that showed the QR is asked; the joiner waits.
     const yes = host.getByRole('button', { name: 'Yes, it’s mine', exact: true });
     await yes.waitFor();
-    assert.match(await host.locator('.cc-ask-title').innerText(), / joined\. Is this your computer\?$/);
-    await guest.getByText(/^Waiting for .+ to confirm…$/).waitFor();
+    assert.equal(await host.locator('.cc-ask-title').innerText(), 'Is this your computer?');
+    assert.match(await host.locator('.cc-ask-who').innerText(), / just joined$/);
+    await guest.getByText(/^Waiting for .+ to confirm$/).waitFor();
     assert.equal(await guest.locator('.cc-ask-title').count(), 0, 'the joiner is never asked');
     assert.equal(await guest.getByRole('button', { name: 'Yes, it’s mine' }).count(), 0);
-    await guest.getByRole('button', { name: 'Connect another computer', exact: true }).focus();
+    await guest.getByRole('button', { name: 'Invite a computer', exact: true }).focus();
     await guest.waitForTimeout(2000);
-    assert.equal(await guest.evaluate(() => document.activeElement?.textContent), 'Connect another computer', 'polling while waiting keeps focus');
+    assert.equal(await guest.evaluate(() => document.activeElement?.textContent), 'Invite a computer', 'polling while waiting keeps focus');
     await noOverflow(host); await noOverflow(guest);
     await host.screenshot({ path: `/tmp/pocket-pairing-ask-${width}.png` });
     await guest.screenshot({ path: `/tmp/pocket-pairing-waiting-${width}.png` });
@@ -123,8 +123,8 @@ try {
       await yes.waitFor();
     }
     if (width === 320) {
-      await host.getByRole('button', { name: 'No, AI only', exact: true }).click();
-      await guest.getByText(/kept this connection to AI sharing\.$/).waitFor();
+      await host.getByRole('button', { name: 'Someone else’s', exact: true }).click();
+      await guest.getByText(/chose AI sharing only\.$/).waitFor();
       assert.equal(await access(a, bId), false);
       assert.equal(await host.locator('.cc-ask').count(), 0);
     } else {
@@ -132,21 +132,20 @@ try {
       await host.getByText(/can now use this computer\./).waitFor();
       assert.equal(await access(a, bId), true);
       assert.equal(await access(b, aId), false, 'Yes on the host never grants the host access to the joiner');
-      await guest.getByText(/says this is its owner’s computer\. Approve as my computer to let it use this one too\.$/).waitFor();
-      await guest.getByRole('button', { name: 'Approve as my computer', exact: true }).click();
-      await guest.locator('dialog.st-confirm').getByRole('button', { name: 'Approve', exact: true }).click();
+      await guest.getByText(/gave you full access\. Mark it as your computer to give it the same\.$/).waitFor();
+      await guest.getByRole('button', { name: 'Mark as my computer', exact: true }).click();
+      await guest.locator('dialog.cc-confirm').getByRole('button', { name: 'Mark as mine', exact: true }).click();
       await until(async () => await access(b, aId));
       await until(async () => await guest.locator('.cc-ask').count() === 0);
     }
     await noOverflow(host); await noOverflow(guest);
     if (width === 320) {
-      await host.getByRole('button', { name: 'Connect another computer', exact: true }).click();
       let invitations = 0;
       await host.route('**/api/connections/invite', async (route) => {
         invitations++; const response = await route.fetch();
         await route.fulfill({ json: { ...await response.json(), expiresInSeconds: 0.3 } });
       });
-      await host.getByRole('button', { name: 'Show QR', exact: true }).click();
+      await host.getByRole('button', { name: 'Invite a computer', exact: true }).click();
       await host.getByText('QR expired. Choose New QR.', { exact: true }).waitFor();
       assert.equal(await host.locator('.cc-pair-qr svg').count(), 0);
       assert.equal(invitations, 1, 'expiry never generates invitations without a user action');

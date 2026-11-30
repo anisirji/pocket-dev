@@ -10,7 +10,7 @@ import { createSecureChannel } from '../src/network/secure-channel.js';
 import { Chat } from '../src/chat/chat.js';
 import { createWorkspaceTools } from '../src/chat/workspace-tools.js';
 
-function fixture(t, { installed = () => ({ claude: true, codex: true }), supported = () => ['claude', 'codex'], savedState } = {}) {
+function fixture(t, { installed = () => ({ claude: true, codex: true }), supported = () => ['claude', 'codex'], savedState, profile } = {}) {
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-connections-unit-'));
   t.after(() => fs.rmSync(stateDir, { recursive: true, force: true }));
   const keys = crypto.generateKeyPairSync('ed25519');
@@ -24,7 +24,7 @@ function fixture(t, { installed = () => ({ claude: true, codex: true }), support
     setAccessResolver: (fn, keys) => { resolver = fn; keyResolver = keys; }, setLocalAccess: (value) => { advertised = value; },
     onChange: (fn) => listeners.push(fn), onDrop: (fn) => drop.push(fn), onPair: (fn) => pair.push(fn),
   };
-  const connections = createConnections({ room, stateDir, installed, supported, schemas: async () => ({ claude: [] }) });
+  const connections = createConnections({ room, profile, stateDir, installed, supported, schemas: async () => ({ claude: [] }) });
   const call = async (method, route, body, { owner = true, origin } = {}) => {
     let result;
     await connections.handleApi({ method, ...(origin && { roomPeer: { origin } }) }, {}, new URL(route, 'http://local'), {
@@ -36,8 +36,21 @@ function fixture(t, { installed = () => ({ claude: true, codex: true }), support
     add: (deviceId) => members.push({ deviceId, name: deviceId, status: 'offline', publicKey }),
     refresh: () => listeners.forEach((fn) => fn()),
     advertised: () => advertised, pair: () => pair.forEach((fn) => fn({ deviceId: 'bbbb' })),
-    remove: () => { members = members.slice(0, 1); listeners.forEach((fn) => fn()); } };
+    remove: () => { members = members.slice(0, 1); listeners.forEach((fn) => fn()); }, leave: () => { members = []; } };
 }
+
+test('computers carry device details, and with no network this computer is named by the display name', async (t) => {
+  const device = { os: 'windows', osLabel: 'Windows 11', hostname: 'DESKTOP-7Q2' };
+  const f = fixture(t, { profile: { current: () => ({ name: 'Ani', device }) } });
+  f.room.members()[1].device = { os: 'macos', osLabel: 'macOS', hostname: 'anis-mbp' };
+  const inNetwork = (await f.connections.summary()).computers;
+  assert.deepEqual(inNetwork.map((c) => [c.name, c.device?.osLabel ?? null]), [['This computer', null], ['Peer', 'macOS']]);
+  f.leave();
+  const [self] = (await f.connections.summary()).computers;
+  assert.equal(self.name, 'Ani');
+  assert.deepEqual(self.device, device);
+  assert.equal(self.self, true);
+});
 
 test('installed Claude can be shared without an API-key or subscription gate', async (t) => {
   const f = fixture(t);

@@ -136,10 +136,6 @@ section > .st-danger { width: 100%; }
 .st-panel-mount :is(.rs-head,.apps-bar,.health-bar,.screen-bar,.camera-bar) > h2 { display: none; }
 .st-panel-mount :is(.rs-body,.apps-scroll,.health-scroll) { width: 100%; max-width: none; padding: 8px 28px 28px; margin: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .st-panel-mount .rs-body { align-content: start; }
-.st-panel-mount .cc-list { border: 0; border-radius: 8px; }
-.st-panel-mount .cc-computer { min-height: 68px; padding: 12px; }
-.st-panel-mount .cc-title { font-size: 18px; }
-.st-panel-mount .cc-field input:not([type=checkbox]) { width: 100%; min-width: 0; }
 .st-panel-mount :is(.apps-tabs,.apps-search,.camera-controls,.camera-setup,.camera-status,.camera-error) { margin-inline: 20px; }
 .st-panel-mount .apps-search { width: auto; }
 .st-panel-mount .health-scroll { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

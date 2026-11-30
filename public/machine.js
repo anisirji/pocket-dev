@@ -6,7 +6,7 @@
 (() => {
   const ID = /^[0-9a-f]{4,64}$/;
   // Paths that always belong to the device the phone is logged in on: its room, login, and its own settings and network.
-  const LOCAL_API = /^\/api\/(connection|handoff|connections|room|login|logout|devices|local|network|settings|setup|invitations|collaborators)(\/|$)/;
+  const LOCAL_API = /^\/api\/(connection|handoff|connections|room|login|logout|devices|local|network|settings|setup|invitations|collaborators|profile)(\/|$)/;
   // What a collaborator-rank device answers to: files and messages (and the status check the page starts with).
   const COLLABORATOR_API = /^\/api\/(files|messages|status|folders)(\/|$)/;
   const GLOBAL_KEYS = new Set(['pd.machine', 'pd.machine.devices']);
@@ -62,13 +62,22 @@
       .replace(/\b[Tt]he Mac\b/g, name).replace(/\b[Tt]his Mac\b/g, name).replace(/\bMac\b/g, name);
   }
 
+  // Two computers can carry the same display name. The OS tells them apart, or the hostname when the OS matches too.
+  function deviceLabel(device, devices) {
+    const twins = devices.filter((d) => d.deviceId !== device.deviceId && d.name === device.name);
+    if (!twins.length || !device.device) return device.name;
+    const { osLabel, hostname } = device.device;
+    const detail = osLabel && !twins.some((d) => d.device?.osLabel === osLabel) ? osLabel : hostname || osLabel;
+    return detail ? `${device.name} · ${detail}` : device.name;
+  }
+
   function computerSummary(computers) {
     const total = computers.length, online = computers.filter((computer) => computer.online && !computer.disconnected).length;
     if (!total) return 'No computers available';
     if (total === 1 && online === 1) return '1 computer · Online';
     return `${total} ${total === 1 ? 'computer' : 'computers'} · ${online} online${total > online ? ` · ${total - online} offline` : ''}`;
   }
-  globalThis.PocketMachine = { sayFor, blockedFor, rewriteUrl, storageKey, allowedViews, rankText, stateText, sortDevices, computerSummary };
+  globalThis.PocketMachine = { sayFor, blockedFor, rewriteUrl, storageKey, allowedViews, rankText, stateText, sortDevices, computerSummary, deviceLabel };
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
 
   const realFetch = window.fetch.bind(window);
@@ -177,7 +186,7 @@
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   let chip, sheet, banner;
 
-  const nowName = () => id ? nameOf() : (selfName() || 'This device');
+  const nowName = () => id ? (me() ? deviceLabel(me(), devices) : nameOf()) : (selfName() || 'This device');
   const nowOnline = () => me()?.online !== false;
 
   // At home the status strip carries the device name. On another device Ports and Settings are hidden, which frees room
@@ -242,7 +251,7 @@
       row.type = 'button';
       row.disabled = !d.online && !current;
       const text = el('span', 'mc-text');
-      text.append(el('b', null, d.self ? `${d.name}` : d.name), el('small', null, stateText(d)));
+      text.append(el('b', null, deviceLabel(d, devices)), el('small', null, stateText(d)));
       row.append(el('i', `mc-dot${d.online ? '' : ' off'}`), text, el('span', 'mc-check', current ? '✓' : ''));
       row.onclick = () => { if (!current) { hideSheet(); select(d.self ? null : d.deviceId); } else closeSheet(); };
       return row;
