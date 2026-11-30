@@ -23,7 +23,22 @@ const ROUTES = {
 };
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const hostPart = (address) => { try { return new URL(address).host; } catch { return address; } };
+// Screens that follow GET /api/nearby: every 3 s on the list, every second during a request.
+const NEARBY_VIEWS = new Set(['list', 'request']);
+const FINISHED = new Set(['done', 'declined', 'cancelled', 'expired', 'failed']);
+// What a nearby request that ended without a connection says. Nothing was stored in any of these cases.
+const ENDED = {
+  declined: (r) => ['Request declined', r.direction === 'outgoing' ? `${r.name} declined the request. Nothing was connected.` : 'You declined the request. Nothing was connected.'],
+  cancelled: () => ['Connection cancelled', 'Nothing was connected. You can try again.'],
+  expired: () => ['Request expired', 'Nobody confirmed in time. Nothing was connected.'],
+  failed: (r) => ['Can’t connect', r.error || 'The connection did not complete. Nothing was changed.'],
+};
+const REQUEST_STATUS = { waiting: 'Waiting for them to accept', asked: 'Wants to connect', verify: 'Check the code', joining: 'Connecting…',
+  declined: 'Declined', cancelled: 'Cancelled', expired: 'Expired', failed: 'Could not connect', done: 'Connected' };
+const formatCode = (code) => `${code.slice(0, 3)} ${code.slice(3)}`;
 let screen;
+// The main page's tab. It outlives one opening of the screen, so coming back shows the tab the person left.
+let tab = 'nearby';
 // `join` is an invitation payload the Admin page was opened with (#join=…): the screen starts on Join computer (17).
 export function openConnectedComputers({ request = window.api, join } = {}) {
   if (screen) return;
@@ -49,7 +64,7 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
   const back = button('←', () => goBack(), 'rs-back'); back.setAttribute('aria-label', 'Back');
   head.append(back, title); root.append(head, error, message, body); document.body.append(root);
   const overlays = window.pocketDev?.overlays;
-  const hide = () => { stopScanner(); clearTimeout(ownerTimer); generation++; clearInterval(timer); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', visibleAgain); root.remove(); screen = null; previousFocus?.focus?.(); };
+  const hide = () => { stopScanner(); clearTimeout(ownerTimer); clearTimeout(nearbyTimer); generation++; clearInterval(timer); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', visibleAgain); root.remove(); screen = null; previousFocus?.focus?.(); };
   const close = () => overlays ? overlays.close('computers') : hide();
   const hosted = window.pocketDevSettings?.presentPanel(root, 'computers', hide);
   if (!hosted) overlays?.open('computers', hide);
@@ -282,15 +297,168 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
     if (!state) { body.replaceChildren(note('Loading…')); return; }
     const more = button('⋯', () => enter('computer-more', 'More', showMore), 'cc-more'); more.setAttribute('aria-label', 'More');
     const top = el('div', 'cc-top'); top.append(el('p', 'cc-context', networkLine()), more);
+    const cards = [...requests().incoming.filter((r) => r.state === 'asked').map(incomingCard), ...others().map((item) => ownershipCard(item)).filter(Boolean)];
+    body.replaceChildren(top, ...cards, ...requestRows(), tabs(), ...(tab === 'nearby' ? nearbyTab() : connectedTab()));
+    watchOwner();
+    watchNearby();
+  }
+  function tabs() {
+    const list = el('div', 'cc-tabs'); list.setAttribute('role', 'tablist'); list.setAttribute('aria-label', 'Computers');
+    for (const [key, label] of [['nearby', 'Nearby'], ['connected', `Connected (${others().length})`]]) {
+      const choice = button(label, () => { tab = key; showList(); document.getElementById(`cc-tab-${key}`)?.focus(); }, 'cc-tab');
+      Object.assign(choice, { id: `cc-tab-${key}` }); choice.setAttribute('role', 'tab'); choice.setAttribute('aria-selected', String(tab === key));
+      list.append(choice);
+    }
+    return list;
+  }
+  function connectedTab() {
     const mine = state.computers.filter((m) => m.self || m.connectionType === 'personal').sort((a, b) => b.self - a.self);
     const rest = state.computers.filter((m) => !mine.includes(m));
-    const cards = others().map((item) => ownershipCard(item)).filter(Boolean);
-    body.replaceChildren(top, ...cards, ...heading('My computers'), group(...mine.map(computerRow)));
-    if (rest.length) body.append(...heading('Other computers'), group(...rest.map(computerRow)));
-    body.append(actions(button('Invite a computer', () => enter('computer-invite', 'Invite a computer', showInvite), 'st-primary'),
-      button('Join using an invite', () => enter('computer-join', 'Join using an invite', showJoin))));
-    if (others().some((m) => !m.computerAccess && state.migration?.legacyDeviceIds?.includes(m.deviceId))) body.append(note('Computers connected before this update need to be marked again.'));
-    watchOwner();
+    const nodes = [...heading('My computers'), group(...mine.map(computerRow))];
+    if (rest.length) nodes.push(...heading('Other computers'), group(...rest.map(computerRow)));
+    if (others().some((m) => !m.computerAccess && state.migration?.legacyDeviceIds?.includes(m.deviceId))) nodes.push(note('Computers connected before this update need to be marked again.'));
+    return nodes;
+  }
+  const inviteActions = () => [button('Invite a computer', () => enter('computer-invite', 'Invite a computer', showInvite), 'st-primary'),
+    button('Join using an invite', () => enter('computer-join', 'Join using an invite', showJoin))];
+  // 01 and 36: computers on this network that Pocket Dev found, then the invitation routes, then whether others can find this one.
+  function nearbyTab() {
+    const found = nearbyState?.devices.filter((d) => !d.connected) ?? [];
+    const nodes = [...heading('Available devices')];
+    if (!nearbyState) nodes.push(note('Looking for nearby computers…'));
+    else if (!found.length) {
+      const empty = el('section', 'cc-empty'); empty.setAttribute('aria-label', 'No nearby computers found');
+      empty.append(el('h3', 'cc-title', 'No nearby computers found'), lede('Make sure Pocket Dev is running on another computer connected to the same network.'));
+      nodes.push(empty, actions(button('Search again', () => searchAgain(), 'st-primary'),
+        button('Invite using a link', () => enter('computer-invite', 'Invite a computer', showInvite)), inviteActions()[1]));
+    } else {
+      nodes.push(group(...found.flatMap((device) => row({ lead: icon({ online: true }), label: device.name, sub: device.osLabel || 'Pocket Dev',
+        trail: connectButton(device) }))),
+      actions(...inviteActions()));
+    }
+    const discoverable = switchRow({ id: 'cc-discoverable', label: 'Discoverable on local network', checked: nearbyState?.discoverable !== false, aria: 'Discoverable on local network',
+      about: info('Discoverable on local network', 'Pocket Dev on other computers on this network can see this computer’s name, what kind of computer it is (for example macOS) and that Pocket Dev runs on it. Being visible grants nothing: every connection still needs your approval and a code checked on both screens.'),
+      change: async (on) => { const r = await api('PUT', '/api/nearby/discoverable', { on }); nearbyState = { ...nearbyState, discoverable: r.discoverable }; } });
+    nodes.push(group(...discoverable));
+    return nodes;
+  }
+
+  function connectButton(device) {
+    const choice = button('Connect', () => enter('computer-nearby-connect', 'Connect', () => showConnect(device)), 'cc-use');
+    choice.setAttribute('aria-label', `Connect to ${device.name}`);
+    return choice;
+  }
+  // Nearby requests. GET /api/nearby carries the list and this computer's requests; the backend talks to the other computer.
+  let nearbyState = null, nearbyTimer, nearbyLoop = false, nearbySeen = '';
+  const requests = () => nearbyState?.requests || { incoming: [], outgoing: null };
+  const requestById = (id) => [...requests().incoming, requests().outgoing].find((r) => r?.requestId === id);
+  async function refreshNearby() {
+    clearTimeout(nearbyTimer);
+    try {
+      const fresh = await api('GET', '/api/nearby');
+      if (screen !== root) return;
+      nearbyState = fresh;
+      const done = [...fresh.requests.incoming, fresh.requests.outgoing].find((r) => r?.state === 'done');
+      if (done) return await connected(done);
+      const key = JSON.stringify({ ...fresh, devices: fresh.devices.map(({ lastSeen, ...rest }) => rest) });
+      if (key !== nearbySeen) { nearbySeen = key; if (NEARBY_VIEWS.has(view)) redraw(); }
+    } catch (err) { if (screen === root && view === 'request') error.textContent = err.message; }
+    finally {
+      if (screen === root && !document.hidden && NEARBY_VIEWS.has(view)) nearbyTimer = setTimeout(refreshNearby, view === 'request' ? 1000 : 3000);
+      else nearbyLoop = false;
+    }
+  }
+  function watchNearby() { if (!nearbyLoop) { nearbyLoop = true; refreshNearby(); } }
+  function searchAgain() { nearbyState = null; nearbySeen = ''; showList(); clearTimeout(nearbyTimer); nearbyLoop = true; refreshNearby(); }
+  // A finished join: the request is put away and the list shows the new computer with the ownership question.
+  async function connected(request) {
+    await api('POST', `/api/nearby/requests/${request.requestId}/dismiss`, {}).catch(() => {});
+    await refresh();
+    if (screen !== root) return;
+    nearbyState = { ...nearbyState, requests: { incoming: requests().incoming.filter((r) => r !== request), outgoing: requests().outgoing === request ? null : requests().outgoing } };
+    if (view === 'request' || view === 'connect') home(); else if (view === 'list') showList();
+    message.textContent = `${request.name} connected.`;
+  }
+  const requestAction = (r, action) => run(async () => {
+    const next = await api('POST', `/api/nearby/requests/${r.requestId}/${action}`, {});
+    if (screen !== root) return;
+    nearbyState = { ...nearbyState, requests: next };
+    if (action === 'accept') openRequest(r.requestId);
+    else if (action === 'decline' && view === 'list') { showList(); message.textContent = `You declined ${r.name}.`; }
+    else if (action === 'dismiss') home();
+    else current();
+  });
+  const openRequest = (id) => enter('computer-nearby-request', 'Connect', () => showRequest(id), id);
+  // 04 on the list: a computer on this network asks to connect.
+  function incomingCard(r) {
+    const box = el('section', 'cc-ask'); box.setAttribute('aria-label', `${r.name} wants to connect`);
+    const choices = el('div', 'cc-ask-choices');
+    choices.append(button('Decline', () => requestAction(r, 'decline')), button('Accept', () => requestAction(r, 'accept'), 'st-primary'));
+    box.append(el('h3', 'cc-ask-title', `${r.name} wants to connect`), el('p', null, line(r.osLabel, 'Nearby computer')), choices);
+    return box;
+  }
+  // A request in progress (or one this computer sent that ended) stays reachable from the list.
+  function requestRows() {
+    const open = [...requests().incoming.filter((r) => ['verify', 'joining'].includes(r.state)), requests().outgoing].filter(Boolean);
+    if (!open.length) return [];
+    return [group(...open.flatMap((r) => row({ lead: icon({ online: true }), label: FINISHED.has(r.state) ? r.name : `Connecting to ${r.name}`, sub: REQUEST_STATUS[r.state], onClick: () => openRequest(r.requestId) })))];
+  }
+  // 03: the person picked a computer from the list.
+  function showConnect(device) {
+    setView('connect', 'Connect');
+    const box = el('section', 'cc-hero'); box.setAttribute('aria-label', device.name);
+    box.append(el('p', 'cc-eyebrow', 'Connect'), icon({ online: true }, true), el('h3', null, device.name), el('p', null, line(device.osLabel, 'Nearby')),
+      el('p', 'cc-hero-note', 'Connect to this computer?'));
+    body.replaceChildren(box, actions(button('Connect', () => run(() => sendRequest(device)), 'st-primary'), button('Cancel', () => stepBack())));
+  }
+  async function sendRequest(device) {
+    try {
+      const next = await api('POST', `/api/nearby/${device.deviceId}/connect`, {});
+      if (screen !== root) return;
+      nearbyState = { ...nearbyState, requests: next };
+      openRequest(next.outgoing.requestId);
+    } catch (err) {
+      if (err.data?.code !== 'existing-connections') throw err;
+      if (screen === root) alreadyConnected(device, err.message);
+    }
+  }
+  // 39 before anything is sent: both computers have other connections, and this one would have to leave its network.
+  function alreadyConnected(device, text) {
+    setView('already', 'Connect');
+    const again = () => sendRequest(device).catch((err) => { if (screen === root) error.textContent = err.message; });
+    body.replaceChildren(title3('You’re already connected'), lede(text),
+      actions(button('Keep current connections', () => home(), 'st-primary'), button('Leave and continue', () => run(() => leaveNetwork(again)), 'st-btn st-danger')));
+  }
+  // 04 (full screen), 05 (the code on both computers), 23 (connecting), and how a request ended.
+  function showRequest(id) {
+    setView('request', 'Connect');
+    watchNearby();
+    const r = requestById(id);
+    if (!r) return home();
+    const cancel = button('Cancel', () => requestAction(r, 'cancel'));
+    if (r.state === 'done') { body.replaceChildren(busy('Connected')); return; }
+    if (FINISHED.has(r.state)) {
+      const [heading, text] = ENDED[r.state](r);
+      body.replaceChildren(title3(heading), lede(text), actions(button('Done', () => requestAction(r, 'dismiss'), 'st-primary')));
+      return;
+    }
+    if (r.state === 'asked') {
+      body.replaceChildren(el('p', 'cc-eyebrow', 'Nearby computer'), title3(`${r.name} wants to connect`), lede(line(r.osLabel, 'Nearby computer')),
+        actions(button('Accept', () => requestAction(r, 'accept'), 'st-primary'), button('Decline', () => requestAction(r, 'decline'))));
+      return;
+    }
+    if (r.state === 'waiting') {
+      body.replaceChildren(busy(`Waiting for ${r.name}`), lede(`Accept the request on ${r.name} to see the verification code.`), actions(cancel));
+      return;
+    }
+    if (r.state === 'joining') {
+      body.replaceChildren(busy('Connecting…'), lede(`Connecting to ${r.name}. This takes a few seconds.`));
+      return;
+    }
+    const code = el('p', 'cc-code', formatCode(r.code)); code.setAttribute('aria-label', `Verification code ${r.code.split('').join(' ')}`);
+    body.replaceChildren(title3('Verify connection'), lede(`Connecting to ${r.name}`), code, note('Check that both computers show this code.'),
+      r.confirmed ? el('p', 'cc-ask-wait', `Waiting for ${r.name} to confirm…`) : '',
+      r.confirmed ? actions(cancel) : actions(button('Codes match', () => requestAction(r, 'confirm'), 'st-primary'), cancel));
   }
 
   function details(id) {
@@ -331,21 +499,21 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
         row({ label: 'Files & workspace', value: 'Included' }), row({ label: 'Computer access', value: 'Included' })),
       actions(button('Open computer', () => { localStorage.setItem('pd.machine', item.deviceId); location.replace(location.pathname); }, 'st-primary')));
   }
+  function switchRow({ id, label, sub, checked, aria, about, change }) {
+    const toggle = el('input', 'cc-switch'); toggle.type = 'checkbox'; toggle.setAttribute('role', 'switch'); toggle.id = id;
+    toggle.checked = checked; toggle.setAttribute('aria-label', aria);
+    toggle.onchange = () => run(async () => {
+      const on = toggle.checked;
+      try { await change(on); } catch (err) { toggle.checked = !on; throw err; }
+      await refresh();
+    });
+    const [node, panel] = row({ label, sub, trail: toggle, about });
+    node.querySelector('.cc-row-label').replaceWith(Object.assign(el('label', 'cc-row-label', label), { htmlFor: toggle.id }));
+    return [node, panel];
+  }
   function memberDetails(item) {
     const shareable = Object.keys(state.providers).filter((type) => state.providers[type].installed && state.providers[type].supported);
     const shared = sharingWith(state, item);
-    const switchRow = ({ id, label, sub, checked, aria, about, change }) => {
-      const toggle = el('input', 'cc-switch'); toggle.type = 'checkbox'; toggle.setAttribute('role', 'switch'); toggle.id = id;
-      toggle.checked = checked; toggle.setAttribute('aria-label', aria);
-      toggle.onchange = () => run(async () => {
-        const on = toggle.checked;
-        try { await change(on); } catch (err) { toggle.checked = !on; throw err; }
-        await refresh();
-      });
-      const [node, panel] = row({ label, sub, trail: toggle, about });
-      node.querySelector('.cc-row-label').replaceWith(Object.assign(el('label', 'cc-row-label', label), { htmlFor: toggle.id }));
-      return [node, panel];
-    };
     const switches = shareable.map((type) => switchRow({ id: `cc-share-${type}`, label: names[type], checked: shared.includes(type), aria: `Share ${names[type]} with ${item.name}`,
       about: info(`Sharing ${names[type]}`, `${item.name} can use your ${names[type]}. Its requests use your account on this computer.`),
       change: (on) => api('PATCH', `/api/connections/${item.deviceId}/ai/${type}`, { enabled: on }) }));
@@ -800,7 +968,7 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
     }
   }
   document.addEventListener('keydown', onKey);
-  function visibleAgain() { if (document.hidden) stopCamera(); else if (root.getClientRects().length) { if (LIVE.has(view)) refresh(); else if (view === 'scan') current(); } }
+  function visibleAgain() { if (document.hidden) stopCamera(); else if (root.getClientRects().length) { if (LIVE.has(view)) refresh(); else if (view === 'scan') current(); if (NEARBY_VIEWS.has(view)) watchNearby(); } }
   document.addEventListener('visibilitychange', visibleAgain);
   const timer = setInterval(() => { if (!working && !document.hidden && root.getClientRects().length && LIVE.has(view)) refresh(); }, 10000);
   if (hosted) {
@@ -813,6 +981,7 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
     resume('computer-network', 'Manage network', showNetwork);
     resume('computer-transfer', 'Transfer hosting', showTransfer);
     resume('computer-help', 'Help & Permissions', showHelp);
+    resume('computer-nearby-request', 'Connect', showRequest);
   }
   showList(); const ready = refresh(); if (!hosted) back.focus();
   if (join) ready.then(() => { if (screen === root && state) review({ ...parseInvite(join), text: join }, 'link'); });

@@ -141,3 +141,13 @@ a.cc-row:hover { background: var(--panel-2); }
 .cc .sx-sharing + section { border-top: 1px solid var(--line); }
 .cc .sx-helpers { margin-top: 12px; }
 .cc .sx-helpers summary { min-height: 44px; cursor: pointer; }
+/* Nearby (Phase 5): the two tabs on the main page, the empty state and the verification code. */
+.cc-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 16px 0 0; padding: 4px; border-radius: 12px; background: var(--panel); }
+.cc-tab { min-height: 40px; padding: 0 8px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: 600 14px/1.2 system-ui, -apple-system, sans-serif; cursor: pointer; }
+.cc-tab:hover { color: var(--text); }
+.cc-tab[aria-selected=true] { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.cc-empty { padding: 20px 16px 4px; border-radius: 12px; background: var(--panel); text-align: center; }
+.cc-empty .cc-title { margin: 0; font-size: 17px; }
+.cc-empty .cc-lede { margin: 6px 0 12px; }
+.cc-code { margin: 20px 4px 8px; text-align: center; font: 600 44px/1.1 system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .06em; color: var(--text); }
+.cc-code + .st-note { text-align: center; }
