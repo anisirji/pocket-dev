@@ -139,7 +139,7 @@ collaborators.revokeRoom(null); // Retain project copies while retiring inherite
 const profile = createProfile({ config });
 const room = createRoom({ config, urls, profile, intervalMs: Number(process.env.POCKET_DEV_ROOM_PING_MS) || undefined });
 const providerModules = { claude: claudeProvider, codex: codexProvider, antigravity: antigravityProvider, copilot: copilotProvider };
-const connections = createConnections({ room,
+const connections = createConnections({ room, profile,
   installed: () => Object.fromEntries(Object.entries(providerModules).map(([type, provider]) => [type, provider.isInstalled()])),
   schemas: async (types) => Object.fromEntries(await Promise.all(types.map(async (type) => [type, await providerModules[type].settingsSchema()]))),
 });

@@ -10,7 +10,7 @@ const fail = (status, message) => { throw Object.assign(new Error(message), { st
 const none = () => ({ computerAccess: false, ai: [] });
 
 // Only the target computer owns these grants. Network announcements are display hints, never authority.
-export function createConnections({ room, stateDir = STATE_DIR, installed = () => ({}), schemas = async () => ({}), supported = () => ['claude', 'codex'], requestPeer = peerJson }) {
+export function createConnections({ room, profile = { current: () => ({ name: os.hostname() }) }, stateDir = STATE_DIR, installed = () => ({}), schemas = async () => ({}), supported = () => ['claude', 'codex'], requestPeer = peerJson }) {
   fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   const file = path.join(stateDir, 'connections.json');
   let data;
@@ -94,10 +94,10 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
       room: network ? { id: network.id, hostId: network.hostId, hostName: members().find((m) => m.deviceId === network.hostId)?.name || '',
         isHost: network.hostId === room.deviceId(), memberCount: members().length } : null,
       pairing: { canShowQr: !network || network.hostId === room.deviceId(), hostName: members().find((m) => m.deviceId === network?.hostId)?.name || '' },
-      computers: (members().length ? members() : [{ deviceId: room.deviceId(), name: os.hostname(), status: 'online', addresses: [] }]).map((m) => {
+      computers: (members().length ? members() : [{ deviceId: room.deviceId(), ...profile.current(), status: 'online', addresses: [] }]).map((m) => {
       const self = m.deviceId === room.deviceId(), local = grant(m.deviceId);
       const remote = m.access?.[room.deviceId()], ask = asking(m.deviceId);
-      return { deviceId: m.deviceId, name: m.name, self, online: m.status === 'online', transport: m.addresses?.some((a) => a.startsWith('https:')) ? 'internet' : 'wifi',
+      return { deviceId: m.deviceId, name: m.name, device: m.device || null, self, online: m.status === 'online', transport: m.addresses?.some((a) => a.startsWith('https:')) ? 'internet' : 'wifi',
         connectionType: self || local.computerAccess || remote?.computerAccess ? 'personal' : 'external',
         computerAccess: local.computerAccess, disconnected: data.grants[m.deviceId]?.disconnected === true,
         ownership: ask ? 'ask' : connected(m.deviceId) && remote?.ownershipPending === true ? 'waiting' : null, joinedAt: m.joinedAt,
