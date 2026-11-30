@@ -41,7 +41,7 @@
         "Open Connected computers in phone Settings or local Admin. Choose Show QR on one computer and Scan QR on the other. On an HTTP address, use Take QR photo or Choose QR photo. Enter connection details instead takes the code and address by hand.",
         "Every new pairing starts AI-only. The computer that showed the QR asks whether the new computer is yours. Yes, it’s mine lets the new computer use it; No, AI only, or no answer, keeps it AI-only. To use the QR computer from the new one too, choose Approve as my computer on the new computer.",
         "A room connects computers, not phones. Connected computers shows Not in a room, You host this room or You joined this room. Leave room asks first. A host can transfer the room to an online member or end it for everyone.",
-        "Open AI Tools. Each provider has one switch that shares it with the computer shown at the top; choose another recipient there when several are connected.",
+        "Open AI Tools. Each provider has one switch that shares it with all connected computers, including computers that connect later.",
         "On the receiving computer, pick the shared AI in New chat, the chat’s Provider menu, a usage-limit Continue with button or Workspace → AI provider. Work on still chooses the project computer."
       ],
       "troubleshooting": "Scanning this computer’s own QR is refused: show the QR on the other computer and scan that one. A computer that already has connections cannot join another room until it leaves; or show its QR and scan it from the new computer. AI-only connections do not grant files, screen or health readings. Turning a switch off or disconnecting stops affected sessions.",
@@ -53,7 +53,7 @@
         "Install the coding agent on the computer where it will run, then use its own sign-in flow.",
         "Open Chats and use the intended project folder and permission mode.",
         "For personal Codex browser automation, choose Browser → Separate browser and confirm.",
-        "AI Tools lists Claude, Codex, Antigravity and Copilot on one page. Each provider’s switch shares it with the computer shown at the top. Both computers show the sharing status; on the receiver, select an available AI to open it in New chat."
+        "AI Tools lists Claude, Codex, Antigravity and Copilot on one page. Each provider’s switch shares it with all connected computers, including computers that connect later. Both computers show the sharing status; on the receiver, select an available AI to open it in New chat."
       ],
       "troubleshooting": "Browser automation needs optional Playwright MCP support plus Chrome, Edge or Chromium. Shared sessions retain isolated workspace tools and never inherit the provider’s personal browser or MCP access.",
       "video": null

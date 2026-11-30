@@ -56,8 +56,13 @@ try {
     await choose('tools'); await sheet.locator('.sx-tool').first().waitFor();
     assert.equal(await sheet.locator('.sx-tool').count(), 4);
     assert.ok(requests.some((request) => request.path === '/api/setup/status'), 'setup uses the front-door computer');
-    assert.match(await sheet.locator('.sx-target').innerText(), /Connect another computer/);
-    assert.equal(await sheet.getByRole('switch', { name: 'Share Claude', exact: true }).isDisabled(), true);
+    assert.match(await sheet.locator('.sx-target').innerText(), /including computers that connect later/);
+    const sharing = sheet.getByRole('switch', { name: 'Share Claude', exact: true });
+    assert.equal(await sharing.isDisabled(), false, 'sharing can be enabled before any other computer connects');
+    await sharing.check();
+    await until(async () => (await server.local('GET', '/api/connections')).data.providers.claude.sharingAll);
+    await sharing.uncheck();
+    await until(async () => !(await server.local('GET', '/api/connections')).data.providers.claude.sharingAll);
     assert.equal(await sheet.getByRole('switch', { name: 'Share Antigravity', exact: true }).isDisabled(), true);
     assert.match(await sheet.locator('.sx-tool').nth(2).innerText(), /not available yet/);
     await fits();

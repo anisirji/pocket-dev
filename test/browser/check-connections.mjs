@@ -56,7 +56,7 @@ try {
     await page.getByRole('button', { name: 'Back to settings' }).click();
     await page.locator('.cc').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Close settings' }).click();
-    // A single recipient switch enables sharing, updates both open screens, and opens the exact AI source.
+    // One provider switch shares with all computers and opens the exact AI source.
     const sourceContext = await browser.newContext({ viewport: { width, height: 844 } });
     const [sourceName, sourceValue] = logins[0].cookie.split('=');
     await sourceContext.addCookies([{ name: sourceName, value: sourceValue, url: a.base }]);
@@ -67,7 +67,7 @@ try {
     await sourcePage.locator('#settingsBtn').click();
     await sourcePage.locator('[data-category="tools"]').click();
     await sourcePage.locator('.sx-tool').first().waitFor();
-    const share = sourcePage.getByRole('switch', { name: 'Share Claude with Workspace laptop', exact: true });
+    const share = sourcePage.getByRole('switch', { name: 'Share Claude', exact: true });
     assert.equal(await share.isChecked(), false);
     assert.equal(await sourcePage.locator('.sx-sharing input').count(), 4, 'one switch per AI on the same page');
     await page.locator('#settingsBtn').click();
@@ -76,7 +76,7 @@ try {
     const available = page.locator('.sx-shared .sx-provider');
     assert.equal(await available.count(), 0);
     await share.check();
-    await until(async () => (await sourcePage.locator('.sx-sharing').innerText()).includes('Available to use'));
+    await until(async () => (await sourcePage.locator('.sx-sharing').innerText()).includes('All connected computers'));
     await available.waitFor();
     assert.match(await available.innerText(), /Claude from .*Available · Use in Chat/s);
     assert.equal((await call(a, 'GET', '/api/connections')).data.computers.find((computer) => computer.deviceId === bId).computerAccess, false);
@@ -88,7 +88,7 @@ try {
     await page.screenshot({ path: `/tmp/pocket-dev-sharing-receiver-${width}.png` });
     await page.getByRole('button', { name: 'Close settings' }).click();
     await page.evaluate(() => window.pocketDevChat.newChat());
-    const remoteChoice = page.locator(`.chat-seg-btn[class*="claude@${aId}"]`);
+    const remoteChoice = page.locator('.chat-seg-btn').filter({ hasText: /^Claude · / });
     await remoteChoice.waitFor(); await remoteChoice.click();
     await page.locator('.chat-start').click(); await page.locator('.chat-provider-chip').waitFor();
     assert.match(await page.locator('.chat-provider-chip').innerText(), /via/);
@@ -101,7 +101,7 @@ try {
     await page.keyboard.press('Escape'); await provider.click();
     await until(async () => await page.locator('.chat-switch-item').count() === 4);
     await share.check();
-    await until(async () => (await sourcePage.locator('.sx-sharing').innerText()).includes('Available to use'));
+    await until(async () => (await sourcePage.locator('.sx-sharing').innerText()).includes('All connected computers'));
     await page.keyboard.press('Escape'); await provider.click();
     await until(async () => await page.locator('.chat-switch-item').count() === 5);
     await page.locator('.chat-switch-item').last().click();
@@ -111,7 +111,7 @@ try {
     await available.waitFor();
     await available.click();
     await page.locator('.chat-new-wrap').waitFor({ state: 'visible' });
-    await until(async () => (await page.locator('.chat-seg-btn.on').getAttribute('class')).includes(`claude@${aId}`));
+    await until(async () => /^Claude · /.test(await page.locator('.chat-seg-btn.on').innerText()));
     await page.locator('.chat-start').click();
     await page.locator('.chat-provider-chip').waitFor();
     assert.match(await page.locator('.chat-provider-chip').innerText(), /via/);

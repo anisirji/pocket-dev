@@ -66,7 +66,7 @@ export async function renderToolsSection(container, api = window.api) {
     let state = await api('GET', '/api/connections');
     const { tools } = await api('GET', '/api/setup/status');
     if (!current()) return;
-    let recipient, saving = false, revision = 0;
+    let saving = false, revision = 0;
     function render() {
       if (!current()) return;
       const focused = container.querySelector('input:focus')?.getAttribute('aria-label');
@@ -74,23 +74,17 @@ export async function renderToolsSection(container, api = window.api) {
       const self = state.computers.find((computer) => computer.self);
       const scope = h('p', 'st-note', `AI on ${self?.name || 'this PC'}`);
       const peers = state.computers.filter((computer) => !computer.self && !computer.disconnected);
-      if (!peers.some((computer) => computer.deviceId === recipient)) recipient = peers[0]?.deviceId;
-      const computer = peers.find((peer) => peer.deviceId === recipient);
-      const target = h('div', 'sx-target');
-      if (peers.length > 1) {
-        const label = h('label', 'st-note', 'Share with'); const select = h('select'); select.setAttribute('aria-label', 'Share with computer'); select.disabled = saving;
-        for (const peer of peers) { const option = h('option', null, peer.name); option.value = peer.deviceId; select.append(option); }
-        select.value = recipient; select.onchange = () => { recipient = select.value; render(); }; label.append(select); target.append(label);
-      } else target.append(h('p', 'st-note', computer ? `Share with ${computer.name}` : 'Connect another computer to share AI.'));
+      const target = h('p', 'st-note sx-target', 'When on, share with all connected computers, including computers that connect later.');
       const providers = h('div', 'sx-providers sx-sharing');
       for (const [type, name] of Object.entries(names)) {
         const provider = state.providers[type], tool = tools.find((item) => item.id === type);
         const section = h('section', 'sx-tool'), label = h('label', 'st-check sx-share');
         const text = h('span'); text.append(h('strong', null, name), h('small', 'st-note', tool ? describe(tool) : provider.installed ? 'Installed' : 'Not installed'));
-        const input = h('input'); input.type = 'checkbox'; input.setAttribute('role', 'switch'); input.setAttribute('aria-label', `Share ${name}${computer ? ` with ${computer.name}` : ''}`);
-        input.checked = !!computer && sharingWith(state, computer).includes(type);
-        input.disabled = saving || !computer || !provider.installed || !provider.supported;
-        const status = !provider.supported ? 'Sharing not available yet' : !provider.installed ? 'Install to share' : input.checked ? computer.online ? 'On · Available to use' : 'On · Waiting for this PC to come online' : 'Off';
+        const input = h('input'); input.type = 'checkbox'; input.setAttribute('role', 'switch'); input.setAttribute('aria-label', `Share ${name}`);
+        input.checked = provider.sharingAll === true;
+        input.disabled = saving || !provider.installed || !provider.supported;
+        const individual = peers.filter((peer) => sharingWith(state, peer).includes(type)).length;
+        const status = !provider.supported ? 'Sharing not available yet' : !provider.installed ? 'Install to share' : input.checked ? 'On · All connected computers' : individual ? `${individual} ${individual === 1 ? 'computer has' : 'computers have'} access · Turn on to share with all` : 'Off';
         const note = h('small', 'st-note sx-share-status', status); note.setAttribute('role', 'status'); text.append(note);
         label.append(text, input); section.append(label); providers.append(section);
         input.onchange = async () => {
@@ -98,10 +92,9 @@ export async function renderToolsSection(container, api = window.api) {
           const enabled = input.checked; saving = true; revision++; err.textContent = '';
           for (const control of container.querySelectorAll('input, select')) control.disabled = true;
           try {
-            await api('PATCH', `/api/connections/${computer.deviceId}/ai/${type}`, { enabled });
-            if (enabled && !provider.enabled) for (const peer of peers) peer.sharing = peer.sharing.filter((item) => item !== type);
-            if (enabled) provider.enabled = true;
-            computer.sharing = enabled ? [...new Set([...computer.sharing, type])] : computer.sharing.filter((item) => item !== type);
+            await api('PATCH', `/api/connections/providers/${type}`, { enabled, allComputers: true });
+            provider.enabled = enabled; provider.sharingAll = enabled;
+            for (const peer of peers) peer.sharing = enabled ? [...new Set([...peer.sharing, type])] : peer.sharing.filter((item) => item !== type);
           } catch (error) { err.textContent = error.message; }
           finally { saving = false; revision++; render(); }
         };

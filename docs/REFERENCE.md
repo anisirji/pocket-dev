@@ -263,7 +263,7 @@ Lid sleep on/off, sleep while lid sleep is off, and force shutdown need administ
 
 ## Connected computers in detail
 
-Connections reuse the existing Room networking transport. Membership, target-owned permissions and the AI source are separate concepts. Personal computer access requires target approval. AI Tools provides one sharing switch per provider and recipient; it enables the provider and grants that recipient access in one action. The source shows who it is sharing with, and the receiver can open an available AI directly in New chat. Device requests carry persistent signing identities. AI sessions use an end-to-end encrypted WebSocket channel, including through the network host.
+Connections reuse the existing Room networking transport. Membership, target-owned permissions and the AI source are separate concepts. Personal computer access requires target approval. AI Tools provides one sharing switch per provider for all connected computers, including computers that connect later. This default grants AI access only; computer access still requires separate approval. Older individual grants remain limited to their selected recipients until the owner enables sharing with all computers. The source shows who it is sharing with, and the receiver can open an available AI directly in New chat. Device requests carry persistent signing identities. AI sessions use an end-to-end encrypted WebSocket channel, including through the network host.
 
 The existing computer switcher excludes AI-only peers. Chat identifies a provider by its type and device ID, preserving conversation context when sources change. Files, commands and approval decisions execute on the selected workspace computer. Personal histories and local messages are not replicated to the network. The old tasks, mirrors, assigned controllers and room-wide permission modes are retired.
 
@@ -279,8 +279,8 @@ These routes are on the phone listener, need an owner login (not a collaborator 
 | `POST /api/connections/join` | Join with `{ code, host, … }`. Refused with 409 when this computer already has connections, or 400 when the code is this computer’s own QR; the `error` text says what to do. The new connection is AI-only. |
 | `POST /api/connections/leave` | Leave with `{ roomId }`. `{ endRoom: true, confirmed: true }` ends the room (host only); `{ handoverTo, confirmed: true }` transfers it first. A `roomId` that no longer matches answers 409. |
 | `PATCH /api/connections/<deviceId>` | Answer the ownership question or change access: `{ computerAccess, confirmOwnership: true, joinedAt }`. Granting needs `confirmOwnership`; a stale `joinedAt` answers 409 and a departed computer 404. |
-| `PATCH /api/connections/<deviceId>/ai/<provider>` | The AI Tools switch: `{ enabled }` shares or stops one provider (`claude`, `codex`, `antigravity`, `copilot`) with one computer. Turning it on also enables the provider. |
-| `PATCH /api/connections/providers/<provider>` | The older provider-wide switch, `{ enabled }`. Turning it off stops sharing with everyone. |
+| `PATCH /api/connections/<deviceId>/ai/<provider>` | The compatibility recipient switch: `{ enabled }` shares or stops one provider (`claude`, `codex`, `antigravity`, `copilot`) with one computer. Turning it on also enables the provider. |
+| `PATCH /api/connections/providers/<provider>` | The AI Tools switch, `{ enabled, allComputers: true }`, shares with all current and future connected computers. Provider state includes `sharingAll`. Turning it off stops sharing with everyone. Legacy `{ enabled }` remains a gate for individual grants and does not opt new computers in. |
 | `POST /api/connections/<deviceId>/reconnect`, `DELETE /api/connections/<deviceId>` | Reconnect a disconnected computer with no grants, or disconnect it and clear its grants. |
 
 See [configuration, exact compatibility and validation status](UNIFIED_CONNECTIONS.md).

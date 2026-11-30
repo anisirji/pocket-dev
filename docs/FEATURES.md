@@ -52,7 +52,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 1. Open Connected computers in phone Settings or local Admin. Choose Show QR on one computer and Scan QR on the other. On an HTTP address, use Take QR photo or Choose QR photo. Enter connection details instead takes the code and address by hand.
 2. Every new pairing starts AI-only. The computer that showed the QR asks whether the new computer is yours. Yes, it’s mine lets the new computer use it; No, AI only, or no answer, keeps it AI-only. To use the QR computer from the new one too, choose Approve as my computer on the new computer.
 3. A room connects computers, not phones. Connected computers shows Not in a room, You host this room or You joined this room. Leave room asks first. A host can transfer the room to an online member or end it for everyone.
-4. Open AI Tools. Each provider has one switch that shares it with the computer shown at the top; choose another recipient there when several are connected.
+4. Open AI Tools. Each provider has one switch that shares it with all connected computers, including computers that connect later.
 5. On the receiving computer, pick the shared AI in New chat, the chat’s Provider menu, a usage-limit Continue with button or Workspace → AI provider. Work on still chooses the project computer.
 
 **If it does not work:** Scanning this computer’s own QR is refused: show the QR on the other computer and scan that one. A computer that already has connections cannot join another room until it leaves; or show its QR and scan it from the new computer. AI-only connections do not grant files, screen or health readings. Turning a switch off or disconnecting stops affected sessions.

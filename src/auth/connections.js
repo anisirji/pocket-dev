@@ -24,6 +24,9 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
   // Host side: computers that joined through this computer's QR or code and whose owner has not said whether they are theirs.
   // Keyed by deviceId with the member's joinedAt, so an answer never applies to a later join of the same device.
   data.ownershipQuestions ??= {};
+  // This is an explicit opt-in for current and future paired computers. Older
+  // provider-wide gates must not silently broaden individually approved grants.
+  data.sharingDefaults ??= {};
   const changes = new Set();
   const members = () => room.members();
   const member = (id) => members().find((m) => m.deviceId === id && id !== room.deviceId());
@@ -32,6 +35,18 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
   const grant = (id) => connected(id) ? data.grants[id] || none() : none();
   const asking = (id) => { const at = member(id)?.joinedAt; return typeof at === 'number' && data.ownershipQuestions[id] === at; };
   const allowed = (id, type) => Boolean(member(id) && supported().includes(type) && installed()[type] && data.providers[type] === true && grant(id).ai.includes(type));
+  const defaultAi = () => PROVIDERS.filter((type) => data.sharingDefaults[type] === true && data.providers[type] === true && installed()[type] && supported().includes(type));
+  function grantNewPeers() {
+    const ai = defaultAi();
+    if (!ai.length) return false;
+    let added = false;
+    for (const peer of members()) {
+      if (peer.deviceId === room.deviceId() || !peer.publicKey || data.grants[peer.deviceId]) continue;
+      data.grants[peer.deviceId] = { ...none(), ai: [...ai], publicKey: peer.publicKey };
+      added = true;
+    }
+    return added;
+  }
   function announce() {
     room.setLocalAccess(Object.fromEntries(members().filter((m) => m.deviceId !== room.deviceId()).map((m) => [m.deviceId, {
       computerAccess: grant(m.deviceId).computerAccess, ai: PROVIDERS.filter((type) => allowed(m.deviceId, type)), ...(asking(m.deviceId) && { ownershipPending: true }),
@@ -41,7 +56,7 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
   room.setAccessResolver(grant, (id) => data.grants[id]?.publicKey);
   room.onPair(({ deviceId }) => {
     const peer = member(deviceId);
-    if (peer?.publicKey) data.grants[deviceId] = { ...none(), publicKey: peer.publicKey };
+    if (peer?.publicKey) data.grants[deviceId] = { ...none(), ai: defaultAi(), publicKey: peer.publicKey };
     if (typeof peer?.joinedAt === 'number') data.ownershipQuestions[deviceId] = peer.joinedAt;
     changed();
   });
@@ -49,10 +64,12 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
     let removed = false;
     for (const id of Object.keys(data.grants)) if (!member(id)) { delete data.grants[id]; removed = true; }
     for (const id of Object.keys(data.ownershipQuestions)) if (!asking(id)) { delete data.ownershipQuestions[id]; removed = true; }
-    if (removed) persist();
+    if (grantNewPeers()) { persist(); announce(); }
+    else if (removed) persist();
     for (const fn of changes) fn();
   });
   room.onDrop(() => { data.grants = {}; data.ownershipQuestions = {}; changed(); });
+  grantNewPeers();
   persist();
 
   async function directory(origin) {
@@ -87,7 +104,7 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
         needsApproval: !self && connected(m.deviceId) && !local.computerAccess && !ask,
         canOpen: self || (connected(m.deviceId) && remote?.computerAccess === true),
         sharing: local.ai, receiving: shared.filter((p) => p.deviceId === m.deviceId).map((p) => p.type) };
-    }), providers: Object.fromEntries(PROVIDERS.map((type) => [type, { installed: !!installed()[type], enabled: data.providers[type] === true, supported: supported().includes(type) }])), shared };
+    }), providers: Object.fromEntries(PROVIDERS.map((type) => [type, { installed: !!installed()[type], enabled: data.providers[type] === true, sharingAll: data.providers[type] === true && data.sharingDefaults[type] === true, supported: supported().includes(type) }])), shared };
   }
   async function handleApi(req, res, url, { readJson, sendJson, owner }) {
     try {
@@ -104,7 +121,7 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
         const body = await readJson(req);
         const result = await room.join(body, req);
         const peer = member(result.pairing.deviceId);
-        if (peer?.publicKey) data.grants[peer.deviceId] = { ...none(), publicKey: peer.publicKey };
+        if (peer?.publicKey) data.grants[peer.deviceId] = { ...none(), ai: defaultAi(), publicKey: peer.publicKey };
         changed();
         return sendJson(res, 200, result);
       }
@@ -136,6 +153,7 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
           data.providers[type] = true;
         }
         const prev = grant(id);
+        data.sharingDefaults[type] = false;
         data.grants[id] = { ...prev, publicKey: prev.publicKey || peer.publicKey,
           ai: body.enabled ? [...new Set([...prev.ai, type])] : prev.ai.filter((item) => item !== type) };
         changed();
@@ -144,9 +162,19 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
       if (req.method === 'PATCH' && id === 'providers' && PROVIDERS.includes(action)) {
         const body = await readJson(req);
         if (typeof body.enabled !== 'boolean') fail(400, 'Choose whether sharing is enabled.');
+        if (body.allComputers !== undefined && typeof body.allComputers !== 'boolean') fail(400, 'Choose whether to share with all connected computers.');
         if (body.enabled && (!installed()[action] || !supported().includes(action))) fail(409, 'Sharing is not supported for this provider on this computer yet.');
+        if (body.allComputers === true) {
+          data.sharingDefaults[action] = body.enabled;
+          for (const peer of members()) {
+            if (peer.deviceId === room.deviceId() || !connected(peer.deviceId) || !peer.publicKey) continue;
+            const prev = grant(peer.deviceId);
+            data.grants[peer.deviceId] = { ...prev, publicKey: prev.publicKey || peer.publicKey,
+              ai: body.enabled ? [...new Set([...prev.ai, action])] : prev.ai.filter((type) => type !== action) };
+          }
+        } else if (!body.enabled) data.sharingDefaults[action] = false;
         data.providers[action] = body.enabled; changed();
-        return sendJson(res, 200, { enabled: body.enabled });
+        return sendJson(res, 200, { enabled: body.enabled, sharingAll: data.sharingDefaults[action] === true });
       }
       if (req.method === 'POST' && action === 'reconnect' && member(id)) {
         data.grants[id] = { ...none(), publicKey: data.grants[id]?.publicKey || member(id).publicKey }; changed();
@@ -160,6 +188,7 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
         if (body.computerAccess === true && body.confirmOwnership !== true) fail(400, 'Confirm that you own this computer before approving access.');
         if (body.ai !== undefined && (!Array.isArray(body.ai) || body.ai.some((type) => !PROVIDERS.includes(type)))) fail(400, 'Choose installed AI providers.');
         if (!peer.publicKey) fail(409, 'Reconnect this computer to verify its identity before granting access.');
+        if (body.ai !== undefined) for (const type of PROVIDERS) if (body.ai.includes(type) !== prev.ai.includes(type)) data.sharingDefaults[type] = false;
         data.grants[id] = { computerAccess: body.computerAccess ?? prev.computerAccess, ai: [...new Set(body.ai ?? prev.ai)], publicKey: prev.publicKey || peer.publicKey };
         if (body.computerAccess !== undefined) delete data.ownershipQuestions[id];
         changed();
