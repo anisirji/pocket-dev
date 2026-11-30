@@ -358,12 +358,14 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
         await api('PATCH', `/api/connections/${item.deviceId}`, on ? { terminal: true, confirmTerminal: true } : { terminal: false });
       } });
     body.append(...heading(`Share with ${item.name}`),
-      group(...(shareable.length ? switches : [row({ label: 'Manage AI Tools', sub: 'No AI on this computer can be shared yet', onClick: manageAiTools })]), terminal));
+      group(...(shareable.length ? switches : [row({ label: 'Manage AI Tools', sub: 'No AI on this computer can be shared yet', onClick: manageAiTools })])));
     const usable = Object.keys(state.providers).filter((type) => state.providers[type].supported);
     body.append(...heading('Shared with you', info('Shared with you', `AI that ${item.name} lets you use. Your requests use the account on ${item.name}.`)),
       group(...usable.map((type) => item.receiving.includes(type)
         ? row({ label: names[type], value: 'Available', trail: button('Use', () => run(() => useSharedAi({ type, deviceId: item.deviceId })), 'cc-use') })
         : row({ label: names[type], value: item.online ? 'Not shared' : 'Offline' }))));
+    // Terminal access is about what their AI may do here, so it stands apart from what this computer shares.
+    body.append(group(terminal));
   }
   function selfDetails(item) {
     const rename = button('Change name', () => enter('computer-name', 'Change name', showName), 'cc-link');

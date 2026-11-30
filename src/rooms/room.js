@@ -430,12 +430,15 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
   // One ping to one peer. A success refreshes lastSeen; a member also takes the host's current list from the answer, which is
   // how a member that missed an announcement catches up. A host that says this device was removed ends its access here too.
   async function pingPeer(peer) {
-    const host = isHost();
-    const r = await send(peer, 'ping', { roomId: data.room.id, from: data.deviceId, secret: host ? peer.hostSecret : data.room.memberSecret, publicKey: data.identity.publicKey, ...(!host && profile.current()) });
-    if (!host && r.status === 403 && /removed/.test(r.body.error || '')) { drop(); return r; }
+    const host = isHost(), roomId = data.room.id;
+    const r = await send(peer, 'ping', { roomId, from: data.deviceId, secret: host ? peer.hostSecret : data.room.memberSecret, publicKey: data.identity.publicKey, ...(!host && profile.current()) });
+    // A reply can arrive after a handover or a leave. Only the current host's answer may change this member's room.
+    const fromMyHost = !host && data.room?.id === roomId && !isHost() && data.room.hostId === peer.deviceId;
+    if (!data.room) return r;
+    if (fromMyHost && r.status === 403 && /removed/.test(r.body.error || '')) { drop(); return r; }
     if (r.status === 200) {
       unreachable.delete(peer.deviceId);
-      if (!host && Array.isArray(r.body.members) && r.body.members.some((m) => m.deviceId === data.deviceId)) {
+      if (fromMyHost && Array.isArray(r.body.members) && r.body.members.some((m) => m.deviceId === data.deviceId)) {
         data.room.members = r.body.members.map(publicMember);
         me().publicKey = data.identity.publicKey;
         data.room.revoked = Array.isArray(r.body.revoked) ? r.body.revoked : data.room.revoked;
