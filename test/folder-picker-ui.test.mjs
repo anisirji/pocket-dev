@@ -121,7 +121,7 @@ test('choosing a folder updates only its own field and treats folder names as pl
 test('new Chat starts in the browsed folder without entering a path', async () => {
   const f = fixture();
   const source = fs.readFileSync(new URL('../public/chat.js', import.meta.url), 'utf8');
-  const render = source.slice(source.indexOf('  async function renderNewSheet()'), source.indexOf('  function renderSettings()'));
+  const render = source.slice(source.indexOf('  async function renderNewSheet('), source.indexOf('  function renderSettings()'));
   const sheet = new Element('section'), submitted = [];
   const el = (tag, cls, text) => Object.assign(new Element(tag), { className: cls, textContent: text ?? '' });
   const runtime = {

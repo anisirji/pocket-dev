@@ -2,7 +2,7 @@
 
 Continue AI conversations across devices, share authorized AI capabilities and work on projects from one browser-based workspace.
 
-> **Version 3.0.3 local preview:** planned features are implemented. Final manual stability testing remains pending. The npm badge identifies the currently published version. [Validation](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md) · [Release notes](https://github.com/anisirji/pocket-dev/blob/main/docs/RELEASE_3.0.md).
+> **Version 3.0.3:** manually tested and approved by the owner on 30 November 2026. Device-specific checks not yet certified are listed in Validation. The npm badge identifies the currently published version. [Validation](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md) · [Release notes](https://github.com/anisirji/pocket-dev/blob/main/docs/RELEASE_3.0.3.md).
 
 Actual application UI captured on disposable servers with sanitized sample projects. AI responses are scripted; desktop input and camera/audio sources are simulated where identified. Demonstrations do not certify physical hardware, provider entitlement or final manual stability.
 
@@ -29,7 +29,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Use the provider’s own sign-in on the computer running it. Keep the host awake. Usage limits come from the provider; a reset time appears only when the provider supplies one. Antigravity and Copilot remain experimental.
 
-**Status:** implemented. Demonstrated in an isolated UI; final manual stability testing is pending. [Detailed guide](GUIDE.md#chat-with-claude-code-codex-antigravity-and-copilot).
+**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#chat-with-claude-code-codex-antigravity-and-copilot).
 
 ## AI Sharing
 
@@ -54,7 +54,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** AI-only connections do not grant files, screen or health readings. CPU and RAM appear only for authorized online computers. Disconnecting or revoking a grant stops affected access.
 
-**Status:** implemented. Demonstrated in an isolated UI; final manual stability testing is pending. [Detailed guide](UNIFIED_CONNECTIONS.md).
+**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](UNIFIED_CONNECTIONS.md).
 
 ## Workspace
 
@@ -80,7 +80,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Offline drafts stay in this browser. Reconnect to the same computer and project. Conflicts keep your draft until you choose how to resolve them.
 
-**Status:** implemented. Demonstrated in an isolated UI; final manual stability testing is pending. [Detailed guide](GUIDE.md#project-workspace).
+**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#project-workspace).
 
 ## Smart Notifications
 
@@ -105,7 +105,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** For an audible alert, interact with the page and check browser/system sound settings. Background push depends on browser and vendor support. A GIF demonstrates the toast but cannot demonstrate sound.
 
-**Status:** implemented. Demonstrated in an isolated UI; final manual stability testing is pending. [Detailed guide](GUIDE.md#task-alerts).
+**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#task-alerts).
 
 ## Remote Screen & Control
 
@@ -130,7 +130,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Wallpaper without app windows usually means Screen Recording needs permission. Locked screens and macOS authorization dialogs block input. Only one controller is allowed. Native input remains subject to the Mac’s permissions; unsupported computers retain viewing.
 
-**Status:** implemented. Demonstrated in an isolated UI; final manual stability testing is pending. [Detailed guide](GUIDE.md#device-screen).
+**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#device-screen).
 
 ## Camera & Audio
 
@@ -155,7 +155,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Keep the computer browser open and allow each requested permission. If speaker autoplay is blocked, use Enable speaker playback in the computer tab. Audio requires direct WebRTC; image fallback preserves video only. Phone microphone access needs HTTPS or another supported secure context. Nothing is recorded.
 
-**Status:** implemented. Demonstrated in an isolated UI; final manual stability testing is pending. [Detailed guide](CAMERA.md).
+**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](CAMERA.md).
 
 ## Developer Tools
 
@@ -180,7 +180,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Git needs Git installed; native terminals need working PTY support. File and project permissions still apply. Only forward a service you intend to expose.
 
-**Status:** implemented. Demonstrated in an isolated UI; final manual stability testing is pending. [Detailed guide](GUIDE.md).
+**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md).
 
 ## Computer Management
 
@@ -205,7 +205,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Capabilities depend on the computer and its permissions. Unsupported controls remain unavailable, and closing a preview releases its active resources.
 
-**Status:** implemented. Demonstrated in an isolated UI; final manual stability testing is pending. [Detailed guide](GUIDE.md#open-apps-health-and-power).
+**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#open-apps-health-and-power).
 
 ## Connected & Self-hosted
 
@@ -233,7 +233,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Check the current address and private-network firewall rules. A Wi-Fi HTTP address supports live alerts, but browser push and phone microphone access require a supported secure context.
 
-**Status:** implemented. Demonstrated in an isolated UI; final manual stability testing is pending. [Detailed guide](UNIFIED_CONNECTIONS.md).
+**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](UNIFIED_CONNECTIONS.md).
 
 ## Simple Setup & Help
 
@@ -258,7 +258,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Use pocket-dev setup --check or pocket-dev doctor for diagnostics. Keep the existing config and state directories when updating. A missing optional agent does not prevent basic Pocket Dev use.
 
-**Status:** implemented. Demonstrated in an isolated UI; final manual stability testing is pending. [Detailed guide](SETUP.md).
+**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](SETUP.md).
 
 ## Compatibility and validation
 

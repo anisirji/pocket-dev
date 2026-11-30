@@ -1,10 +1,10 @@
 # Version 3 feature verification
 
-**Implementation:** complete. **Final manual stability testing:** pending. **npm publication:** not approved. **Public GitHub release:** not requested.
+**Implementation:** complete. **Manual testing:** completed and approved by the owner on 30 November 2026. **npm publication:** published. **Public GitHub release:** published.
 
-This presentation refresh captures the actual shipping UI with isolated sample data. Screenshots and GIFs are evidence of the stated UI checks, not proof that every device, account or network is supported. Historical test results remain in [VALIDATION.md](VALIDATION.md); existing [release notes](RELEASE_3.0.md) are preserved.
+This presentation refresh captures the actual shipping UI with isolated sample data. Screenshots and GIFs are evidence of the stated UI checks, not proof that every device, account or network is supported. Historical test results remain in [VALIDATION.md](VALIDATION.md); existing [release notes](RELEASE_3.0.3.md) are preserved.
 
-| Feature | Implemented | Demonstration scope | Final manual stability |
+| Feature | Implemented | Demonstration scope | Separate device certification |
 | --- | --- | --- | --- |
 | [AI Chat](FEATURES.md#ai-chat) | Yes | Real conversation UI with scripted agent responses. The capture checks the continuation action; native account handoff still needs manual testing. | Pending |
 | [AI Sharing](FEATURES.md#ai-sharing) | Yes | Two disposable servers on one Mac exercise pairing, provider grants and AI-only access boundaries. Physical cross-computer use and provider account permissions need manual testing. | Pending |
@@ -17,7 +17,7 @@ This presentation refresh captures the actual shipping UI with isolated sample d
 | [Connected & Self-hosted](FEATURES.md#connected--self-hosted) | Yes | Local/Remote share-address UI using an isolated tunnel fixture. No login QR, credential or real public tunnel is captured. | Pending |
 | [Simple Setup & Help](FEATURES.md#simple-setup--help) | Yes | Actual graphical setup and existing contextual help. No installer, system permission dialog or password change is executed. | Pending |
 
-## Before approving publication
+## Not yet certified on specific devices
 
 1. Safari compatibility and a real phone on the intended network
 2. Windows physical camera, microphone and audible speaker playback

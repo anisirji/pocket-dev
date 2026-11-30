@@ -1,7 +1,7 @@
 {
   "product": "Pocket Dev",
   "targetVersion": "3.0.3",
-  "releaseStatus": "local room-controls fix; npm publication not approved; manual stability testing pending",
+  "releaseStatus": "npm 3.0.3 published as latest after owner manual testing; device-specific checks listed in manualChecks remain uncertified",
   "tagline": "Your computer. In your pocket.",
   "summary": "Continue AI conversations across devices, share authorized AI capabilities and work on projects from one browser-based workspace.",
   "package": "@anisirji/pocket-dev",
@@ -418,10 +418,11 @@
   "schemaVersion": 2,
   "release": {
     "implementation": "complete",
-    "manualStability": "pending",
-    "npmPublication": "not approved",
-    "publicRelease": "not approved",
-    "note": "Local 3.0.3 fixes room state, explicit room controls, own-QR guidance and HTTP QR-photo fallback. Not published to npm."
+    "manualStability": "owner-approved",
+    "approvedOn": "30 November 2026",
+    "npmPublication": "published",
+    "publicRelease": "published",
+    "note": "npm 3.0.3 published as latest with a GitHub release after the owner completed manual testing. Adds room controls, own-QR guidance, HTTP QR-photo fallback, the ownership question, guided code entry and single-page AI sharing."
   },
   "mediaPolicy": "Actual application UI captured on disposable servers with sanitized sample projects. AI responses are scripted; desktop input and camera/audio sources are simulated where identified. Demonstrations do not certify physical hardware, provider entitlement or final manual stability.",
   "manualChecks": [

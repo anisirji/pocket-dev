@@ -10,7 +10,7 @@ Free and open source. Runs on your computer. Your phone needs only a browser.
 
 [Website](https://www.theani.me/work/pocket-dev) · [All features](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURES.md) · [Setup](https://github.com/anisirji/pocket-dev/blob/main/docs/START_HERE.md) · [Validation](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md)
 
-> **Version 3.0.3 local preview:** planned features are implemented. Final manual stability testing remains pending. The npm badge identifies the currently published version. [Validation](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md) · [Release notes](https://github.com/anisirji/pocket-dev/blob/main/docs/RELEASE_3.0.md).
+> **Version 3.0.3:** manually tested and approved by the owner on 30 November 2026. Device-specific checks not yet certified are listed in Validation. The npm badge identifies the currently published version. [Validation](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md) · [Release notes](https://github.com/anisirji/pocket-dev/blob/main/docs/RELEASE_3.0.3.md).
 
 ## Three reasons to use Pocket Dev
 
@@ -57,7 +57,7 @@ pocket-dev start
 
 Follow setup → connect on the same Wi-Fi → scan the login QR privately → open a project. Keep the computer awake and connected.
 
-[macOS](https://github.com/anisirji/pocket-dev/blob/main/docs/macos.md) · [Windows](https://github.com/anisirji/pocket-dev/blob/main/docs/windows.md) · [Linux](https://github.com/anisirji/pocket-dev/blob/main/docs/linux.md) · [Set up with AI](https://www.theani.me/work/pocket-dev/prompts) · [Test the 3.0.0 source preview](https://github.com/anisirji/pocket-dev/blob/main/docs/START_HERE.md#test-the-version-3-preview)
+[macOS](https://github.com/anisirji/pocket-dev/blob/main/docs/macos.md) · [Windows](https://github.com/anisirji/pocket-dev/blob/main/docs/windows.md) · [Linux](https://github.com/anisirji/pocket-dev/blob/main/docs/linux.md) · [Set up with AI](https://www.theani.me/work/pocket-dev/prompts)
 
 ## Also included
 
@@ -77,11 +77,11 @@ Follow setup → connect on the same Wi-Fi → scan the login QR privately → o
 
 Local access is the default. No mobile app, centralized Pocket database or required Pocket cloud account. Optional tunnels, browser push and AI providers may use external services. Share only what you are authorized to share and what the provider permits. Platform and browser permissions still apply.
 
-[Access and permissions](https://github.com/anisirji/pocket-dev/blob/main/ACCESS.md) · [AI sharing limits](https://github.com/anisirji/pocket-dev/blob/main/docs/UNIFIED_CONNECTIONS.md) · [Manual checks still pending](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md)
+[Access and permissions](https://github.com/anisirji/pocket-dev/blob/main/ACCESS.md) · [AI sharing limits](https://github.com/anisirji/pocket-dev/blob/main/docs/UNIFIED_CONNECTIONS.md) · [Validation and limits](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md)
 
 ## Documentation and support
 
-[Start here](https://github.com/anisirji/pocket-dev/blob/main/docs/START_HERE.md) · [AI setup](https://github.com/anisirji/pocket-dev/blob/main/docs/AI_SETUP.md) · [Troubleshooting](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#troubleshooting) · [Reference](https://github.com/anisirji/pocket-dev/blob/main/docs/REFERENCE.md) · [Release notes](https://github.com/anisirji/pocket-dev/blob/main/docs/RELEASE_3.0.md)
+[Start here](https://github.com/anisirji/pocket-dev/blob/main/docs/START_HERE.md) · [AI setup](https://github.com/anisirji/pocket-dev/blob/main/docs/AI_SETUP.md) · [Troubleshooting](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#troubleshooting) · [Reference](https://github.com/anisirji/pocket-dev/blob/main/docs/REFERENCE.md) · [Release notes](https://github.com/anisirji/pocket-dev/blob/main/docs/RELEASE_3.0.3.md)
 
 [Report a bug](https://github.com/anisirji/pocket-dev/issues/new/choose) · [Discussions](https://github.com/anisirji/pocket-dev/discussions) · [Instagram](https://www.instagram.com/afk_pocket_dev)
 

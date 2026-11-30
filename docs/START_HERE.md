@@ -29,7 +29,7 @@ Keep the computer awake and online. Scan the one-time QR code on the same networ
 
 ## Test the Version 3 preview
 
-Version **3.0.1** includes the QR-pairing update tested on macOS and Windows; it is published on npm as latest. Final manual stability testing is still pending. Check the npm badge for the currently published version. No public GitHub release has been requested.
+Version **3.0.3** is published on npm as latest. It adds explicit room controls, an HTTP QR-photo fallback, the ownership question after pairing, guided code entry and single-page AI sharing. Check the npm badge for the currently published version.
 
 For a deliberate source test, use a separate checkout on the computer you intend to test:
 
@@ -45,4 +45,4 @@ Inspect any existing server first. Do not start a competing copy on the same por
 
 The documentation visuals use the real application with disposable sample data. They do not certify every device or provider. Read the [verification matrix](FEATURE_VERIFICATION.md) before approving a release.
 
-Local source preview **3.0.3** adds explicit room controls, an HTTP QR-photo fallback, and an ownership question asked on the computer that showed the QR after the other computer joins. It is not published to npm; the published package remains 3.0.1 until a further release is approved.
+Release notes: [RELEASE_3.0.3.md](RELEASE_3.0.3.md).
