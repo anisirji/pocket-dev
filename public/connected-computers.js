@@ -1,6 +1,7 @@
 import { parseInvite, inviteLine, isCode, joinError } from './room-invite.js';
 import { connectionEntry } from './code-boxes.js';
 import { cameraSupport, cameraError, startCamera, decodePhoto } from './room-scan.js';
+import { sharingWith, useSharedAi } from './ai-sharing.js';
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const button = (text, action, cls = 'st-btn') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = action; return b; };
 const api = (...args) => window.api(...args);
@@ -28,8 +29,9 @@ export function openConnectedComputers({ request = window.api } = {}) {
   let resourceController;
   const resources = new Map();
   const draft = {};
-  let leaveForm;
-  const back = button('←', () => view === 'list' ? close() : showList(), 'rs-back'); back.setAttribute('aria-label', 'Back');
+  let leaveForm, toolsBack;
+  const goBack = () => view === 'list' ? close() : view === 'tools' ? toolsBack?.() : showList();
+  const back = button('←', goBack, 'rs-back'); back.setAttribute('aria-label', 'Back');
   head.append(back, title); root.append(head, error, message, body); document.body.append(root);
   const overlays = window.pocketDev?.overlays;
   const hide = () => { stopScanner(); clearTimeout(ownerTimer); generation++; resourceController?.abort(); clearInterval(timer); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', visibleAgain); root.remove(); screen = null; previousFocus?.focus?.(); };
@@ -74,6 +76,21 @@ export function openConnectedComputers({ request = window.api } = {}) {
     if (!document.hidden && Date.now() - waitingSince < 120_000) ownerTimer = setTimeout(refresh, 1500);
   }
   function note(text) { return el('p', 'st-note', text); }
+  async function manageAiTools() {
+    if (!window.pocketDevSettings) {
+      const parent = selected;
+      view = 'tools'; title.textContent = 'AI Tools'; resourceController?.abort();
+      toolsBack = () => details(parent);
+      try {
+        const { renderToolsSection } = await import('./setup-tools.js');
+        if (screen !== root || view !== 'tools') return;
+        await renderToolsSection(body, api);
+      } catch (err) { if (screen === root) error.textContent = err.message; }
+      return;
+    }
+    if (hosted) window.pocketDevSettings.show('tools');
+    else { close(); window.pocketDevSettings?.open('tools'); }
+  }
   function currentRoom() {
     if (state.room !== undefined) return state.room;
     return state.pairing?.hostName ? { hostName: state.pairing.hostName, isHost: state.pairing.canShowQr, memberCount: state.computers.length } : null;
@@ -124,7 +141,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
     return panel;
   }
   function resourceRow(computer) {
-    if (!computer.online || !computer.canOpen) return null;
+    if (!computer.online || !computer.canOpen || !window.PocketMachine?.readPerformance) return null;
     const row = el('small', 'cc-resources'); row.dataset.computerResources = computer.deviceId;
     row.textContent = resources.get(computer.deviceId) || 'Reading CPU and RAM…'; return row;
   }
@@ -174,6 +191,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
     return box.childElementCount ? box : null;
   }
   function showList() {
+    delete body._toolsTicket;
     stopScanner();
     view = 'list'; title.textContent = 'Connected computers';
     if (!state) { body.replaceChildren(note('Loading connected computers…')); return; }
@@ -187,7 +205,8 @@ export function openConnectedComputers({ request = window.api } = {}) {
       const row = button('', () => enter('computer-detail', computer.name, showList, () => details(computer.deviceId), computer.deviceId), 'cc-computer');
       const text = el('span', 'cc-computer-text');
       text.append(el('strong', null, computer.name), el('small', null, computer.self ? 'This computer · Online' : `${computer.connectionType === 'personal' ? 'My computer' : 'AI only'} · ${computer.disconnected ? 'Disconnected' : computer.online ? computer.transport === 'internet' ? 'Internet' : 'Wi-Fi' : 'Offline'}`));
-      const shares = [computer.sharing.length && `Sharing ${computer.sharing.map((p) => names[p]).join(', ')}`, computer.receiving.length && `Receiving ${computer.receiving.map((p) => names[p]).join(', ')}`].filter(Boolean).join(' · ');
+      const sharing = computer.self ? Object.keys(state.providers).filter((type) => state.computers.some((peer) => !peer.self && !peer.disconnected && sharingWith(state, peer).includes(type))) : sharingWith(state, computer);
+      const shares = [sharing.length && `Sharing ${sharing.map((p) => names[p]).join(', ')} from this PC`, computer.receiving.length && `${computer.receiving.map((p) => names[p]).join(', ')} available from ${computer.name}`].filter(Boolean).join(' · ');
       if (shares) text.append(el('small', null, shares));
       const resource = resourceRow(computer); if (resource) text.append(resource);
       row.append(el('i', `rm-dot ${computer.online ? 'rm-online' : 'rm-offline'}`), text, el('span', null, '›')); list.append(row);
@@ -201,6 +220,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
     refreshResources();
   }
   function details(id) {
+    delete body._toolsTicket;
     selected = id; view = 'details';
     const computer = state.computers.find((m) => m.deviceId === id);
     title.textContent = computer.name;
@@ -210,8 +230,11 @@ export function openConnectedComputers({ request = window.api } = {}) {
     if (computer.self) {
       body.append(el('h3', 'cc-label', 'Access type'), note('My computer · This computer'),
         el('h3', 'cc-label', 'Sharing from this computer'));
-      for (const [type, provider] of Object.entries(state.providers)) body.append(note(`${names[type]} · ${provider.installed ? provider.enabled && provider.supported ? 'Sharing on' : 'Sharing off' : 'Not installed'}`));
-      body.append(button('Manage AI Tools', () => { if (hosted) window.pocketDevSettings.show('tools'); else { close(); window.pocketDevSettings?.open('tools'); } }),
+      for (const [type, provider] of Object.entries(state.providers)) {
+        const recipients = state.computers.filter((peer) => !peer.self && !peer.disconnected && sharingWith(state, peer).includes(type));
+        body.append(note(`${names[type]} · ${recipients.length ? `Sharing with ${recipients.map((peer) => peer.name).join(', ')}` : provider.installed ? 'Not shared' : 'Not installed'}`));
+      }
+      body.append(button('Manage AI Tools', manageAiTools),
         el('h3', 'cc-label', 'Shared with you'), note(state.shared.length ? state.shared.map((provider) => `${names[provider.type]} · ${provider.name}`).join(' · ') : 'No AI providers are shared with you.'),
         el('h3', 'cc-label', 'Computer identity'), note(id));
       return;
@@ -237,23 +260,14 @@ export function openConnectedComputers({ request = window.api } = {}) {
     } else if (!computer.canOpen) body.append(note('Computer access is not shared.'));
     if (computer.canOpen) body.append(button('Open computer', () => { localStorage.setItem('pd.machine', id); location.replace(location.pathname); }, 'st-primary'));
     body.append(el('h3', 'cc-label', 'Sharing with this computer'));
-    for (const [type, provider] of Object.entries(state.providers).filter(([, p]) => p.installed)) {
-      const toggle = el('input'); toggle.type = 'checkbox'; toggle.checked = computer.sharing.includes(type); toggle.disabled = !provider.supported;
-      const label = field(names[type], toggle);
-      toggle.onchange = () => run(async () => {
-        const on = toggle.checked;
-        try {
-          const ai = [...new Set(on ? [...computer.sharing, type] : computer.sharing.filter((p) => p !== type))];
-          await api('PATCH', `/api/connections/${id}`, { ai });
-          await refresh(); details(id);
-        } catch (err) { toggle.checked = !on; throw err; }
-      });
-      body.append(label);
-      if (!provider.supported) body.append(note(`${names[type]} sharing is not available yet.`));
-      else if (!provider.enabled) body.append(note(`${names[type]} sharing is off in AI Tools. Turn it on there to make this permission available.`));
+    const sharing = sharingWith(state, computer);
+    body.append(note(sharing.length ? `This PC is sharing ${sharing.map((type) => names[type]).join(' and ')} with ${computer.name}.` : 'This PC is not sharing AI with this computer.'),
+      button('Manage AI Tools', manageAiTools));
+    body.append(el('h3', 'cc-label', 'AI you can use'));
+    for (const type of computer.receiving) {
+      body.append(button(`Use ${names[type]} from ${computer.name}`, () => run(() => useSharedAi({ type, deviceId: id }))));
     }
-    body.append(el('h3', 'cc-label', 'Shared with you'));
-    body.append(note(computer.receiving.length ? computer.receiving.map((p) => names[p]).join(' · ') : computer.online ? 'No AI providers are shared with you.' : 'Reconnect this computer to check available AI providers.'));
+    if (!computer.receiving.length) body.append(note(computer.online ? `${computer.name} is not sharing AI with this PC.` : `${computer.name} is offline. Shared AI will appear when it reconnects.`));
     body.append(note('Relevant project content is sent to the AI source computer and its AI service. Its administrator may be able to inspect that content.'));
     body.append(button('Disconnect computer', () => run(async () => {
       if (!await ask(`Disconnect ${computer.name}? Its access and shared AI sessions will stop.`)) return;
@@ -395,7 +409,7 @@ export function openConnectedComputers({ request = window.api } = {}) {
   }
   function onKey(event) {
     if (hosted || screen !== root) return;
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (view === 'list') close(); else showList(); }
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); goBack(); }
     if (event.key === 'Tab') {
       const controls = [...root.querySelectorAll('button:not(:disabled), input:not(:disabled), summary, a[href]')].filter((n) => n.getClientRects().length);
       const first = controls[0], last = controls.at(-1);

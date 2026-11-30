@@ -525,3 +525,14 @@ On the Mac, normal headed Chrome captured the **built-in MacBook Air microphone*
 Safari 17.5 refused a WebDriver session because **Allow remote automation** is currently disabled, so Safari remains unverified. Physical phone testing was omitted at the owner's request in favor of PC browsers. Actual Windows media hardware, native screen input/capture, multiple physical monitors and real power actions were not exercised by this batch. No release was published.
 
 The temporary Windows installation was removed after validation; its process audit found no remaining owned processes. The validation login was logged out, its authenticated Settings request returned 401, its public status returned `none`, and the private temporary cookie file was deleted. The owner's existing login/configuration files and installed service were preserved. Final test-script syntax and repository whitespace checks passed.
+
+
+## Single-page AI sharing and Admin, 30 November 2026
+
+AI Tools now lists Claude, Codex, Antigravity and Copilot on one page, with one sharing switch per provider. The recipient appears above the switches; multiple connected recipients use a selector. Unsupported or missing providers stay disabled. Setup/login commands are collapsed below the controls. Shared AI remains available through normal Chat, usage-limit actions and Workspace selectors.
+
+Admin opens the same controls in its connected-computer panel, with Back returning to computer details. Provider subpages were removed. Computer rows have explicit dark backgrounds and readable text. AI Tools uses an external stylesheet that respects Admin's existing Content Security Policy. Admin no longer displays resource readings when that interface has no resource reader.
+
+Validation passed: 34 focused unit/documentation checks; Admin navigation and contrast at 390 and 1280 pixels; Settings at 320, 390, 844 and 1280 pixels; two-server sharing, revocation, normal Chat, usage-limit fallback and Workspace browser checks. Native Windows Edge 158 passed Admin, single-page controls, Back, styling and normal Settings navigation at 390×900 and 1280×900 with isolated state and browser profiles. The repeatable native check is `test/native/check-admin-ai-tools-windows.mjs`. No model prompts or provider-account changes were used for the Windows UI checks.
+
+The owner's Windows and Mac installed 3.0.3 copies received the same 12 runtime files, with source backups retained and installed checksums verified. No dependencies or package version changed, and nothing was published. Windows restarted through its existing scheduled task; the approved login remained active and the configuration hash was unchanged. The Mac restarted through its existing service; its configuration hash and both persistent terminal IDs were preserved.

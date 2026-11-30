@@ -74,8 +74,8 @@
       "instructions": [
         "Create a one-time connection code on one computer and enter it on the other.",
         "For computers you own, approve computer access explicitly on the target computer.",
-        "For AI-only connections, share and authorize each provider separately.",
-        "Choose Work on for the project computer, and choose an AI source in the existing provider selector."
+        "AI Tools shows every provider on one page. Turn its switch on or off to share with the computer shown at the top.",
+        "The source shows who it is sharing with. On the receiver, choose an available AI to open New chat with that source selected. Work on chooses the project computer."
       ],
       "troubleshooting": "AI-only connections do not grant files, screen or health readings. CPU and RAM appear only for authorized online computers. Disconnecting or revoking a grant stops affected access.",
       "media": {
@@ -472,8 +472,8 @@
       "steps": [
         "Create a one-time connection code on one computer and enter it on the other.",
         "For computers you own, approve computer access explicitly on the target computer.",
-        "For AI-only connections, share and authorize each provider separately.",
-        "Choose Work on for the project computer, and choose an AI source in the existing provider selector."
+        "AI Tools shows every provider on one page. Turn its switch on or off to share with the computer shown at the top.",
+        "The source shows who it is sharing with. On the receiver, choose an available AI to open New chat with that source selected. Work on chooses the project computer."
       ],
       "troubleshooting": "AI-only connections do not grant files, screen or health readings. CPU and RAM appear only for authorized online computers. Disconnecting or revoking a grant stops affected access.",
       "video": null
@@ -484,7 +484,7 @@
         "Install the coding agent on the computer where it will run, then use its own sign-in flow.",
         "Open Chats and use the intended project folder and permission mode.",
         "For personal Codex browser automation, choose Browser → Separate browser and confirm.",
-        "To share supported AI, enable sharing and authorize the recipient in Connected computers."
+        "AI Tools shows Claude, Codex and the other providers on one page. Use each provider’s switch to turn sharing on or off. Sharing status appears on both computers; the receiver can select the available AI to use it in Chat."
       ],
       "troubleshooting": "Browser automation needs optional Playwright MCP support plus Chrome, Edge or Chromium. Shared sessions retain isolated workspace tools and never inherit the provider’s personal browser or MCP access.",
       "video": null

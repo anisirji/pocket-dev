@@ -21,7 +21,7 @@ window.PocketWorkspace = { context };
 let cache, ownerNamespace, persistTimer, watchController, watchTimer, retryTimer, retryDelay = 1000, switching = 0, applyingRemote = false, treeRows = [], treeNodes = new Map(), selectedEntry, restoring = false;
 state.layout = { explorer: true, ai: true, terminal: true }; state.chat = null;
 let editor, picker, newKind = 'file', frameReady, readyResolve, filterTimer, searchRun = 0, leaving = false;
-let gitTimer, gitRun = 0;
+let gitTimer, gitRun = 0, providerTimer;
 frameReady = new Promise((resolve) => { readyResolve = resolve; });
 function error(message) { $('workspaceError').firstElementChild.textContent = message; $('workspaceError').hidden = !message; }
 function status(message) { $('workspaceStatus').textContent = message; }
@@ -433,14 +433,44 @@ async function ensureChat() {
     const client = $('chatFrame').contentWindow; if (client?.pocketDevChat) { updateFrames(); resolve(client); } else setTimeout(ready, 80);
   }; ready(); });
 }
-async function loadProviders() {
+async function loadProviders({ silent = false } = {}) {
+  clearTimeout(providerTimer);
+  if (!state.root) return;
   const valid = context.capture();
   try {
     const options = await read('/api/chat/options', 1); if (!valid()) return;
     const selected = $('aiProvider').value || (await cache?.get(state.root))?.provider;
-    $('aiProvider').replaceChildren(...Object.entries(options.tools || {}).map(([id, info]) => { const option = el('option', '', info.sourceName ? `${info.label} · ${info.sourceName}` : info.label || id); option.value = id; return option; }));
-    if (selected && options.tools[selected]) $('aiProvider').value = selected;
-  } catch (failure) { if (failure.name !== 'AbortError') error(failure.message); }
+    if (!valid()) return;
+    const entries = Object.entries(options.tools || {});
+    const choices = entries.map(([id, info]) => {
+      const option = el('option', '', `${info.sourceName ? `${info.label} · ${info.sourceName}` : info.label || id}${info.installed === false ? ' · Not installed' : ''}`);
+      option.value = id; option.disabled = info.installed === false; return option;
+    });
+    // Keep a revoked selection visible so New chat cannot silently switch to a different AI.
+    if (selected && !options.tools[selected]) {
+      const unavailable = el('option', '', `${$('aiProvider').selectedOptions[0]?.textContent?.replace(/ · Unavailable$/, '') || selected} · Unavailable`);
+      unavailable.value = selected; unavailable.disabled = true; choices.push(unavailable);
+    }
+    const signature = (items) => JSON.stringify([...items].map((item) => [item.value, item.textContent, item.disabled]));
+    if (signature($('aiProvider').options) !== signature(choices)) $('aiProvider').replaceChildren(...choices);
+    $('aiProvider').value = selected || (options.tools[options.defaultTool]?.installed !== false ? options.defaultTool : '') || entries.find(([, info]) => info.installed !== false)?.[0] || '';
+    let shared = $('sharedAiTools');
+    if (!shared) { shared = el('div'); shared.id = 'sharedAiTools'; $('terminalMenu').append(shared); }
+    const remote = entries.filter(([, info]) => info.sourceName);
+    shared.hidden = !remote.length;
+    const remoteKey = JSON.stringify(remote.map(([tool, info]) => [tool, info.label, info.sourceName]));
+    if (shared.dataset.providers !== remoteKey) {
+      shared.dataset.providers = remoteKey;
+      shared.replaceChildren(...remote.map(([tool, info]) => button(`Chat with ${info.label} from ${info.sourceName}`, () => { $('terminalMenu').hidePopover(); newChat({ tool }); })));
+    }
+    return options;
+  } catch (failure) { if (!silent && failure.name !== 'AbortError') error(failure.message); }
+  finally {
+    if (valid()) {
+      clearTimeout(providerTimer);
+      if (!document.hidden && state.layout.ai && !$('aiProvider').hidden) providerTimer = setTimeout(() => loadProviders({ silent: true }), 5000);
+    }
+  }
 }
 window.PocketWorkspace.openChat = async (id) => {
   const chat = await api('GET', `/api/chat/${encodeURIComponent(id)}`);
@@ -449,13 +479,14 @@ window.PocketWorkspace.openChat = async (id) => {
   if (matchMedia('(max-width:760px)').matches) $('workspace').dataset.mobile = 'ai';
   applyLayout(); const client = await ensureChat(); client?.pocketDevChat?.open(id); persist();
 };
-async function newChat() {
+async function newChat({ tool: requestedTool } = {}) {
   if (!state.root) return chooseFolder();
   state.layout.ai = true; applyLayout(); mobile('ai'); await ensureChat();
   const root = state.root, valid = context.capture(); $('newChat').disabled = true;
   try {
-    const options = await read('/api/chat/options'), tool = $('aiProvider').value || options.defaultTool || Object.keys(options.tools)[0];
+    const options = await read('/api/chat/options'), tool = requestedTool || $('aiProvider').value || options.defaultTool || Object.keys(options.tools)[0];
     if (!tool) throw new Error('Install or connect an AI provider in Pocket Dev settings.');
+    if (!options.tools[tool] || options.tools[tool].installed === false) { loadProviders({ silent: true }); throw new Error('The selected AI is unavailable. Choose another provider, or reconnect the computer sharing it.'); }
     const chat = await api('POST', '/api/chat', { tool, cwd: root, settings: options.tools[tool]?.defaults || {} });
     if (!valid()) return;
     state.chat = chat.id; persist();
@@ -654,6 +685,8 @@ document.querySelectorAll('[data-toggle]').forEach((node) => node.onclick = () =
   if (matchMedia('(max-width:760px)').matches) mobile(key === 'explorer' ? 'files' : key === 'terminal' ? 'tools' : 'ai');
 });
 $('newChat').onclick = newChat; $('aiProvider').onchange = () => { context.update({ selectedAIProvider: $('aiProvider').value }); persist(); };
+$('aiProvider').addEventListener('focus', () => loadProviders({ silent: true }));
+$('terminalMenu').addEventListener('beforetoggle', (event) => { if (event.newState === 'open') loadProviders({ silent: true }); });
 $('viewFileChanges').onclick = () => openGitChange(state.active).catch((failure) => error(failure.message));
 $('autoSave').checked = stored('pd.workspace.autoSave', false); $('autoSave').onchange = () => remember('pd.workspace.autoSave', $('autoSave').checked);
 $('compareFile').onclick = () => { const file = current(); $('localVersion').value = file.content; $('remoteVersion').value = file.conflict?.content || '(File removed or renamed)'; $('compareDialog').showModal(); };
@@ -671,10 +704,10 @@ $('fileTree').addEventListener('pointerover', (event) => {
   const valid = context.capture();
   clearTimeout(state.prefetchTimer); state.prefetchTimer = setTimeout(() => { if (!valid()) return; read('/api/files/text?' + new URLSearchParams({ path: file.path }), 3).then((data) => { if (!valid()) return; state.prefetch ||= new Map(); state.prefetch.set(data.path, data); if (state.prefetch.size > 4) state.prefetch.delete(state.prefetch.keys().next().value); }).catch(() => {}); }, 180);
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(gitTimer); flushSnapshot(); } else { reconcile(); restartWatch(); scheduleGitRefresh(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(gitTimer); clearTimeout(providerTimer); flushSnapshot(); } else { reconcile(); restartWatch(); scheduleGitRefresh(); loadProviders({ silent: true }); } });
 window.addEventListener('focus', () => { if (state.needsReconcile) { state.needsReconcile = false; reconcile(); } });
 window.addEventListener('pd-workspace-clear', () => { clearTimeout(persistTimer); revokeWorkspace(); });
-window.addEventListener('online', () => { reconcile(); restartWatch(); }); window.addEventListener('offline', () => connection(false));
+window.addEventListener('online', () => { reconcile(); restartWatch(); loadProviders({ silent: true }); }); window.addEventListener('offline', () => connection(false));
 window.addEventListener('message', (event) => {
   if (event.origin !== location.origin) return;
   if (event.source === $('chatFrame').contentWindow && event.data?.type === 'pd-workspace-chat-update' && event.data.root === state.root) { persist(); return; }

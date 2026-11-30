@@ -19,6 +19,7 @@ import { createSetupActions } from '../setup/actions.js';
 import { featureError } from '../core/features.js';
 import { remotePermissions, changeRemotePermissions } from '../machine/remote-permissions.js';
 import { createFolderBrowser } from '../workspace/folder-browser.js';
+import { browserAutomationStatus } from '../chat/browser-tools.js';
 
 export const ADMIN_URL_PATH = path.join(STATE_DIR, 'admin.json');
 const BODY_MAX = 16_000;
@@ -32,6 +33,9 @@ const FILES = {
   '/connection-qr.css': ['connection-qr.css', 'text/css; charset=utf-8'],
   '/connection-qr.js': ['connection-qr.js', 'text/javascript; charset=utf-8'],
   '/connected-computers.js': ['connected-computers.js', 'text/javascript; charset=utf-8'],
+  '/ai-sharing.js': ['ai-sharing.js', 'text/javascript; charset=utf-8'],
+  '/setup-tools.js': ['setup-tools.js', 'text/javascript; charset=utf-8'],
+  '/setup-tools.css': ['setup-tools.css', 'text/css; charset=utf-8'],
   '/connected-computers.css': ['connected-computers.css', 'text/css; charset=utf-8'],
   '/room.css': ['room.css', 'text/css; charset=utf-8'],
   '/room-invite.js': ['room-invite.js', 'text/javascript; charset=utf-8'],
@@ -331,6 +335,8 @@ export async function startAdmin({ auth, collaborators, messages, access, tunnel
   }
 
   const route = router({
+    'GET /api/setup/status': async () => ok(await setupStatus()),
+    'GET /api/setup/browser': () => ok(browserAutomationStatus()),
     'GET /api/setup/plan': async () => ok(await setupActions.plan()),
     'POST /api/setup/actions': async ({ body }) => reply(202, await setupActions.start(body)),
     'POST /api/setup/progress': ({ body }) => ok(setupActions.progress(body.step)),

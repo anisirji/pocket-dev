@@ -53,20 +53,13 @@ try {
     await sheet.locator('[data-step="-1"]').click(); await sheet.locator('[data-act="limit"]').click();
     await sheet.locator('[data-for="limit"].st-ok').filter({ hasText: 'Saved' }).waitFor();
     await fits();
-    await choose('tools'); await sheet.locator('.sx-provider').first().waitFor();
-    assert.equal(await sheet.locator('.sx-provider').count(), 4);
-    const setupRequests = requests.filter((request) => /setup\/status/.test(request.path));
-    assert.ok(setupRequests.some((request) => request.path === '/api/setup/status'), 'setup uses the front-door computer');
-    await sheet.locator('.sx-provider').filter({ hasText: 'Claude' }).click();
-    await sheet.getByRole('switch', { name: 'Share Claude', exact: true }).waitFor();
-    assert.equal(await sheet.getByRole('switch', { name: 'Share Claude', exact: true }).isEnabled(), true);
-    await sheet.getByRole('switch', { name: 'Share Claude', exact: true }).check();
-    await until(async () => !await sheet.getByRole('switch', { name: 'Share Claude', exact: true }).isDisabled());
-    assert.match(await sheet.locator('.sx-authorized').innerText(), /Authorized computers/);
-    await page.goBack(); await sheet.locator('.sx-provider').first().waitFor();
-    await sheet.locator('.sx-provider').filter({ hasText: 'Antigravity' }).click();
+    await choose('tools'); await sheet.locator('.sx-tool').first().waitFor();
+    assert.equal(await sheet.locator('.sx-tool').count(), 4);
+    assert.ok(requests.some((request) => request.path === '/api/setup/status'), 'setup uses the front-door computer');
+    assert.match(await sheet.locator('.sx-target').innerText(), /Connect another computer/);
+    assert.equal(await sheet.getByRole('switch', { name: 'Share Claude', exact: true }).isDisabled(), true);
     assert.equal(await sheet.getByRole('switch', { name: 'Share Antigravity', exact: true }).isDisabled(), true);
-    assert.match(await sheet.locator('.sx-sharing').innerText(), /not available yet/);
+    assert.match(await sheet.locator('.sx-tool').nth(2).innerText(), /not available yet/);
     await fits();
     if (width > 700) assert.equal(await category('security').isVisible(), true, 'sidebar persists on provider detail');
     await choose('computers'); await sheet.locator('.cc-computer').first().waitFor();
@@ -122,7 +115,7 @@ try {
     if (width === 1280) {
       await pause(500); const hiddenStart = requests.length; await pause(16000);
       assert.equal(requests.slice(hiddenStart).filter((request) => /\/api\/(apps|health|screen|settings|camera|performance|power\/vitals|setup\/status)$/.test(request.path)).length, 0, 'hidden pages stop polling');
-      await choose('tools'); await sheet.locator('.sx-provider').first().waitFor();
+      await choose('tools'); await sheet.locator('.sx-tool').first().waitFor();
       await page.screenshot({ path: '/tmp/pocket-dev-settings-desktop.png' });
     }
     await sheet.locator('.st-close').click(); await sheet.waitFor({ state: 'hidden' });

@@ -25,7 +25,7 @@ class Element {
   all(fn, out = []) { if (fn(this)) out.push(this); for (const c of this.children) c.all?.(fn, out); return out; }
 }
 
-function setup({ chat, tools, events = [], api }) {
+function setup({ chat, tools, events = [], api, loadOptions }) {
   const calls = [];
   const toasts = [];
   const pushes = [];
@@ -53,6 +53,7 @@ function setup({ chat, tools, events = [], api }) {
     api: api ?? (async (method, url, body) => { calls.push([method, url, body]); return {}; }),
     convo: { id: 'c1', chat, events },
     options: { tools },
+    loadOptions: loadOptions ?? (async () => ({ tools })),
     document: { addEventListener() {}, removeEventListener() {}, activeElement: null },
   };
   vm.createContext(ctx);
@@ -148,6 +149,29 @@ test('the list follows the server: four engines show as four rows', () => {
   const t = setup({ chat: idle, tools: four });
   t.toggleSwitchMenu(t.pill);
   assert.deepEqual(t.items().map((i) => i.children[0].textContent), ['claude', 'codex', 'antigravity', 'copilot']);
+});
+
+test('an existing chat discovers newly shared AI and removes revoked sources when its provider list reopens', async () => {
+  let available = { ...tools, 'claude@peer': { label: 'Claude', installed: true, sourceName: 'Other PC', settings: [modelSetting] } };
+  const t = setup({ chat: idle, tools, loadOptions: async () => ({ tools: available }) });
+  t.toggleSwitchMenu(t.pill);
+  await Promise.resolve();
+  assert.equal(t.items().length, 4);
+  assert.equal(t.items().at(-1).children[2].textContent, 'Other PC');
+  t.toggleSwitchMenu(t.pill);
+  available = tools;
+  t.toggleSwitchMenu(t.pill);
+  await Promise.resolve();
+  assert.equal(t.items().length, 3);
+});
+
+test('refreshing shared sources does not replace install help that the user already opened', async () => {
+  let finish;
+  const t = setup({ chat: idle, tools, loadOptions: () => new Promise((resolve) => { finish = resolve; }) });
+  t.toggleSwitchMenu(t.pill);
+  t.showEngineHelp('antigravity', tools.antigravity);
+  finish({ tools }); await Promise.resolve();
+  assert.ok(t.text().some((text) => /not installed/.test(text)));
 });
 
 test('provider first, then model: switching posts the switch and then offers the new provider\'s models', async () => {

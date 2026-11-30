@@ -102,7 +102,8 @@
   }
 
   let optionsPromise = null;
-  function loadOptions() {
+  function loadOptions(fresh = false) {
+    if (fresh) optionsPromise = null;
     optionsPromise ??= api('GET', '/api/chat/options').catch((err) => {
       optionsPromise = null;
       throw err;
@@ -783,18 +784,25 @@
   }
   const confirmedKey = (tool, key, value) => `${tool}:${key}=${value}`;
 
-  async function renderNewSheet() {
+  async function renderNewSheet({ tool: preferredTool } = {}) {
     const sheet = ui.newSheet;
     draft = null;
     sheet.replaceChildren(sheetHead('New chat'), placeholder('Loading…'));
     let opts;
     try {
-      opts = options = await loadOptions();
+      opts = options = await loadOptions(true);
     } catch (err) {
       sheet.lastChild.textContent = `Could not load options: ${err.message}`;
       return;
     }
     ensureDraft(opts);
+    if (preferredTool) {
+      if (!opts.tools[preferredTool]?.installed) {
+        sheet.lastChild.textContent = 'This AI is no longer available. Check that its computer is online and still sharing.';
+        return;
+      }
+      draft.tool = preferredTool;
+    }
     if (workspace?.rootPath) draft.cwd = workspace.rootPath;
     const groups = await loadFolders(opts);
     if (!hasLayer(stack, 'new')) return;
@@ -1717,10 +1725,16 @@
       const node = el('div', 'chat-error', ev.message);
       if (!/\blimit reached\b/i.test(ev.message || '')) return node;
       const c = convo.chat;
-      const others = Object.entries(options?.tools || {}).filter(([tool, info]) => tool !== providerKey(c) && info.installed !== false);
-      if (!c || !others.length) return node;
+      if (!c) return node;
       const row = el('div', 'chat-limit-actions');
-      for (const [tool, info] of others) row.append(button('chat-limit-switch', `Continue with ${info.label || TOOLS[tool]}${info.sourceName ? ` · ${info.sourceName}` : ''}`, () => switchTo(tool)));
+      const alternatives = (catalog) => row.replaceChildren(...Object.entries(catalog?.tools || {})
+        .filter(([tool, info]) => tool !== providerKey(c) && info.installed !== false)
+        .map(([tool, info]) => button('chat-limit-switch', `Continue with ${info.label || TOOLS[tool]}${info.sourceName ? ` · ${info.sourceName}` : ''}`, () => switchTo(tool))));
+      alternatives(options);
+      loadOptions(true).then((fresh) => {
+        if (!node.isConnected || convo.chat?.id !== c.id) return;
+        options = fresh; alternatives(fresh);
+      }, () => {});
       node.append(row);
       return node;
     },
@@ -1842,24 +1856,34 @@
     document.addEventListener('pointerdown', outsideSwitchMenu, true);
     document.addEventListener('keydown', switchMenuKeys, true);
     showSwitchList(c);
+    const menu = switchMenu;
+    loadOptions(true).then((fresh) => {
+      if (switchMenu !== menu || convo.chat?.id !== c.id) return;
+      options = fresh;
+      if (menu.dataset.view === 'providers' && !engineBusy(convo.chat)) showSwitchList(convo.chat);
+    }, () => { if (switchMenu === menu) toast('Could not refresh AI providers. Check the computer connection and reopen this list.'); });
   }
   function showSwitchList(c) {
+    const focused = document.activeElement?.dataset?.provider;
+    switchMenu.dataset.view = 'providers';
     const items = [];
     for (const [tool, info] of Object.entries(options?.tools || {})) {
       const here = tool === providerKey(c);
       const needsHelp = info.installed === false || info.loggedIn === false;
       const item = button(`chat-switch-item${here ? ' on' : ''}${needsHelp ? ' missing' : ''}`, null, () => (needsHelp ? showEngineHelp(tool, info) : here ? openModelPicker() : switchTo(tool)));
+      item.dataset.provider = tool;
       item.setAttribute('role', 'menuitem');
       if (here) item.setAttribute('aria-current', 'true');
       item.append(badge(tool), el('span', 'chat-switch-name'), el('span', 'chat-switch-note', engineNote(info, here)));
       items.push(item);
     }
     switchMenu.replaceChildren(...items, el('div', 'chat-switch-hint', 'The whole conversation goes with you. Pick the provider, then its model.'));
-    items.find((i) => i.className.includes(' on'))?.focus?.();
+    (items.find((item) => item.dataset.provider === focused) || items.find((i) => i.className.includes(' on')))?.focus?.();
   }
   // A missing engine is not a dead row: this panel gives the commands to run on the computer, as plain text that one tap
   // selects.
   function showEngineHelp(tool, info) {
+    switchMenu.dataset.view = 'help';
     const label = info.label || TOOLS[tool] || tool;
     const help = info.help || {};
     const missing = info.installed === false;
@@ -1928,8 +1952,7 @@
   function renderChips() {
     const c = convo.chat;
     const schema = schemaOf(c.tool);
-    const providers = Object.entries(options?.tools || {}).map(([t, i]) => `${t}:${i.installed}:${i.loggedIn}`).join(',');
-    const key = JSON.stringify([c.id, c.tool, c.provider?.deviceId, c.settings, schema.length, providers, engineBusy(c), c.held]);
+    const key = JSON.stringify([c.id, c.tool, c.provider?.deviceId, c.settings, schema, engineBusy(c), c.held]);
     if (key === chipsKey) return;
     chipsKey = key;
     closeSwitchMenu();
@@ -2406,6 +2429,11 @@
     open(chatId) {
       if (chatId) return showChat({ id: chatId });
       if (!stack.length) push({ layer: 'list' });
+    },
+    newChat({ tool } = {}) {
+      if (!stack.length) push({ layer: 'list' }, { layer: 'new', tool });
+      else if (hasLayer(stack, 'new')) replace([...stack.slice(0, stack.findIndex((item) => item.layer === 'new')), { layer: 'new', tool }]);
+      else push({ layer: 'new', tool });
     },
     current: () => convoIdOf(stack),
     currentSession: () => (convoIdOf(stack) && convo.chat?.sessionId ? { tool: convo.chat.tool, id: convo.chat.sessionId } : null),

@@ -204,13 +204,14 @@ section > .st-danger { width: 100%; }
 }
 .st-sheet .sx-providers { display: grid; margin: 16px 0 28px; gap: 1px; border-radius: 8px; overflow: hidden; }
 .st-sheet .sx-provider { border-radius: 0; padding: 12px; }
-.st-sheet .sx-provider > span:first-child { display: grid; gap: 3px; }
+.st-sheet .sx-provider > span:first-child { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.st-sheet .sx-shared .sx-provider { width: 100%; margin-top: 8px; gap: 12px; }
 .st-sheet .sx-provider .st-note { margin: 0; font-weight: 400; }
 .st-sheet .sx-helpers { margin: 24px 0 0; }
 .st-sheet .sx-helpers summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--muted); }
 .st-sheet .sx-helpers summary::before { content: '›'; margin-right: 10px; font-size: 20px; }
 .st-sheet .sx-helpers[open] summary::before { transform: rotate(90deg); }
-.st-sheet :is(.sx-setup,.sx-sharing,.sx-authorized) { padding: 20px 0; border: 0; }
+.st-sheet :is(.sx-setup,.sx-sharing) { padding: 20px 0; border: 0; }
 .st-sheet .sx-setup + section, .st-sheet .sx-sharing + section { border-top: 1px solid var(--line); }
 .st-sheet .sx-share { justify-content: space-between; min-height: 52px; gap: 16px; }
 .st-sheet .sx-share input { flex: none; }

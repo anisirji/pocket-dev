@@ -9,6 +9,8 @@
 .cc-list > p { padding: 0 14px 14px; }
 .cc-computer { display: flex; align-items: center; width: 100%; min-height: 76px; padding: 14px; gap: 8px; text-align: left; border-radius: 0; border-bottom: 1px solid var(--line); }
 .cc-computer:last-child { border-bottom: 0; }
+.cc .cc-computer { background: var(--panel); color: var(--text); border: 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.cc .cc-computer:last-child { border-bottom: 0; }
 .cc-computer:hover { background: var(--panel-2); }
 .cc-computer-text { flex: 1; min-width: 0; overflow-wrap: anywhere; display: grid; gap: 4px; }
 .cc-computer small, .cc-choice small { color: var(--muted); font-size: 13px; }
@@ -42,7 +44,7 @@
 .cc-room { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
 .cc-room > h3, .cc-room > p { width: 100%; margin: 0; }
 .cc-room select { max-width: 100%; }
-.cc .cc-filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.cc .cc-filters button[aria-pressed="true"] { background: var(--panel-2); border-color: var(--accent); color: var(--accent); }
 .cc .cc-filters button[aria-pressed="false"] { background: var(--panel); border-color: var(--line); color: var(--text); }
 .cc-ask { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); min-width: 0; overflow-wrap: anywhere; }
 .cc-ask:has(.cc-ask-title) { border-color: var(--accent); }
@@ -55,6 +57,18 @@
 .cc-entry-label { color: var(--muted); font-size: 13px; }
 .cc-entry-hint { margin: 0; color: var(--danger); font-size: 13px; }
 .cc-entry-hint:empty { display: none; }
+.cc .sx-providers { display: grid; gap: 1px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.cc .sx-provider { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 12px; border: 0; background: var(--panel); color: var(--text); text-align: left; cursor: pointer; }
+.cc .sx-provider:hover { background: var(--panel-2); }
+.cc .sx-provider > span:first-child { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.cc .sx-shared .sx-provider { margin-top: 8px; border-radius: 8px; }
+.cc .sx-share { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; }
+.cc .sx-share small { display: block; margin-top: 4px; }
+.cc .sx-share input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.cc :is(.sx-sharing,.sx-setup) { padding: 16px 0; }
+.cc .sx-sharing + section { border-top: 1px solid var(--line); }
+.cc .sx-helpers { margin-top: 12px; }
+.cc .sx-helpers summary { min-height: 44px; cursor: pointer; }
 /* Each cell is 1ch of glyph plus the letter-spacing; half the spacing as left padding centres every glyph in its
    cell, and the fifth slot is the display-only space, so the two 4-cell layers leave a gap there. */
 .cc .cc-entry input.cc-entry-code {

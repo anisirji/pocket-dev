@@ -93,7 +93,7 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
     try {
       if (url.pathname === '/api/ai/providers' && req.method === 'GET' && req.roomPeer) return sendJson(res, 200, await directory(req.roomPeer.origin));
       if (!owner || req.roomPeer) return sendJson(res, 403, { error: 'Connection permissions must be approved on this computer.' });
-      const [, , , id, action] = url.pathname.split('/');
+      const [, , , id, action, type] = url.pathname.split('/');
       if (req.method === 'POST' && id === 'create') return sendJson(res, 200, await room.create({}, req));
       if (req.method === 'POST' && id === 'invite') {
         if (!room.view().room) await room.create({}, req);
@@ -123,6 +123,24 @@ export function createConnections({ room, stateDir = STATE_DIR, installed = () =
       }
       if (req.method === 'POST' && id === 'handover') return sendJson(res, 200, await room.handover(await readJson(req)));
       if (req.method === 'GET' && !id) return sendJson(res, 200, await summary());
+      if (req.method === 'PATCH' && action === 'ai' && PROVIDERS.includes(type)) {
+        const peer = member(id), body = await readJson(req);
+        if (!peer || !connected(id)) fail(409, 'Reconnect this computer before sharing AI.');
+        if (typeof body.enabled !== 'boolean') fail(400, 'Choose whether to share this AI.');
+        if (!peer.publicKey) fail(409, 'Reconnect this computer to verify its identity before sharing AI.');
+        if (body.enabled && (!installed()[type] || !supported().includes(type))) fail(409, 'Sharing is not supported for this provider on this computer yet.');
+        // A single recipient switch also enables the provider. A previous global stop must not
+        // silently restore grants to other recipients when this one is switched on again.
+        if (body.enabled && data.providers[type] !== true) {
+          for (const saved of Object.values(data.grants)) saved.ai = saved.ai.filter((item) => item !== type);
+          data.providers[type] = true;
+        }
+        const prev = grant(id);
+        data.grants[id] = { ...prev, publicKey: prev.publicKey || peer.publicKey,
+          ai: body.enabled ? [...new Set([...prev.ai, type])] : prev.ai.filter((item) => item !== type) };
+        changed();
+        return sendJson(res, 200, { enabled: allowed(id, type) });
+      }
       if (req.method === 'PATCH' && id === 'providers' && PROVIDERS.includes(action)) {
         const body = await readJson(req);
         if (typeof body.enabled !== 'boolean') fail(400, 'Choose whether sharing is enabled.');

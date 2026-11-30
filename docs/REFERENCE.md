@@ -253,7 +253,7 @@ Settings → **Device camera** lists the computer's cameras. Choose one and tap 
 
 ## Connected computers in detail
 
-Connections reuse the existing Room networking transport. Membership, target-owned permissions and the AI source are separate concepts. Personal computer access requires target approval; provider sharing requires both a provider-wide sharing toggle and a grant to the recipient. Device requests carry persistent signing identities. AI sessions use an end-to-end encrypted WebSocket channel, including through the network host.
+Connections reuse the existing Room networking transport. Membership, target-owned permissions and the AI source are separate concepts. Personal computer access requires target approval. AI Tools provides one sharing switch per provider and recipient; it enables the provider and grants that recipient access in one action. The source shows who it is sharing with, and the receiver can open an available AI directly in New chat. Device requests carry persistent signing identities. AI sessions use an end-to-end encrypted WebSocket channel, including through the network host.
 
 The existing computer switcher excludes AI-only peers. Chat identifies a provider by its type and device ID, preserving conversation context when sources change. Files, commands and approval decisions execute on the selected workspace computer. Personal histories and local messages are not replicated to the network. The old tasks, mirrors, assigned controllers and room-wide permission modes are retired.
 

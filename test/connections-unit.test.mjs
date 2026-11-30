@@ -10,7 +10,7 @@ import { createSecureChannel } from '../src/network/secure-channel.js';
 import { Chat } from '../src/chat/chat.js';
 import { createWorkspaceTools } from '../src/chat/workspace-tools.js';
 
-function fixture(t) {
+function fixture(t, { installed = () => ({ claude: true, codex: true }), supported = () => ['claude', 'codex'] } = {}) {
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-connections-unit-'));
   t.after(() => fs.rmSync(stateDir, { recursive: true, force: true }));
   const keys = crypto.generateKeyPairSync('ed25519');
@@ -23,7 +23,7 @@ function fixture(t) {
     setAccessResolver: (fn, keys) => { resolver = fn; keyResolver = keys; }, setLocalAccess: (value) => { advertised = value; },
     onChange: (fn) => listeners.push(fn), onDrop: (fn) => drop.push(fn), onPair: (fn) => pair.push(fn),
   };
-  const connections = createConnections({ room, stateDir, installed: () => ({ claude: true, codex: true }), schemas: async () => ({ claude: [] }) });
+  const connections = createConnections({ room, stateDir, installed, supported, schemas: async () => ({ claude: [] }) });
   const call = async (method, route, body, { owner = true, origin } = {}) => {
     let result;
     await connections.handleApi({ method, ...(origin && { roomPeer: { origin } }) }, {}, new URL(route, 'http://local'), {
@@ -32,6 +32,7 @@ function fixture(t) {
     return result;
   };
   return { stateDir, room, connections, call, publicKey, resolver: (id) => resolver(id), pin: (id) => keyResolver(id),
+    add: (deviceId) => members.push({ deviceId, name: deviceId, status: 'offline', publicKey }),
     advertised: () => advertised, pair: () => pair.forEach((fn) => fn({ deviceId: 'bbbb' })),
     remove: () => { members = members.slice(0, 1); listeners.forEach((fn) => fn()); } };
 }
@@ -48,6 +49,53 @@ test('installed Claude can be shared without an API-key or subscription gate', a
   assert.equal(directory.status, 200);
   assert.deepEqual(directory.body.providers.map((p) => p.type), ['claude']);
   assert.equal(JSON.stringify(directory.body).includes('publicKey'), false);
+});
+
+test('one sharing action makes AI discoverable only to its selected computer and can revoke it', async (t) => {
+  const f = fixture(t); f.add('cccc');
+  const shared = await f.call('PATCH', '/api/connections/bbbb/ai/claude', { enabled: true });
+  assert.equal(shared.status, 200);
+  assert.equal(shared.body.enabled, true);
+  assert.equal(f.connections.allowed('bbbb', 'claude'), true);
+  assert.equal(f.connections.allowed('cccc', 'claude'), false);
+  assert.equal(f.connections.allowed('bbbb', 'codex'), false);
+  assert.equal(f.resolver('bbbb').computerAccess, false);
+  const directory = await f.call('GET', '/api/ai/providers', undefined, { origin: 'bbbb', owner: false });
+  assert.deepEqual(directory.body.providers.map((provider) => provider.type), ['claude']);
+  assert.deepEqual(f.advertised().bbbb.ai, ['claude']);
+  assert.equal((await f.call('PATCH', '/api/connections/bbbb/ai/claude', { enabled: false })).body.enabled, false);
+  assert.equal(f.connections.allowed('bbbb', 'claude'), false);
+  assert.deepEqual(f.advertised().bbbb.ai, []);
+});
+
+test('sharing after a global stop restores only the selected recipient and preserves other providers', async (t) => {
+  const f = fixture(t); f.add('cccc');
+  await f.call('PATCH', '/api/connections/bbbb/ai/claude', { enabled: true });
+  await f.call('PATCH', '/api/connections/cccc/ai/claude', { enabled: true });
+  await f.call('PATCH', '/api/connections/cccc/ai/codex', { enabled: true });
+  await f.call('PATCH', '/api/connections/providers/claude', { enabled: false });
+  assert.equal(f.connections.allowed('bbbb', 'claude'), false);
+  await f.call('PATCH', '/api/connections/bbbb/ai/claude', { enabled: true });
+  assert.equal(f.connections.allowed('bbbb', 'claude'), true);
+  assert.equal(f.connections.allowed('cccc', 'claude'), false);
+  assert.equal(f.connections.allowed('cccc', 'codex'), true);
+  assert.deepEqual(f.resolver('cccc').ai, ['codex']);
+});
+
+test('single-action sharing rejects unauthorized, disconnected and unsupported grants without changing permissions', async (t) => {
+  const f = fixture(t);
+  assert.equal((await f.call('PATCH', '/api/connections/bbbb/ai/claude', { enabled: true }, { owner: false })).status, 403);
+  assert.equal((await f.call('PATCH', '/api/connections/bbbb/ai/claude', { enabled: true }, { origin: 'bbbb' })).status, 403);
+  assert.equal((await f.call('PATCH', '/api/connections/bbbb/ai/claude', { enabled: 'yes' })).status, 400);
+  assert.equal((await f.call('PATCH', '/api/connections/aaaa/ai/claude', { enabled: true })).status, 409);
+  assert.equal((await f.call('PATCH', '/api/connections/bbbb/ai/antigravity', { enabled: true })).status, 409);
+  await f.call('DELETE', '/api/connections/bbbb');
+  assert.equal((await f.call('PATCH', '/api/connections/bbbb/ai/claude', { enabled: true })).status, 409);
+  assert.equal(f.connections.connected('bbbb'), false);
+  assert.equal(f.connections.allowed('bbbb', 'claude'), false);
+  const unavailable = fixture(t, { installed: () => ({}) });
+  assert.equal((await unavailable.call('PATCH', '/api/connections/bbbb/ai/claude', { enabled: true })).status, 409);
+  assert.equal((await unavailable.connections.summary()).providers.claude.enabled, false);
 });
 
 test('only the target owner can grant computer access, with explicit ownership confirmation', async (t) => {

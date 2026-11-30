@@ -49,8 +49,8 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 1. Create a one-time connection code on one computer and enter it on the other.
 2. For computers you own, approve computer access explicitly on the target computer.
-3. For AI-only connections, share and authorize each provider separately.
-4. Choose Work on for the project computer, and choose an AI source in the existing provider selector.
+3. AI Tools shows every provider on one page. Turn its switch on or off to share with the computer shown at the top.
+4. The source shows who it is sharing with. On the receiver, choose an available AI to open New chat with that source selected. Work on chooses the project computer.
 
 **If it does not work:** AI-only connections do not grant files, screen or health readings. CPU and RAM appear only for authorized online computers. Disconnecting or revoking a grant stops affected access.
 

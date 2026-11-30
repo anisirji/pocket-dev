@@ -1,19 +1,7 @@
 // The "Tools on this computer" part of the phone's Settings sheet: what Pocket Dev's helpers need, from GET /api/setup/status.
 // A missing or logged-out tool shows the exact command to run on that computer, with a Copy button.
-const STYLE = `
-.sx-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.sx-row { display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; align-items: start; }
-.sx-mark { font-weight: 700; text-align: center; }
-.sx-ok { color: var(--ok, #7ee787); }
-.sx-no { color: #e5a13b; }
-.sx-bad { color: #f2736b; }
-.sx-name { font-size: 15px; font-weight: 600; }
-.sx-name small { color: var(--muted); font-size: 13px; font-weight: 400; margin-left: 6px; }
-.sx-fix { grid-column: 2; display: flex; align-items: center; gap: 8px; min-width: 0; }
-.sx-fix code { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-size: 12.5px; overflow-wrap: anywhere; }
-.sx-fix button { flex: none; height: 32px; }
-.sx-note { grid-column: 2; margin: 0; color: var(--muted); font-size: 12.5px; }
-`;
+import { sharingWith, useSharedAi } from './ai-sharing.js';
+
 
 const h = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -68,84 +56,82 @@ function row(t) {
 const names = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', copilot: 'Copilot' };
 export async function renderToolsSection(container, api = window.api) {
   if (!document.getElementById('sx-style')) {
-    const style = h('style', null, STYLE); style.id = 'sx-style'; document.head.append(style);
+    const style = h('link'); style.rel = 'stylesheet'; style.href = '/setup-tools.css'; style.id = 'sx-style'; document.head.append(style);
   }
   const ticket = {}; container._toolsTicket = ticket;
   const current = () => container._toolsTicket === ticket && container.isConnected;
   const err = h('p', 'st-err'); err.setAttribute('role', 'alert');
   container.replaceChildren(h('p', 'st-note', 'Checking AI tools…'), err);
   try {
-    const state = await api('GET', '/api/connections');
-    // Connection grants belong to the front-door computer. Read its setup status even when the workspace uses a peer.
+    let state = await api('GET', '/api/connections');
     const { tools } = await api('GET', '/api/setup/status');
     if (!current()) return;
-    const self = state.computers.find((computer) => computer.self);
-    const scope = h('p', 'st-note', `Installed on ${self?.name || 'this computer'}`);
-    function list() {
+    let recipient, saving = false, revision = 0;
+    function render() {
       if (!current()) return;
-      const providers = h('div', 'sx-providers');
-      for (const [type, name] of Object.entries(names)) {
-        const provider = state.providers[type];
-        const tool = tools.find((item) => item.id === type);
-        const button = h('button', 'st-link sx-provider'); button.type = 'button';
-        const text = h('span'); text.append(h('span', null, name), h('small', 'st-note', tool ? describe(tool) : provider?.installed ? 'Installed' : 'Not installed'));
-        button.append(text, h('span', 'st-chev', '›'));
-        const openProvider = () => {
-          if (!window.pocketDevSettings?.pushView(`settings-provider-${type}`, name, list, () => detail(type))) detail(type);
-        };
-        button.onclick = openProvider;
-        window.pocketDevSettings?.registerRoute(`settings-provider-${type}`, openProvider);
-        providers.append(button);
-      }
-      const helpers = h('details', 'sx-helpers'), helperList = h('ul', 'sx-list');
-      helpers.append(h('summary', null, 'Other tools on this computer'));
-      helperList.replaceChildren(...tools.filter((tool) => !names[tool.id]).map(row)); helpers.append(helperList);
-      const shared = h('div', 'sx-shared'); shared.append(h('h3', null, 'Available from connected computers'));
-      for (const provider of state.shared) shared.append(h('p', 'st-note', `${names[provider.type] || provider.type} · ${provider.name} · Available`));
-      if (!state.shared.length) shared.append(h('p', 'st-note', 'Providers appear here when a connected computer shares AI with you.'));
-      container.replaceChildren(scope, providers, shared, helpers, err);
-    }
-    function detail(type) {
-      const name = names[type], provider = state.providers[type], tool = tools.find((item) => item.id === type);
-      const setup = h('section', 'sx-setup'); setup.append(h('h3', null, 'Setup & login'));
-      if (tool) { const toolsList = h('ul', 'sx-list'); toolsList.append(row(tool)); setup.append(toolsList); }
-      else setup.append(h('p', 'st-note', provider?.installed ? 'Installed. Manage setup and login on this computer.' : 'Not installed. Run pocket-dev setup on this computer to see available installation options.'));
-      if (type === 'codex') {
-        const browser = h('p', 'st-note', 'Checking browser automation…'); setup.append(h('h3', null, 'Browser automation'), browser);
-        api('GET', '/api/setup/browser').then((status) => { if (current()) { browser.textContent = status.message; browser.dataset.featureState = status.state; } }).catch(() => { if (current()) browser.textContent = 'Browser tools could not be checked. Check the computer connection and retry.'; });
-        setup.append(h('p', 'st-note', 'Browser access is off by default. Shared Codex sessions do not inherit the AI source computer’s browser.'));
-      }
-      const sharing = h('section', 'sx-sharing'); sharing.append(h('h3', null, 'Sharing'));
-      const label = h('label', 'st-check sx-share'), toggle = h('input'); toggle.type = 'checkbox'; toggle.setAttribute('role', 'switch');
-      toggle.checked = !!provider?.enabled; toggle.disabled = !provider?.installed || !provider?.supported;
-      label.append(document.createTextNode(`Share ${name}`), toggle); sharing.append(label);
-      const status = h('p', 'st-note', !provider?.supported ? `${name} sharing is not available yet. Local chats continue to work.` : !provider.installed ? `Install ${name} on this computer before sharing it.` : 'Only authorized computers can use this provider.');
-      sharing.append(status);
-      toggle.onchange = async () => {
-        const enabled = toggle.checked; toggle.disabled = true; err.textContent = '';
-        try { await api('PATCH', `/api/connections/providers/${type}`, { enabled }); provider.enabled = enabled; }
-        catch (error) { toggle.checked = !enabled; err.textContent = error.message; }
-        finally { toggle.disabled = !provider.installed || !provider.supported; }
-      };
-      const authorized = h('section', 'sx-authorized'); authorized.append(h('h3', null, 'Authorized computers'));
+      const focused = container.querySelector('input:focus')?.getAttribute('aria-label');
+      const setupOpen = container.querySelector('.sx-helpers')?.open;
+      const self = state.computers.find((computer) => computer.self);
+      const scope = h('p', 'st-note', `AI on ${self?.name || 'this PC'}`);
       const peers = state.computers.filter((computer) => !computer.self && !computer.disconnected);
-      for (const computer of peers) {
-        const access = h('label', 'st-check sx-share'), input = h('input'); input.type = 'checkbox'; input.checked = computer.sharing.includes(type); input.disabled = !provider?.installed || !provider?.supported;
-        const text = h('span'); text.append(h('span', null, computer.name), h('small', 'st-note', computer.connectionType === 'personal' ? 'My computer' : 'AI only'));
-        access.append(text, input); authorized.append(access);
+      if (!peers.some((computer) => computer.deviceId === recipient)) recipient = peers[0]?.deviceId;
+      const computer = peers.find((peer) => peer.deviceId === recipient);
+      const target = h('div', 'sx-target');
+      if (peers.length > 1) {
+        const label = h('label', 'st-note', 'Share with'); const select = h('select'); select.setAttribute('aria-label', 'Share with computer'); select.disabled = saving;
+        for (const peer of peers) { const option = h('option', null, peer.name); option.value = peer.deviceId; select.append(option); }
+        select.value = recipient; select.onchange = () => { recipient = select.value; render(); }; label.append(select); target.append(label);
+      } else target.append(h('p', 'st-note', computer ? `Share with ${computer.name}` : 'Connect another computer to share AI.'));
+      const providers = h('div', 'sx-providers sx-sharing');
+      for (const [type, name] of Object.entries(names)) {
+        const provider = state.providers[type], tool = tools.find((item) => item.id === type);
+        const section = h('section', 'sx-tool'), label = h('label', 'st-check sx-share');
+        const text = h('span'); text.append(h('strong', null, name), h('small', 'st-note', tool ? describe(tool) : provider.installed ? 'Installed' : 'Not installed'));
+        const input = h('input'); input.type = 'checkbox'; input.setAttribute('role', 'switch'); input.setAttribute('aria-label', `Share ${name}${computer ? ` with ${computer.name}` : ''}`);
+        input.checked = !!computer && sharingWith(state, computer).includes(type);
+        input.disabled = saving || !computer || !provider.installed || !provider.supported;
+        const status = !provider.supported ? 'Sharing not available yet' : !provider.installed ? 'Install to share' : input.checked ? computer.online ? 'On · Available to use' : 'On · Waiting for this PC to come online' : 'Off';
+        const note = h('small', 'st-note sx-share-status', status); note.setAttribute('role', 'status'); text.append(note);
+        label.append(text, input); section.append(label); providers.append(section);
         input.onchange = async () => {
-          const on = input.checked; input.disabled = true; err.textContent = '';
-          const ai = on ? [...new Set([...computer.sharing, type])] : computer.sharing.filter((item) => item !== type);
-          try { await api('PATCH', `/api/connections/${computer.deviceId}`, { ai }); computer.sharing = ai; }
-          catch (error) { input.checked = !on; err.textContent = error.message; }
-          finally { input.disabled = !provider.installed || !provider.supported; }
+          if (saving) return;
+          const enabled = input.checked; saving = true; revision++; err.textContent = '';
+          for (const control of container.querySelectorAll('input, select')) control.disabled = true;
+          try {
+            await api('PATCH', `/api/connections/${computer.deviceId}/ai/${type}`, { enabled });
+            if (enabled && !provider.enabled) for (const peer of peers) peer.sharing = peer.sharing.filter((item) => item !== type);
+            if (enabled) provider.enabled = true;
+            computer.sharing = enabled ? [...new Set([...computer.sharing, type])] : computer.sharing.filter((item) => item !== type);
+          } catch (error) { err.textContent = error.message; }
+          finally { saving = false; revision++; render(); }
         };
       }
-      if (!peers.length) authorized.append(h('p', 'st-note', 'No connected computers. Add one in Connected computers to authorize it here.'));
-      authorized.append(h('p', 'st-note', 'Sharing AI does not grant computer access. Relevant project content is sent to the AI source computer and its AI service.'));
-      container.replaceChildren(scope, setup, sharing, authorized, err);
+      const shared = h('div', 'sx-shared'); shared.append(h('h3', null, 'AI you can use from other computers'));
+      for (const provider of state.shared) {
+        const use = h('button', 'st-link sx-provider'); use.type = 'button';
+        const text = h('span'); text.append(h('span', null, `${names[provider.type] || provider.type} from ${provider.name}`), h('small', 'st-note', 'Available · Use in Chat'));
+        use.append(text, h('span', 'st-chev', '›')); use.onclick = () => { try { useSharedAi(provider); } catch (error) { err.textContent = error.message; } }; shared.append(use);
+      }
+      if (!state.shared.length) shared.append(h('p', 'st-note', 'No shared AI is available from other computers.'));
+      const setup = h('details', 'sx-helpers'); setup.open = setupOpen || false;
+      setup.append(h('summary', null, 'Setup and login')); const list = h('ul', 'sx-list'); list.append(...tools.map(row)); setup.append(list);
+      const privacy = h('p', 'st-note', 'Shared AI processes project content on its source PC and AI service.');
+      container.replaceChildren(scope, target, providers, shared, setup, privacy, err);
+      if (focused) [...providers.querySelectorAll('input')].find((input) => input.getAttribute('aria-label') === focused)?.focus({ preventScroll: true });
     }
-    list();
+    render();
+    async function refresh() {
+      if (!current() || container.closest('[hidden]')) return;
+      if (!document.hidden && !saving) {
+        try {
+          const before = revision, fresh = await api('GET', '/api/connections');
+          if (!current() || container.closest('[hidden]')) return;
+          if (!saving && before === revision && JSON.stringify(fresh) !== JSON.stringify(state)) { state = fresh; render(); }
+        } catch { /* Retry availability after a temporary disconnect. */ }
+      }
+      if (current()) setTimeout(refresh, 3000);
+    }
+    setTimeout(refresh, 3000);
   } catch (error) {
     if (!current()) return;
     const retry = h('button', 'st-btn', 'Retry'); retry.type = 'button'; retry.onclick = () => renderToolsSection(container, api);

@@ -126,10 +126,10 @@ try {
     await choose('connection', width); await wait('.nw-summary');
     await reload(); await wait('.nw-summary');
     assert.equal(await evaluate("document.querySelector('.st-sheet').dataset.page"), 'connection');
-    await choose('tools', width); await wait('.sx-provider');
-    assert.equal(await evaluate("document.querySelectorAll('.sx-provider').length"), 4);
-    await click('.sx-provider:nth-child(3)'); await wait('.sx-sharing input');
-    assert.equal(await evaluate("document.querySelector('.sx-sharing input').disabled"), true, 'unsupported sharing remains disabled');
+    await choose('tools', width); await wait('.sx-tool');
+    assert.equal(await evaluate("document.querySelectorAll('.sx-tool input[role=switch]').length"), 4);
+    assert.match(await evaluate("document.querySelector('.sx-tool:nth-child(3)').textContent"), /not available yet/);
+    assert.equal(await evaluate("document.querySelector('.sx-tool:nth-child(3) input').disabled"), true, 'unsupported sharing remains unavailable');
     if (width > 700) assert.equal(await exists('.st-nav'), true);
     await choose('controls', width); await wait('.st-power .pw');
     await click('[data-act=apps]'); await wait('.apps-scroll');
