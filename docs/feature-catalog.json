@@ -86,7 +86,7 @@
         "demo": "docs/media/v3/ai-sharing.gif",
         "width": 1280,
         "height": 800,
-        "caption": "Two disposable servers on one Mac exercise pairing, provider grants and AI-only access boundaries. Physical cross-computer use and provider account permissions need manual testing.",
+        "caption": "Two disposable servers on one Mac. The capture turns on Claude’s switch in the single-page AI Tools list, then opens New chat on the other computer with that shared source selected, and checks the AI-only access boundary. Physical cross-computer use and provider account permissions need manual testing.",
         "manifest": "docs/media/v3/capture-manifest.json",
         "mobile": null
       },
@@ -366,7 +366,7 @@
         "demo": "docs/media/v3/connectivity.gif",
         "width": 1280,
         "height": 800,
-        "caption": "Local/Remote share-address UI using an isolated tunnel fixture. No login QR, credential or real public tunnel is captured.",
+        "caption": "Local/Remote share-address QR, then QR pairing between two disposable servers: guided code entry, the ownership question and Approve as my computer. No login QR, credential or real public tunnel is captured.",
         "manifest": "docs/media/v3/capture-manifest.json",
         "mobile": null
       },
