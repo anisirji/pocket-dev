@@ -17,7 +17,7 @@ else if (invitation.expiresAt !== null && invitation.expiresAt <= Date.now()) {
   $('invite').hidden = false;
   $('avatar').textContent = [...name][0].toUpperCase();
   $('title').textContent = `${name} invited you`;
-  $('lede').textContent = `Connect your computer to ${name}’s ${invitation.os || 'computer'}.`;
+  $('lede').textContent = `Connect your computer to ${name}’s ${invitation.os ? `${invitation.os} computer` : 'computer'}.`;
   $('open').href = `${ADMIN}/#join=${payload}`;
   $('note').textContent = 'Opens Pocket Dev Admin on this computer (localhost:7778). On a phone, copy the link and paste it into Pocket Dev.';
   $('copy').onclick = async () => {

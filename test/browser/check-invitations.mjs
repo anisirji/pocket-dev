@@ -143,7 +143,7 @@ try {
   visitor.on('request', (r) => requests.push(`${r.method()} ${new URL(r.url()).pathname}`));
   await visitor.goto(link);
   await visitor.getByRole('heading', { name: 'Ani invited you' }).waitFor();
-  assert.equal(await visitor.locator('#lede').innerText(), `Connect your computer to Ani’s ${os}.`);
+  assert.equal(await visitor.locator('#lede').innerText(), `Connect your computer to Ani’s ${os} computer.`);
   assert.equal(await visitor.locator('#avatar').innerText(), 'A');
   assert.equal(await visitor.getByRole('link', { name: 'Open Pocket Dev' }).getAttribute('href'), `http://localhost:7778/#join=${new URL(link).hash.slice(3)}`);
   assert.equal(await visitor.getByRole('link', { name: 'View installation instructions.' }).getAttribute('href'), 'https://www.npmjs.com/package/@anisirji/pocket-dev');

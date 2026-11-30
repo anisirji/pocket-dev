@@ -699,11 +699,11 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
     const cancel = button('Cancel', () => stepBack());
     if (via === 'scan') {
       const box = el('section', 'cc-hero'); box.setAttribute('aria-label', who);
-      box.append(el('p', 'cc-eyebrow', 'Computer found'), icon({ online: true }, true), el('h3', null, who), el('p', null, line(invitation.os, 'Valid invitation')));
+      box.append(el('p', 'cc-eyebrow', 'Computer found'), icon({ online: false }, true), el('h3', null, who), el('p', null, line(invitation.os, 'Valid invitation')));
       body.replaceChildren(box, actions(button('Connect', () => connect(invitation), 'st-primary'), cancel));
       return;
     }
-    const inviter = row({ lead: icon({ online: true }), label: who, sub: line(invitation.os, 'Inviting computer'), value: hostPart(invitation.host) });
+    const inviter = row({ lead: icon({ online: false }), label: who, sub: line(invitation.os, 'Inviting computer'), value: hostPart(invitation.host) });
     const joiner = row({ lead: icon(me), label: me.name, sub: line(me.device?.osLabel, 'Connecting from this computer') });
     body.replaceChildren(title3(invitation.name ? `${invitation.name} invited you` : 'Join computer'), group(inviter, joiner),
       actions(button('Accept invitation', () => connect(invitation), 'st-primary'), cancel));
