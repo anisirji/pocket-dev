@@ -90,9 +90,17 @@ export function openConnectedComputers({ request = window.api } = {}) {
       }
       window.dispatchEvent(new CustomEvent('pd-computers-changed', { detail: state.computers }));
       if (view === 'computer' && !state.computers.some((m) => m.deviceId === selected)) home();
-      else if (LIVE.has(view) && !same) { const scroll = body.scrollTop; current(); body.scrollTop = scroll; }
+      else if (LIVE.has(view) && !same) redraw();
       watchOwner();
     } catch (err) { if (screen === root) error.textContent = err.message; }
+  }
+  // A redraw replaces the nodes, so keyboard focus moves to the control that took the place of the focused one.
+  function redraw() {
+    const active = document.activeElement, scroll = body.scrollTop;
+    const label = root.contains(active) && active.getAttribute('aria-label');
+    const key = root.contains(active) && (active.id ? `#${CSS.escape(active.id)}` : label && `[aria-label="${CSS.escape(label)}"]`);
+    current(); body.scrollTop = scroll;
+    if (key) root.querySelector(key)?.focus({ preventScroll: true });
   }
   // The joiner checks often for two minutes while the other computer's owner decides; the 10 s refresh covers longer waits.
   let ownerTimer, waitingSince = 0;
@@ -269,8 +277,8 @@ export function openConnectedComputers({ request = window.api } = {}) {
         group(...[...FULL_ACCESS, ...item.receiving.map((type) => names[type])].map((label) => row({ label, value: '✓' }))),
         actions(button('Open computer', () => { localStorage.setItem('pd.machine', item.deviceId); location.replace(location.pathname); }, 'st-primary')));
     } else body.append(note(`${item.name} has not given this computer full access yet.`));
-    if (item.needsApproval) body.append(actions(button('Mark as my computer', () => markMine(item))));
     if (item.needsApproval && item.canOpen) body.append(note(`${item.name} gave you full access. Mark it as yours to give it the same.`));
+    if (item.needsApproval) body.append(actions(button('Mark as my computer', () => markMine(item))));
   }
   function memberDetails(item) {
     const shareable = Object.keys(state.providers).filter((type) => state.providers[type].installed && state.providers[type].supported);

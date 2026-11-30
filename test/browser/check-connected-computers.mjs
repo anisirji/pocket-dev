@@ -150,6 +150,8 @@ try {
   assert.equal(await share.evaluate((node) => node === document.activeElement), true, 'focus stays on the switch');
   await share.uncheck();
   await until(async () => !(await on(a, cId)).sharing.includes('claude'));
+  await until(async () => await page.locator('.cc-hero[data-rendered=once]').count() === 0);
+  assert.equal(await share.evaluate((node) => node === document.activeElement), true, 'a redraw keeps focus on the switch');
   await tap(page, 'Disconnect');
   await dialog(page).getByRole('heading', { name: 'Disconnect Sam?' }).waitFor();
   assert.match(await dialog(page).innerText(), /Shared AI access and active shared operations will be revoked\./);
