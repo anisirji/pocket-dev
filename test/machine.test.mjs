@@ -6,7 +6,7 @@ import vm from 'node:vm';
 // public/machine.js installs its browser wrappers only when there is a document; here it only exposes PocketMachine.
 const ctx = { URL };
 vm.runInNewContext(fs.readFileSync(new URL('../public/machine.js', import.meta.url), 'utf8'), ctx);
-const { sayFor, rewriteUrl, storageKey, allowedViews, blockedFor, sortDevices, stateText } = ctx.PocketMachine;
+const { sayFor, rewriteUrl, storageKey, allowedViews, blockedFor, sortDevices, stateText, deviceLabel } = ctx.PocketMachine;
 const BASE = 'https://phone.example.test/';
 const ID = '41231418761633a4';
 
@@ -78,4 +78,16 @@ test('AI setup stays with connection grants when a different workspace computer 
   assert.equal(rewriteUrl(ID, '/api/setup/status', BASE), '/api/setup/status');
   assert.equal(rewriteUrl(ID, '/api/connections', BASE), '/api/connections');
   assert.equal(rewriteUrl(ID, '/api/power', BASE), `/m/${ID}/api/power`);
+});
+
+test('two computers with the same name are told apart by OS, then by hostname', () => {
+  const mac = { deviceId: 'a1', name: 'Ani', device: { osLabel: 'macOS', hostname: 'anis-mbp' } };
+  const pc = { deviceId: 'b2', name: 'Ani', device: { osLabel: 'Windows 11', hostname: 'DESKTOP-7Q2' } };
+  const studio = { deviceId: 'c3', name: 'Studio', device: { osLabel: 'macOS', hostname: 'studio' } };
+  assert.equal(deviceLabel(studio, [mac, pc, studio]), 'Studio', 'a unique name stays as it is');
+  assert.equal(deviceLabel(mac, [mac, pc, studio]), 'Ani · macOS');
+  assert.equal(deviceLabel(pc, [mac, pc, studio]), 'Ani · Windows 11');
+  const air = { deviceId: 'd4', name: 'Ani', device: { osLabel: 'macOS', hostname: 'anis-air' } };
+  assert.equal(deviceLabel(mac, [mac, air]), 'Ani · anis-mbp', 'the same OS falls back to the hostname');
+  assert.equal(deviceLabel({ deviceId: 'e5', name: 'Ani' }, [mac, { deviceId: 'e5', name: 'Ani' }]), 'Ani', 'an older computer without details keeps its name');
 });
