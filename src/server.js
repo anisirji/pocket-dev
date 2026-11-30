@@ -137,6 +137,8 @@ const auth = createAuth({ config, port: PORT, urls, localNote: LOCAL_NOTE,
 collaborators = createCollaborators({ config, auth, urls });
 collaborators.revokeRoom(null); // Retain project copies while retiring inherited room grants.
 const profile = createProfile({ config });
+// Saves the display name and sends it to the network now instead of at the next ping.
+const renameProfile = (name) => { profile.setName(name); room.refreshProfile().catch(() => {}); return profile.view(); };
 const room = createRoom({ config, urls, profile, intervalMs: Number(process.env.POCKET_DEV_ROOM_PING_MS) || undefined });
 const providerModules = { claude: claudeProvider, codex: codexProvider, antigravity: antigravityProvider, copilot: copilotProvider };
 const connections = createConnections({ room, profile,
@@ -685,9 +687,7 @@ async function handleApi(req, res, url) {
     if (req.method === 'GET') return sendJson(res, 200, { ...profile.view(), ...(req.roomPeer && { needsName: false }) });
     if (req.method !== 'PUT') return sendJson(res, 405, { error: 'Method not allowed' });
     if (req.roomPeer) return sendJson(res, 403, { error: 'Change the name on that computer itself.' });
-    try { profile.setName((await readJson(req)).name); } catch (err) { return sendJson(res, err.status || 400, { error: err.message }); }
-    room.refreshProfile().catch(() => {});
-    return sendJson(res, 200, profile.view());
+    try { return sendJson(res, 200, renameProfile((await readJson(req)).name)); } catch (err) { return sendJson(res, err.status || 400, { error: err.message }); }
   }
   if (resource === 'features' && req.method === 'GET') return sendJson(res, 200, await features.check(key, { fresh: url.searchParams.get('fresh') === '1' }));
   if (url.pathname === '/api/screen/control/support' && req.method === 'GET') {
@@ -1261,7 +1261,7 @@ versionCheck.start();
   remind();
   setInterval(remind, 30 * 60_000).unref();
 }
-admin = await startAdmin({ auth, collaborators, messages, access, tunnel, config, mainPort: PORT, urls, connections, camera: browserCapture ? camera : null, media: camera, screenControl, sections: adminSections,
+admin = await startAdmin({ auth, collaborators, messages, access, tunnel, config, mainPort: PORT, urls, connections, profile: { view: profile.view, rename: renameProfile }, camera: browserCapture ? camera : null, media: camera, screenControl, sections: adminSections,
   onRemotePermissionsChange: (changes) => { if (changes.screenView === false) screenAccessGeneration++; },
   onNotificationSettingsChange: notifications.preferencesChanged, onSetupChanged: () => features.invalidate(), update: versionCheck, updateMeta: { version: readInstalledVersion(), kind: process.env.POCKET_DEV_INSTALL_KIND || installKind() } }).catch((err) => {
   console.error(err.message);

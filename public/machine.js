@@ -6,7 +6,7 @@
 (() => {
   const ID = /^[0-9a-f]{4,64}$/;
   // Paths that always belong to the device the phone is logged in on: its room, login, and its own settings and network.
-  const LOCAL_API = /^\/api\/(connection|handoff|connections|room|login|logout|devices|local|network|settings|setup|invitations|collaborators)(\/|$)/;
+  const LOCAL_API = /^\/api\/(connection|handoff|connections|room|login|logout|devices|local|network|settings|setup|invitations|collaborators|profile)(\/|$)/;
   // What a collaborator-rank device answers to: files and messages (and the status check the page starts with).
   const COLLABORATOR_API = /^\/api\/(files|messages|status|folders)(\/|$)/;
   const GLOBAL_KEYS = new Set(['pd.machine', 'pd.machine.devices']);

@@ -59,3 +59,13 @@ test('a new name reaches every computer in the network', async (t) => {
   assert.equal((await profile(member, 'PUT', { name: '' })).status, 400);
   assert.equal((await nameOn(host, member.id)).name, 'Rahul', 'a refused name changes nothing');
 });
+
+test('the Admin page reads and changes the same display name', async (t) => {
+  const s = await startServer(t, { displayName: 'Ani' });
+  s.cookie = (await s.login()).cookie;
+  assert.equal((await s.local('GET', '/api/profile')).data.name, 'Ani');
+  assert.equal((await s.local('PUT', '/api/profile', { name: '' })).status, 400);
+  assert.equal((await s.local('PUT', '/api/profile', { name: ' Ani Sirji ' })).data.name, 'Ani Sirji');
+  assert.equal((await profile(s)).data.name, 'Ani Sirji');
+  assert.equal((await s.local('GET', '/api/connections')).data.computers[0].name, 'Ani Sirji', 'this computer is listed by the display name');
+});

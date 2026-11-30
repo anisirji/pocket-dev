@@ -139,7 +139,7 @@ function failedLogins(entries) {
 // `urls()` returns the phone listener's current { lan, local, remote } base URLs.
 const setupStatus = cachedStatus(createContext());
 
-export async function startAdmin({ auth, collaborators, messages, access, tunnel, config, mainPort, urls, sections, connections = null, camera = null, media = camera, screenControl = null, update = null, updateMeta = null, onRemotePermissionsChange = () => {}, onNotificationSettingsChange = () => {}, onSetupChanged = () => {} }) {
+export async function startAdmin({ auth, collaborators, messages, access, tunnel, config, mainPort, urls, sections, connections = null, profile = null, camera = null, media = camera, screenControl = null, update = null, updateMeta = null, onRemotePermissionsChange = () => {}, onNotificationSettingsChange = () => {}, onSetupChanged = () => {} }) {
   const setupActions = createSetupActions({ context: createContext(), config, stateDir: STATE_DIR, changed() { setupStatus.invalidate(); onSetupChanged(); } });
   const browseFolders = createFolderBrowser({ config });
   const port = Number(process.env.POCKET_DEV_ADMIN_PORT) || config.read().adminPort || mainPort + 1;
@@ -335,6 +335,7 @@ export async function startAdmin({ auth, collaborators, messages, access, tunnel
   }
 
   const route = router({
+    ...(profile && { 'GET /api/profile': () => ok(profile.view()), 'PUT /api/profile': ({ body }) => ok(profile.rename(body.name)) }),
     'GET /api/setup/status': async () => ok(await setupStatus()),
     'GET /api/setup/browser': () => ok(browserAutomationStatus()),
     'GET /api/setup/plan': async () => ok(await setupActions.plan()),
