@@ -42,7 +42,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 *Two disposable servers on one Mac. The capture turns on Claude’s switch in the single-page AI Tools list, then opens New chat on the other computer with that shared source selected, and checks the AI-only access boundary. Physical cross-computer use and provider account permissions need manual testing.*
 
-- QR pairing that starts AI-only and asks before granting computer access
+- QR pairing that starts restricted and grants computer access only when both computers say they are mine
 - One sharing switch per provider on a single AI Tools page
 - Shared AI in New chat, the Provider menu, usage-limit actions and Workspace
 - Isolated shared sessions; provider terms apply
@@ -50,7 +50,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 ### How to use it
 
 1. Open Connected computers in phone Settings or local Admin. Choose Show QR on one computer and Scan QR on the other. On an HTTP address, use Take QR photo or Choose QR photo. Enter connection details instead takes the code and address by hand.
-2. Every new pairing starts AI-only. The computer that showed the QR asks whether the new computer is yours. Yes, it’s mine lets the new computer use it; No, AI only, or no answer, keeps it AI-only. To use the QR computer from the new one too, choose Approve as my computer on the new computer.
+2. Every new pairing starts restricted. Both computers ask whether the other one is yours. Full access starts only when both answer Yes, it’s mine. Someone else’s computer gets only the AI you share, and AI terminal access if you turn it on in its details; each of its commands then needs your approval.
 3. A room connects computers, not phones. Connected computers shows Not in a room, You host this room or You joined this room. Leave room asks first. A host can transfer the room to an online member or end it for everyone.
 4. Open AI Tools. Each provider has one switch that shares it with all connected computers, including computers that connect later.
 5. On the receiving computer, pick the shared AI in New chat, the chat’s Provider menu, a usage-limit Continue with button or Workspace → AI provider. Work on still chooses the project computer.

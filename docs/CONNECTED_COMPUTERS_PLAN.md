@@ -60,12 +60,12 @@ These choices shape every phase. Each one is recorded here so a later phase does
 
 ### Phase 4. Two trust levels and terminal access
 
-- [ ] Mutual ownership: each side stores its own answer. Full access applies only when both answers are yes, and it is re-checked in `connections.allowed` for every request.
-- [ ] Ownership screens 24 to 28: the question, waiting for the other side, the confirmation on the other computer, and the two success screens.
-- [ ] `grants[id].terminal` (default off). `run_command` is offered only when it is on. Commands run unsandboxed on macOS, Linux and Windows with an approval per command. Process-group kill on macOS and Linux, Job Object on Windows.
-- [ ] First-time confirmation (31). Turning the switch off, lowering trust or disconnecting ends running commands and affected sessions at once.
-- [ ] Trust never spreads: A trusting B and B trusting C gives A nothing on C.
-- [ ] Unit: unauthorized `run_command` is refused by the backend even if the tool list is forged; revocation during a running command kills its process tree; mutual yes and one-sided yes give different access.
+- [x] Mutual ownership: each side stores its own answer. Full access applies only when both answers are yes, and it is re-checked in `connections.allowed` for every request.
+- [x] Ownership screens 24 to 28: the question, waiting for the other side, the confirmation on the other computer, and the two success screens.
+- [x] `grants[id].terminal` (default off). `run_command` is offered only when it is on. Commands run unsandboxed on macOS, Linux and Windows with an approval per command. Process-group kill on macOS and Linux, Job Object on Windows.
+- [x] First-time confirmation (31). Turning the switch off, lowering trust or disconnecting ends running commands and affected sessions at once.
+- [x] Trust never spreads: A trusting B and B trusting C gives A nothing on C.
+- [x] Unit: unauthorized `run_command` is refused by the backend even if the tool list is forged; revocation during a running command kills its process tree; mutual yes and one-sided yes give different access.
 
 ### Phase 5. Nearby discovery
 
