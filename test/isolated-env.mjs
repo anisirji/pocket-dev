@@ -25,6 +25,8 @@ export function isolatedEnv(home, extra = {}) {
     // Nothing a test starts may show a notification or a dialog on the real screen; a test that wants to see what would
     // have been shown sets POCKET_DEV_NOTIFY_RECORD to a file.
     POCKET_DEV_NO_DESKTOP_NOTIFY: '1',
+    // No test server advertises itself on the real local network; the nearby tests give it a relay (POCKET_DEV_NEARBY_RELAY).
+    POCKET_DEV_NEARBY: 'off',
     ...extra,
   };
 }

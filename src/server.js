@@ -43,6 +43,8 @@ import { createProfile } from './core/profile.js';
 import { createForward } from './network/forward.js';
 import { createRemotePorts } from './network/remote-ports.js';
 import { createConnections } from './auth/connections.js';
+import { createNearbyRequests } from './auth/nearby-requests.js';
+import { createNearby } from './network/nearby.js';
 import { createRemoteProviders } from './chat/remote.js';
 import * as claudeProvider from './chat/claude.js';
 import * as codexProvider from './chat/codex.js';
@@ -138,7 +140,7 @@ collaborators = createCollaborators({ config, auth, urls });
 collaborators.revokeRoom(null); // Retain project copies while retiring inherited room grants.
 const profile = createProfile({ config });
 // Saves the display name and sends it to the network now instead of at the next ping.
-const renameProfile = (name) => { profile.setName(name); room.refreshProfile().catch(() => {}); return profile.view(); };
+const renameProfile = (name) => { profile.setName(name); room.refreshProfile().catch(() => {}); nearby.announce(); return profile.view(); };
 const room = createRoom({ config, urls, profile, intervalMs: Number(process.env.POCKET_DEV_ROOM_PING_MS) || undefined });
 const providerModules = { claude: claudeProvider, codex: codexProvider, antigravity: antigravityProvider, copilot: copilotProvider };
 // What an invitation can use. Quick Link and a custom domain count only while the link is up; nothing here starts one.
@@ -153,11 +155,22 @@ function inviteRoutes() {
       url: internet.kind === 'domain' ? `https://${internet.hostname}` : null },
   };
 }
-const connections = createConnections({ room, profile, routes: inviteRoutes,
+const connections = createConnections({ room, profile, routes: inviteRoutes, nearby: () => nearbyRequests.view(),
   installed: () => Object.fromEntries(Object.entries(providerModules).map(([type, provider]) => [type, provider.isInstalled()])),
   schemas: async (types) => Object.fromEntries(await Promise.all(types.map(async (type) => [type, await providerModules[type].settingsSchema()]))),
 });
 const remoteProviders = createRemoteProviders({ room, connections });
+// How many other computers are in this computer's network. Nearby computers see it, and it decides who joins whom.
+const otherComputers = () => room.view().room ? Math.max(0, room.members().length - 1) : 0;
+// With Wi-Fi access off nobody on the network could reach this computer, so it does not advertise itself.
+const discoverable = () => Boolean(WIFI) && config.read().discoverable !== false;
+const nearby = createNearby({ discoverable, log: (line) => console.error(line), self: () => {
+  const me = profile.current();
+  return { deviceId: room.deviceId(), name: me.name, os: me.device.os, osLabel: me.device.osLabel, members: otherComputers(), port: PORT, ips: WIFI ? lanIps() : [] };
+} });
+const nearbyRequests = createNearbyRequests({ room, connections, nearby, profile, otherComputers, discoverable,
+  setDiscoverable: (on) => { config.update({ discoverable: on }); nearby.announce(); } });
+room.onChange(() => nearby.announce());
 const peerGuard = createPeerGuard();
 
 const HOME = os.homedir();
@@ -595,6 +608,7 @@ function watchLanIp() {
     console.log(`LAN address changed from ${current ?? 'none'} to ${ip ?? 'none'}.${ip ? ` Pocket Dev is now at http://${ip}:${PORT}` : ' Port forwards wait for a network.'}`);
     current = ip;
     for (const [port, fwd] of forwards) moveForward(fwd, port, ip);
+    nearby.announce();
     if (internetOn()) sameNetwork.refresh();
   }, IP_POLL_MS).unref();
 }
@@ -684,6 +698,8 @@ async function handleApi(req, res, url) {
 
   // Join codes and room secrets are the credentials for the three peer routes, so another device can use them without a login.
   if (resource === 'room' && ['ping', 'accept', 'notify'].includes(key) && req.method === 'POST') return room.handleApi(req, res, url, { readJson, sendJson, guard: peerGuard });
+  // A nearby computer's connection request and its signed follow-ups. Each one is checked against the sender's own key.
+  if (resource === 'nearby' && ['request', 'update'].includes(key) && req.method === 'POST' && url.pathname.split('/').length === 4) return nearbyRequests.handleApi(req, res, url, { readJson, sendJson, guard: peerGuard });
 
 
   const authReply = await auth.handleApi(req, url.pathname, () => readJson(req));
@@ -694,6 +710,7 @@ async function handleApi(req, res, url) {
     return handlePowerApi(req, res, url.pathname.split('/')[4], { readJson, sendJson, wss, sessions });
   }
   if (!auth.deviceFor(req)) return sendJson(res, 401, { error: 'Not logged in' });
+  if (resource === 'nearby') return nearbyRequests.handleApi(req, res, url, { readJson, sendJson, owner: !req.roomPeer && !collaborators.guest(req) });
   if (resource === 'profile' && !key) {
     // A computer opened from another one asks for its name on its own screen, never through the visitor.
     if (req.method === 'GET') return sendJson(res, 200, { ...profile.view(), ...(req.roomPeer && { needsName: false }) });
@@ -1255,7 +1272,7 @@ const access = createPhoneAccess({
 tunnel = createTunnel({ port: PORT, isConnected: () => access.view().connected, network, token: readToken, log: auth.admin.log });
 process.once('exit', () => { cameraSupport.dispose(); camera.dispose(); tunnel.dispose(); remotePorts.closeAll(); });
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {
-  tunnel.dispose(); room.close(); notifications.close(); push.close(); screenControl.close(); admin?.close();
+  tunnel.dispose(); room.close(); nearby.close(); notifications.close(); push.close(); screenControl.close(); admin?.close();
   const forced = setTimeout(() => process.exit(0), 2000);
   Promise.allSettled([remoteProviders.close(), chatApi.close()]).finally(() => { clearTimeout(forced); process.exit(0); });
 });
@@ -1275,7 +1292,7 @@ versionCheck.start();
   remind();
   setInterval(remind, 30 * 60_000).unref();
 }
-admin = await startAdmin({ auth, collaborators, messages, access, tunnel, config, mainPort: PORT, urls, connections, profile: { view: profile.view, rename: renameProfile }, camera: browserCapture ? camera : null, media: camera, screenControl, sections: adminSections,
+admin = await startAdmin({ auth, collaborators, messages, access, tunnel, config, mainPort: PORT, urls, connections, nearby: nearbyRequests, profile: { view: profile.view, rename: renameProfile }, camera: browserCapture ? camera : null, media: camera, screenControl, sections: adminSections,
   onRemotePermissionsChange: (changes) => { if (changes.screenView === false) screenAccessGeneration++; },
   onNotificationSettingsChange: notifications.preferencesChanged, onSetupChanged: () => features.invalidate(), update: versionCheck, updateMeta: { version: readInstalledVersion(), kind: process.env.POCKET_DEV_INSTALL_KIND || installKind() } }).catch((err) => {
   console.error(err.message);

@@ -28,6 +28,7 @@ const displayName = (text) => {
 export const KEYS = {
   displayName: { parse: displayName, restart: false, help: 'Your name, shown on computers you connect to (1 to 40 characters)' },
   port: { parse: integer(1024, 65535), restart: true, help: 'Phone port (default 7777)' },
+  discoverable: { parse: boolean, restart: false, help: 'Let Pocket Dev on other computers on this network see this computer\u2019s name and type: true or false (default true). Being seen grants nothing' },
   adminPort: { parse: integer(1024, 65535), restart: true, help: 'Admin page port on this computer (default: port + 1)' },
   awake: { parse: oneOf('off', 'plugged', 'always'), restart: false, help: 'Keep this computer awake: off, plugged, always' },
   requireApproval: { parse: boolean, restart: false, help: 'New devices wait for approval on the host computer: true or false' },

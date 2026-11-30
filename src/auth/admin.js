@@ -138,7 +138,7 @@ function failedLogins(entries) {
 // `urls()` returns the phone listener's current { lan, local, remote } base URLs.
 const setupStatus = cachedStatus(createContext());
 
-export async function startAdmin({ auth, collaborators, messages, access, tunnel, config, mainPort, urls, sections, connections = null, profile = null, camera = null, media = camera, screenControl = null, update = null, updateMeta = null, onRemotePermissionsChange = () => {}, onNotificationSettingsChange = () => {}, onSetupChanged = () => {} }) {
+export async function startAdmin({ auth, collaborators, messages, access, tunnel, config, mainPort, urls, sections, connections = null, nearby = null, profile = null, camera = null, media = camera, screenControl = null, update = null, updateMeta = null, onRemotePermissionsChange = () => {}, onNotificationSettingsChange = () => {}, onSetupChanged = () => {} }) {
   const setupActions = createSetupActions({ context: createContext(), config, stateDir: STATE_DIR, changed() { setupStatus.invalidate(); onSetupChanged(); } });
   const browseFolders = createFolderBrowser({ config });
   const port = Number(process.env.POCKET_DEV_ADMIN_PORT) || config.read().adminPort || mainPort + 1;
@@ -437,6 +437,9 @@ export async function startAdmin({ auth, collaborators, messages, access, tunnel
         // Keep local Admin origin/CSRF checks and advertise the public port.
         req.headers = { ...req.headers, host: `localhost:${mainPort}` };
         return connections.handleApi(req, res, new URL(req.url, 'http://localhost'), { readJson, sendJson: (_res, status, body) => send(status, body), owner: true });
+      }
+      if (nearby && (pathname === '/api/nearby' || pathname.startsWith('/api/nearby/'))) {
+        return nearby.handleApi(req, res, new URL(req.url, 'http://localhost'), { readJson, sendJson: (_res, status, body) => send(status, body), owner: true });
       }
       if (req.method === 'GET' && pathname === '/api/folders/browse') return send(200, await browseFolders(new URL(req.url, 'http://localhost')));
       if (req.method === 'GET' && pathname === '/api/setup/actions/events') return setupActions.stream(req, res, HEADERS);

@@ -27,6 +27,10 @@ const secretKey = (secret) => hash(isLinkToken(secret) ? secret : normalizeCode(
 // 127.0.0.1 and opt in with POCKET_DEV_ROOM_ALLOW_LOOPBACK=1.
 const loopbackAllowed = () => process.env.POCKET_DEV_ROOM_ALLOW_LOOPBACK === '1';
 const loopbackIn = (address) => { try { return isLoopbackHost(new URL(address).hostname); } catch { return false; } };
+// An Ed25519 public key in one spelling, or null. A nearby invitation is bound to the key of the computer it is for.
+export const edKey = (pem) => { try { const key = crypto.createPublicKey(pem); return key.asymmetricKeyType === 'ed25519' ? key.export({ type: 'spki', format: 'pem' }) : null; } catch { return null; } };
+// What a joiner signs to show it holds the key a bound invitation names. The hostSecret it chose makes the proof single-purpose.
+const acceptProof = (code, deviceId, hostSecret) => JSON.stringify(['pocketdev-accept-v1', secretKey(code), deviceId, hash(hostSecret)]);
 
 // The addresses other devices can use to reach this one, best first: the address this request came in on (when it is not
 // loopback), then the Wi-Fi address, the internet address, the .local name. Loopback never appears unless allowed.
@@ -56,7 +60,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
   every = (fn, ms) => { const timer = setInterval(fn, ms); timer.unref?.(); return () => clearInterval(timer); } }) {
   fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   const file = path.join(stateDir, 'room.json');
-  // invitations: { [hash of the secret]: { expiresAt, usedAt? } }, only on the host, since accept runs there.
+  // invitations: { [hash of the secret]: { expiresAt, usedAt?, boundKey? } }, only on the host, since accept runs there.
   let data = { deviceId: crypto.randomBytes(8).toString('hex'), room: null, outbox: [], invitations: {} };
   try {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -198,13 +202,13 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
   }
 
   // Stores a new single-use secret, hashed, so a restart keeps it. Returns its expiry.
-  function remember(secret) {
+  function remember(secret, { boundKey } = {}) {
     if (ending) fail(409, 'This network is closing. Wait for it to finish.');
     if (joining) fail(409, 'A computer connection is already in progress. Try again when it finishes.');
     needHost();
     for (const [key, entry] of Object.entries(data.invitations)) if (now() - entry.expiresAt > REMEMBER_MS) delete data.invitations[key];
     const expiresAt = now() + inviteMs();
-    data.invitations[secretKey(secret)] = { expiresAt };
+    data.invitations[secretKey(secret)] = { expiresAt, ...(boundKey && { boundKey }) };
     persist();
     return expiresAt;
   }
@@ -224,10 +228,13 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
 
   // A link invitation. Any member can invite: the host mints the token, and a member asks the host for one, because
   // accept runs on the host. The addresses are the host's, wherever the link is shared from.
-  async function inviteLink() {
+  // `boundKey` (nearby connections) makes the invitation work only for the computer holding that key, so a token overheard
+  // on the local network is useless to anyone else.
+  async function inviteLink({ boundKey } = {}) {
     need();
-    if (isHost()) { const token = newToken(); return { token, expiresAt: remember(token), hosts: reachableOr(myAddresses()) }; }
-    const r = await toHost('invite');
+    const bound = boundKey === undefined ? undefined : edKey(boundKey) || fail(400, 'Invalid device identity.');
+    if (isHost()) { const token = newToken(); return { token, expiresAt: remember(token, { boundKey: bound }), hosts: reachableOr(myAddresses()) }; }
+    const r = await toHost('invite', bound ? { boundKey: bound } : {});
     if (!isLinkToken(r.token) || !Number.isFinite(r.expiresAt) || !Array.isArray(r.hosts)) fail(502, 'The host gave an invitation this computer cannot read. Update Pocket Dev on both computers.');
     return { token: r.token, expiresAt: r.expiresAt, hosts: addresses(r.hosts, { host: true }) };
   }
@@ -263,7 +270,8 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
       const self = { deviceId: data.deviceId, ...nameFrom(body, profile), publicKey: data.identity.publicKey, addresses: addresses(body.addresses ?? myAddresses(req)), ...access(body) };
       if (hostAddresses.some((address) => self.addresses.includes(address))) fail(400, 'This QR belongs to this computer. Show the QR on the other computer and scan that one.', 'same-computer');
       const hostSecret = secret();
-      const r = await send({ addresses: hostAddresses }, 'accept', { code, hostSecret, ...self });
+      const proof = crypto.sign(null, Buffer.from(acceptProof(code, data.deviceId, hostSecret)), data.identity.privateKey).toString('base64');
+      const r = await send({ addresses: hostAddresses }, 'accept', { code, hostSecret, proof, ...self });
       if (r.status === 0) fail(502, `Could not reach the host at ${hostAddresses.join(' or ')}.`, 'unreachable');
       if (r.status !== 200) fail(r.status, r.body.error || 'The host did not accept the code.', r.body.code);
       const { roomId, hostId, memberSecret, members, revoked } = r.body;
@@ -314,6 +322,13 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
     if (!entry) fail(403, 'That code is not right. Check it and try again.', 'wrong-code');
     if (entry.usedAt) fail(403, 'That code was already used. Ask the host for a new code.', 'used-code');
     if (entry.expiresAt <= now()) fail(403, 'That code has expired. Ask the host for a new code.', 'expired-code');
+    // A bound invitation is refused, and stays unused, unless the joiner proves it holds the bound key.
+    if (entry.boundKey) {
+      let proven = false;
+      try { proven = edKey(body.publicKey) === entry.boundKey && typeof body.hostSecret === 'string' && typeof body.proof === 'string'
+        && crypto.verify(null, Buffer.from(acceptProof(body.code, body.deviceId, body.hostSecret)), entry.boundKey, Buffer.from(body.proof, 'base64')); } catch {}
+      if (!proven) fail(403, 'That code is not right. Check it and try again.', 'wrong-code');
+    }
     const info = { publicKey: body.publicKey, name: text(body.name) || fail(400, 'Give a name.'), device: cleanDevice(body.device), addresses: addresses(body.addresses), ...access(body) };
     const deviceId = text(body.deviceId, 64) || fail(400, 'Give a device id.');
     if (accessResolver && (!/^[0-9a-f]{4,64}$/.test(deviceId) || typeof body.publicKey !== 'string' || body.publicKey.length > 1000)) fail(400, 'A verified device identity is required.');
@@ -472,7 +487,10 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
     if (data.room && isHost()) {
       const member = asMember(body);
       if (!member || !['leave', 'address', 'access', 'invite', 'cancel-invite'].includes(body.type)) fail(403, 'Not allowed.');
-      if (body.type === 'invite') { const token = newToken(); return { ok: true, token, expiresAt: remember(token), hosts: reachableOr(myAddresses()) }; }
+      if (body.type === 'invite') {
+        const boundKey = body.boundKey === undefined ? undefined : edKey(body.boundKey) || fail(400, 'Invalid device identity.');
+        const token = newToken(); return { ok: true, token, expiresAt: remember(token, { boundKey }), hosts: reachableOr(myAddresses()) };
+      }
       if (body.type === 'cancel-invite') {
         if (!isLinkToken(body.token)) fail(400, 'Bad invitation.');
         delete data.invitations[secretKey(body.token)]; persist(); return { ok: true };
@@ -648,7 +666,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
     await pingPeer(hostName());
   }
 
-  return { handleApi, view, tick, refreshProfile, members: () => data.room ? publicMembers() : [],
+  return { handleApi, view, tick, refreshProfile, members: () => data.room ? publicMembers() : [], publicKey: () => data.identity.publicKey,
     signMessage: (message) => crypto.sign(null, Buffer.from(message), data.identity.privateKey).toString('base64'),
     verifyMessage: (id, message, signature) => { try { return typeof signature === 'string' && crypto.verify(null, Buffer.from(message), keyResolver?.(id) || data.room?.members.find((m) => m.deviceId === id)?.publicKey, Buffer.from(signature, 'base64')); } catch { return false; } },
     create, invite, inviteLink, cancelInvite, join, leave, end, kick, handover, devices, signRequest, legacyMembers, setLocalAccess,

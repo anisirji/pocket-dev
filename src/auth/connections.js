@@ -24,7 +24,7 @@ const ROUTES = {
 const OFF_ROUTES = { wifi: { ok: false, address: null }, quick: { ok: false, configured: false, url: null }, domain: { ok: false, configured: false, hostname: null, url: null } };
 
 // Only the target computer owns these grants. Network announcements are display hints, never authority.
-export function createConnections({ room, profile = { current: () => ({ name: os.hostname() }) }, routes = () => OFF_ROUTES, stateDir = STATE_DIR, installed = () => ({}), schemas = async () => ({}), supported = () => ['claude', 'codex'], requestPeer = peerJson }) {
+export function createConnections({ room, profile = { current: () => ({ name: os.hostname() }) }, routes = () => OFF_ROUTES, stateDir = STATE_DIR, installed = () => ({}), schemas = async () => ({}), supported = () => ['claude', 'codex'], requestPeer = peerJson, nearby = () => null }) {
   fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   const file = path.join(stateDir, 'connections.json');
   let data;
@@ -126,7 +126,7 @@ export function createConnections({ room, profile = { current: () => ({ name: os
     return { deviceId: room.deviceId(), migration: data.migration,
       room: network ? { id: network.id, hostId: network.hostId, hostName: members().find((m) => m.deviceId === network.hostId)?.name || '',
         isHost: network.hostId === room.deviceId(), memberCount: members().length } : null,
-      routes: routes(),
+      routes: routes(), nearby: nearby(),
       computers: (members().length ? members() : [{ deviceId: room.deviceId(), ...profile.current(), status: 'online', addresses: [] }]).map((m) => {
       const self = m.deviceId === room.deviceId(), local = grant(m.deviceId), trust = self ? 'mine' : trustOf(m.deviceId);
       return { deviceId: m.deviceId, name: m.name, device: m.device || null, self, online: m.status === 'online', transport: m.addresses?.some((a) => a.startsWith('https:')) ? 'internet' : 'wifi',
@@ -135,6 +135,22 @@ export function createConnections({ room, profile = { current: () => ({ name: os
         pairedAt: self ? null : pairedAt(m.deviceId), canOpen: trust === 'mine',
         sharing: local.ai, receiving: shared.filter((p) => p.deviceId === m.deviceId).map((p) => p.type) };
     }), providers: Object.fromEntries(PROVIDERS.map((type) => [type, { installed: !!installed()[type], enabled: data.providers[type] === true, sharingAll: data.providers[type] === true && data.sharingDefaults[type] === true, supported: supported().includes(type) }])), shared };
+  }
+  // Every join from this side (a link, a QR, a nearby request) ends here, so the ownership question always follows it.
+  async function join(body, req) {
+    const result = await room.join(body, req);
+    const peer = member(result.pairing.deviceId);
+    if (peer?.publicKey) data.grants[peer.deviceId] = { ...none(), ai: defaultAi(), publicKey: peer.publicKey };
+    if (peer && pairedAt(peer.deviceId) !== null) data.ownershipQuestions[peer.deviceId] = pairedAt(peer.deviceId);
+    changed();
+    return result;
+  }
+  // A nearby connection pairs two computers even when a third one hosts their network, so those two are asked about each other.
+  function askOwnership(id) {
+    const at = pairedAt(id);
+    if (at === null || !connected(id) || data.ownershipQuestions[id] === at) return;
+    data.ownershipQuestions[id] = at;
+    changed();
   }
   async function handleApi(req, res, url, { readJson, sendJson, owner }) {
     try {
@@ -163,12 +179,7 @@ export function createConnections({ room, profile = { current: () => ({ name: os
         // An invitation link, its payload, or an older computer's "address CODE" line. Older callers send code and host.
         const invitation = body.invitation === undefined ? null : parseInvite(body.invitation);
         if (invitation && (!invitation.code || !invitation.host)) fail(400, 'That is not a Pocket Dev invitation. Paste the whole link.', 'not-invitation');
-        const result = await room.join(invitation ? { ...body, code: invitation.code, host: invitation.hosts ?? invitation.host } : body, req);
-        const peer = member(result.pairing.deviceId);
-        if (peer?.publicKey) data.grants[peer.deviceId] = { ...none(), ai: defaultAi(), publicKey: peer.publicKey };
-        if (peer && pairedAt(peer.deviceId) !== null) data.ownershipQuestions[peer.deviceId] = pairedAt(peer.deviceId);
-        changed();
-        return sendJson(res, 200, result);
+        return sendJson(res, 200, await join(invitation ? { ...body, code: invitation.code, host: invitation.hosts ?? invitation.host } : body, req));
       }
       if (req.method === 'POST' && id === 'leave') {
         const body = await readJson(req);
@@ -256,6 +267,6 @@ export function createConnections({ room, profile = { current: () => ({ name: os
       return sendJson(res, 404, { error: 'Not found' });
     } catch (err) { return sendJson(res, err.status || 400, { error: err.message, ...(err.status && typeof err.code === 'string' && { code: err.code }) }); }
   }
-  return { grant, connected, trusted, terminal, terminalScope, allowed, directory, available, summary, handleApi, announce, self: () => profile.current(),
+  return { grant, connected, trusted, terminal, terminalScope, allowed, directory, available, summary, handleApi, announce, join, askOwnership, self: () => profile.current(),
     onChange: (fn) => { changes.add(fn); return () => changes.delete(fn); } };
 }
