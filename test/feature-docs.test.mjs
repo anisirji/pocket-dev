@@ -16,6 +16,7 @@ test('one catalogue generates byte-stable Markdown and help without premature tu
   for (const [name,content] of first) {
     assert.equal(content.trimEnd()+'\n',fs.readFileSync(new URL('../'+name,import.meta.url),'utf8'),name+' is fresh');
     if (!name.endsWith('.js')) assert.doesNotMatch(content,/Watch tutorial|video coming soon/i,name+' omits absent videos');
+    if (!name.endsWith('.js')) assert.doesNotMatch(content,/\$\{|local preview|final manual stability testing (is )?pending/i,name+' has no unexpanded template or stale release wording');
   }
 });
 test('existing app help exposes canonical instructions and retains no-link tutorial defaults', () => {

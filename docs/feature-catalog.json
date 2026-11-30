@@ -3,7 +3,7 @@
   "targetVersion": "3.0.3",
   "releaseStatus": "npm 3.0.3 published as latest after owner manual testing; device-specific checks listed in manualChecks remain uncertified",
   "tagline": "Your computer. In your pocket.",
-  "summary": "Continue AI conversations across devices, share authorized AI capabilities and work on projects from one browser-based workspace.",
+  "summary": "Pick up your AI coding chats on your phone, share AI between your computers and work on your projects from any browser.",
   "package": "@anisirji/pocket-dev",
   "requirements": "Node.js 22+; awake, connected, authorized computer",
   "website": "https://www.theani.me/work/pocket-dev",
@@ -16,12 +16,13 @@
       "id": "ai-chat",
       "name": "AI Chat",
       "headline": "Start on your computer. Continue on your phone.",
-      "description": "Continue Claude Code and Codex conversations across devices, switch providers and respond to approvals. Local Antigravity and Copilot are experimental.",
-      "guide": "docs/GUIDE.md#chat-with-claude-code-codex-antigravity-and-copilot",
+      "description": "Pick up a Claude Code or Codex conversation on your phone, answer its approvals and switch provider or model without losing the thread. Local Antigravity and Copilot are experimental.",
+      "guide": "docs/GUIDE.md#ai-chat",
       "details": [
-        "Phone ↔ computer handoff",
-        "Provider/model switching, attachments and approvals",
-        "Optional personal Codex browser tools; local Antigravity and Copilot experimental"
+        "Continue a computer conversation on your phone, then hand it back",
+        "Switch provider or model mid-chat; the conversation comes along",
+        "Approval cards, a message queue and usage-limit Continue with actions",
+        "Optional personal Codex browser tools; local Antigravity and Copilot are experimental"
       ],
       "group": "Core",
       "visual": "docs/media/v3/ai-chat.png",
@@ -31,7 +32,7 @@
       "instructions": [
         "Select the project computer, open Chats and choose a Claude Code or Codex conversation. An already-open conversation can read along before you send.",
         "Send a message to continue here. Respect an active writer and review approvals before allowing an action.",
-        "Choose a compatible provider or model in the existing chat controls. Context is passed to the next engine; native tools can differ.",
+        "Choose a provider or model with the chat’s Provider and Model controls. AI shared by another computer appears there with that computer’s name. The conversation goes with you; native tools can differ.",
         "Open Chat settings → Continue on computer to return to the computer. Personal Codex Browser → Separate browser requires explicit consent."
       ],
       "troubleshooting": "Use the provider’s own sign-in on the computer running it. Keep the host awake. Usage limits come from the provider; a reset time appears only when the provider supplies one. Antigravity and Copilot remain experimental.",
@@ -58,13 +59,14 @@
     {
       "id": "ai-sharing",
       "name": "AI Sharing",
-      "headline": "One team. More AI capabilities.",
-      "description": "Connect authorized computers and choose a compatible shared AI source while keeping your project on its workspace computer.",
+      "headline": "Share AI between your computers.",
+      "description": "Pair two computers with a QR code, then share Claude or Codex with one switch. Your project stays on the computer you choose to work on.",
       "guide": "docs/UNIFIED_CONNECTIONS.md",
       "details": [
-        "Bidirectional provider grants",
-        "Separate workspace and AI source",
-        "Shared-session isolation; provider terms apply"
+        "QR pairing that starts AI-only and asks before granting computer access",
+        "One sharing switch per provider on a single AI Tools page",
+        "Shared AI in New chat, the Provider menu, usage-limit actions and Workspace",
+        "Isolated shared sessions; provider terms apply"
       ],
       "group": "Core",
       "visual": "docs/media/v3/ai-sharing.png",
@@ -72,12 +74,13 @@
       "video": null,
       "helpKey": "computers",
       "instructions": [
-        "Create a one-time connection code on one computer and enter it on the other.",
-        "For computers you own, approve computer access explicitly on the target computer.",
-        "AI Tools shows every provider on one page. Turn its switch on or off to share with the computer shown at the top.",
-        "The source shows who it is sharing with. On the receiver, choose an available AI to open New chat with that source selected. Work on chooses the project computer."
+        "Open Connected computers in phone Settings or local Admin. Choose Show QR on one computer and Scan QR on the other. On an HTTP address, use Take QR photo or Choose QR photo. Enter connection details instead takes the code and address by hand.",
+        "Every new pairing starts AI-only. The computer that showed the QR asks whether the new computer is yours. Yes, it’s mine lets the new computer use it; No, AI only, or no answer, keeps it AI-only. To use the QR computer from the new one too, choose Approve as my computer on the new computer.",
+        "A room connects computers, not phones. Connected computers shows Not in a room, You host this room or You joined this room. Leave room asks first. A host can transfer the room to an online member or end it for everyone.",
+        "Open AI Tools. Each provider has one switch that shares it with the computer shown at the top; choose another recipient there when several are connected.",
+        "On the receiving computer, pick the shared AI in New chat, the chat’s Provider menu, a usage-limit Continue with button or Workspace → AI provider. Work on still chooses the project computer."
       ],
-      "troubleshooting": "AI-only connections do not grant files, screen or health readings. CPU and RAM appear only for authorized online computers. Disconnecting or revoking a grant stops affected access.",
+      "troubleshooting": "Scanning this computer’s own QR is refused: show the QR on the other computer and scan that one. A computer that already has connections cannot join another room until it leaves; or show its QR and scan it from the new computer. AI-only connections do not grant files, screen or health readings. Turning a switch off or disconnecting stops affected sessions.",
       "media": {
         "screenshot": "docs/media/v3/ai-sharing.png",
         "demo": "docs/media/v3/ai-sharing.gif",
@@ -98,12 +101,13 @@
       "id": "workspace",
       "name": "Workspace",
       "headline": "Your project. One place.",
-      "description": "Use a VS Code-inspired editor, files, chat, terminal and Git in one workspace.",
-      "guide": "docs/GUIDE.md#project-workspace",
+      "description": "Edit files, run project terminals, chat with AI and review Git changes in one VS Code-inspired workspace, on desktop or phone.",
+      "guide": "docs/GUIDE.md#workspace",
       "details": [
         "Live file changes, diffs and Git Graph",
         "Persistent tabs, drafts and conflict-safe saves",
-        "Resizable panels and mobile layouts"
+        "Its own AI provider choice, including AI shared by another computer",
+        "Resizable panels and phone layouts"
       ],
       "group": "Core",
       "visual": "docs/media/v3/workspace.png",
@@ -111,13 +115,12 @@
       "video": null,
       "helpKey": "workspace",
       "instructions": [
-        "Choose the computer that owns your project, then open its folder.",
-        "Edit files, use the project terminal, and select an AI source independently.",
-        "Git badges describe saved changes. Choose Changes to open the existing Git comparison.",
-        "Save explicitly or enable auto-save. If a file changes elsewhere, compare it before replacing your draft.",
-        "Use the Git action for the existing diff and Git Graph. Project terminals start in the selected folder."
+        "Choose the computer that owns your project, then open its folder. Project terminals start in that folder.",
+        "Edit files and use the project terminal. Choose the AI provider separately; AI shared by another computer appears with that computer’s name.",
+        "Save explicitly or turn on auto-save. If a file changes elsewhere, compare it before replacing your draft.",
+        "Git badges show saved changes. Choose Changes or the Git action for the diff and Git Graph."
       ],
-      "troubleshooting": "Offline drafts stay in this browser. Reconnect to the same computer and project. Conflicts keep your draft until you choose how to resolve them.",
+      "troubleshooting": "Offline drafts stay in this browser. Reconnect to the same computer and project. Conflicts keep your draft until you choose how to resolve them. If a shared AI is turned off or goes offline, Workspace marks it Unavailable instead of switching to another AI.",
       "media": {
         "screenshot": "docs/media/v3/workspace.png",
         "demo": "docs/media/v3/workspace.gif",
@@ -143,7 +146,7 @@
       "name": "Smart Notifications",
       "headline": "Know when your AI needs you.",
       "description": "Get a temporary alert and optional short sound when a task completes, fails or needs attention.",
-      "guide": "docs/GUIDE.md#task-alerts",
+      "guide": "docs/GUIDE.md#smart-notifications",
       "details": [
         "Confirmed task status in Chats",
         "Deduplicated alerts, optional sounds",
@@ -182,7 +185,7 @@
       "name": "Remote Screen & Control",
       "headline": "See it. Interact when needed.",
       "description": "View an authorized computer's screen and choose displays or quality where supported; optional Mac input needs local approval.",
-      "guide": "docs/GUIDE.md#device-screen",
+      "guide": "docs/GUIDE.md#remote-screen--control",
       "details": [
         "Screen viewing, pause and snapshots",
         "Display selection subject to platform validation",
@@ -299,7 +302,7 @@
       "name": "Computer Management",
       "headline": "Know how your computer is doing.",
       "description": "See available health information, manage running apps and use supported power controls.",
-      "guide": "docs/GUIDE.md#open-apps-health-and-power",
+      "guide": "docs/GUIDE.md#computer-management",
       "details": [
         "CPU, memory, battery and available sensors",
         "Connected computer availability",
@@ -337,12 +340,12 @@
       "id": "connectivity",
       "name": "Connected & Self-hosted",
       "headline": "Your computers. Your control.",
-      "description": "Connect locally or enable optional remote access; authorize devices with QR codes and manage permissions.",
-      "guide": "docs/UNIFIED_CONNECTIONS.md",
+      "description": "Reach your computer on the same Wi-Fi by default, or turn on an optional internet link. Log in with a private one-time QR and stay in charge of every device.",
+      "guide": "docs/GUIDE.md#use-it-away-from-home",
       "details": [
         "Local and Remote QR selector",
-        "Optional Cloudflare tunnel",
-        "Separate device and provider permissions"
+        "Optional Cloudflare Quick link or your own domain",
+        "Device approval, logout and lockdown"
       ],
       "group": "Supporting",
       "visual": "docs/media/v3/connectivity.png",
@@ -355,8 +358,7 @@
         "Configure optional internet access from the computer’s Admin page.",
         "Keep the computer running; Pocket Dev does not wake sleeping hardware.",
         "Use the shared Local and Remote selector to copy or open the intended connection. Sharing an address does not grant a login.",
-        "To pair computers, open Connected computers in local Admin or phone Settings. Choose Show QR on one computer and Scan QR on the other, or Choose QR photo when the browser cannot use its camera. Every new pairing starts AI-only. The computer that showed the QR then asks whether the new computer is yours. Yes lets the new computer use it; No, or no answer, keeps the connection AI-only. To use the QR computer from the new one as well, choose Approve as my computer on the new computer.",
-        "A room connects computers, not phones. Connected computers shows Not in a room, Hosting or Joined, with Create, Join and confirmed Leave actions. A host can transfer its room or explicitly end it for all members. On HTTP, Take QR photo uses the native photo chooser instead of a disabled live scanner."
+        "To pair another computer, open Connected computers instead. A login QR signs in a phone; a computer-pairing QR connects computers."
       ],
       "troubleshooting": "Check the current address and private-network firewall rules. A Wi-Fi HTTP address supports live alerts, but browser push and phone microphone access require a supported secure context.",
       "media": {
@@ -379,7 +381,7 @@
       "id": "setup",
       "name": "Simple Setup & Help",
       "headline": "Get running without the guesswork.",
-      "description": "Install with npm, configure through guided Admin setup and use contextual instructions and diagnostics.",
+      "description": "Install with npm, then let guided setup check your tools and permissions. Help and diagnostics are built in.",
       "guide": "docs/SETUP.md",
       "details": [
         "Node.js 22+ and capability checks",
@@ -422,11 +424,19 @@
     "approvedOn": "30 November 2026",
     "npmPublication": "published",
     "publicRelease": "published",
-    "note": "npm 3.0.3 published as latest with a GitHub release after the owner completed manual testing. Adds room controls, own-QR guidance, HTTP QR-photo fallback, the ownership question, guided code entry and single-page AI sharing."
+    "note": "npm 3.0.3 published as latest after the owner completed manual testing. It includes everything since 3.0.1 (3.0.2 was never published): explicit room controls, own-QR guidance, the HTTP QR-photo fallback, AI-only pairing with the ownership question, guided code entry and single-page AI sharing.",
+    "evidence": [
+      "The owner tested 3.0.3 by hand and approved it for release on 30 November 2026.",
+      "macOS Chrome browser checks: QR pairing at 320, 390 and 1280 px, including a real insecure HTTP LAN origin, native photo input and real QR-image decoding; the ownership question on the computer that showed the QR; guided code entry by typing and pasting; room create, join, leave, transfer and end; Settings at 320 to 1280 px; two-server AI sharing, revocation, normal Chat, usage-limit fallback and Workspace provider lists.",
+      "API tests with real disposable servers: AI-only pairing, the ownership question surviving a restart, one-direction grants, stale or departed answers refused, confirmed room ending, host transfer and preserved state on failed attempts.",
+      "Native Windows 11 with Edge 158: Admin and the single-page AI Tools controls at 390×900 and 1280×900 (3.0.3); QR pairing and Settings (3.0.1)."
+    ]
   },
   "mediaPolicy": "Actual application UI captured on disposable servers with sanitized sample projects. AI responses are scripted; desktop input and camera/audio sources are simulated where identified. Demonstrations do not certify physical hardware, provider entitlement or final manual stability.",
   "manualChecks": [
     "Safari compatibility and a real phone on the intended network",
+    "Physical phone cameras for QR scanning, and iOS and Android keyboards for guided code entry",
+    "Room controls, the ownership question and guided code entry on Windows (the native check is updated but has not been run)",
     "Windows physical camera, microphone and audible speaker playback",
     "Native screen capture/input permissions, multiple monitors and host Stop on each supported target",
     "Real provider sign-in, conversation handoff and authorized cross-computer AI with the intended accounts",
@@ -447,7 +457,7 @@
       "video": null
     },
     "screen": {
-      "title": "Device screen",
+      "title": "Screen",
       "steps": [
         "Keep the computer awake and signed in. Allow Screen Recording for the program running Pocket Dev on the Mac.",
         "Use the options menu to choose a supported display or image quality. Snapshot downloads the current image.",
@@ -485,7 +495,7 @@
         "Install the coding agent on the computer where it will run, then use its own sign-in flow.",
         "Open Chats and use the intended project folder and permission mode.",
         "For personal Codex browser automation, choose Browser → Separate browser and confirm.",
-        "AI Tools shows Claude, Codex and the other providers on one page. Use each provider’s switch to turn sharing on or off. Sharing status appears on both computers; the receiver can select the available AI to use it in Chat."
+        "AI Tools lists Claude, Codex, Antigravity and Copilot on one page. Each provider’s switch shares it with the computer shown at the top. Both computers show the sharing status; on the receiver, select an available AI to open it in New chat."
       ],
       "troubleshooting": "Browser automation needs optional Playwright MCP support plus Chrome, Edge or Chromium. Shared sessions retain isolated workspace tools and never inherit the provider’s personal browser or MCP access.",
       "video": null
@@ -590,14 +600,28 @@
       "title": "Set it up for me",
       "description": "Paste into a coding assistant running on the computer you want to access.",
       "button": "Copy setup prompt",
-      "text": "Set up Pocket Dev on this computer for AI Chat, authorized AI Sharing and Workspace access from my browser.\n\nRead https://www.theani.me/work/pocket-dev/docs/ai-setup and https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md first. Version 3.0.1 includes QR pairing tested on macOS and Windows. Final manual stability testing remains pending. npm installs the currently published package; check its version. Check the installed version before describing Version 3 controls. Do not publish a package or create a public release.\n\nVerify that your shell is on my intended computer, not a hosted sandbox. Detect OS and shell, check Node.js 22+ and npm, then inspect existing config, service and running work. Reuse an existing installation and server. For a new published installation use npm install -g @anisirji/pocket-dev and pocket-dev doctor. Use a separate checkout if I explicitly choose the source preview; do not replace a running installation as a shortcut.\n\nGuide me through local Admin setup. Let me handle passwords, provider sign-ins and OS permission dialogs. Ask only for choices and access that I have not already authorized. Start on Wi-Fi. Internet access, start at login, keep awake, optional tools, browser push and media/control permissions are separate choices. Keep credentials and one-time QR links private.\n\nHave me confirm a real phone connection before saying phone setup is complete. Keep the host awake and reachable. Report what you actually verified, what used fixtures and what still needs manual checks. Preserve provider restrictions and platform limitations."
+      "text": "Set up Pocket Dev on this computer for AI Chat, authorized AI Sharing and Workspace access from my browser.\n\nRead https://www.theani.me/work/pocket-dev/docs/ai-setup and https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md first. Version 3.0.3 is the current npm release. Check the installed version with pocket-dev version before describing Version 3 controls. Do not publish a package or create a public release.\n\nVerify that your shell is on my intended computer, not a hosted sandbox. Detect OS and shell, check Node.js 22+ and npm, then inspect existing config, service and running work. Reuse an existing installation and server. For a new published installation use npm install -g @anisirji/pocket-dev and pocket-dev doctor. Use a source checkout only if I ask for one, and do not replace a running installation as a shortcut.\n\nGuide me through local Admin setup. Let me handle passwords, provider sign-ins and OS permission dialogs. Ask only for choices and access that I have not already authorized. Start on Wi-Fi. Internet access, start at login, keep awake, optional tools, browser push and media/control permissions are separate choices. Keep credentials and one-time QR links private.\n\nHave me confirm a real phone connection before saying phone setup is complete. Keep the host awake and reachable. Report what you actually verified, what used fixtures and what still needs manual checks. Preserve provider restrictions and platform limitations."
     },
     {
       "id": "project",
       "title": "Use it with my project",
       "description": "Keep your existing project, tasks and conversation history.",
       "button": "Copy project prompt",
-      "text": "Help me continue this project in Pocket Dev from a browser.\n\nRead https://www.theani.me/work/pocket-dev/docs/ai-setup and check the installed version and actual computer. Preserve my config, files, open terminals, drafts and active conversations. Do not create a duplicate server or interrupt an active writer.\n\nUse AI Chat to read along or continue an existing Claude Code/Codex conversation. Return with Chat settings → Continue on computer. Do not use the removed pocket-dev takeover command. Open this project in Workspace for editor, files, terminals, diff and Git Graph. Choose the project computer independently from a compatible, explicitly authorized AI source.\n\nAI Sharing is a provider grant, not subscription transfer. Respect provider terms. Shared AI does not inherit a source host's personal browser profile, personal MCP servers or unrelated files. Personal Codex Browser → Separate browser is optional and needs explicit consent. Antigravity and Copilot remain experimental.\n\nReview existing Settings help for notifications, Local/Remote connectivity and computer controls. Camera and Listen are separate; Hold to speak needs a supported secure context and stops on release. Local Admin controls global screen, camera and microphone access; OS and browser permissions still apply. Edge can require local speaker activation. Do not perform real power actions or expose a public port without authorization.\n\nUse normal local commands when enough. If an authorized task needs the Pocket Dev terminal API, follow https://www.theani.me/work/pocket-dev/docs/reference#terminal-api-for-scripts, including login/owner approval and x-pocket-dev: 1. Keep secrets private. Confirm what works on the intended devices; do not equate a UI demo with final manual stability approval."
+      "text": "Help me continue this project in Pocket Dev from a browser.\n\nRead https://www.theani.me/work/pocket-dev/docs/ai-setup and check the installed version and actual computer. Preserve my config, files, open terminals, drafts and active conversations. Do not create a duplicate server or interrupt an active writer.\n\nUse AI Chat to read along or continue an existing Claude Code/Codex conversation. Return with Chat settings → Continue on computer. Do not use the removed pocket-dev takeover command. Open this project in Workspace for editor, files, terminals, diff and Git Graph. Choose the project computer independently from a compatible, explicitly authorized AI source. Shared AI is turned on per provider with one switch in AI Tools.\n\nAI Sharing is a provider grant, not subscription transfer. Respect provider terms. Shared AI does not inherit a source host's personal browser profile, personal MCP servers or unrelated files. Personal Codex Browser → Separate browser is optional and needs explicit consent. Antigravity and Copilot remain experimental.\n\nReview existing Settings help for notifications, Local/Remote connectivity and computer controls. Camera and Listen are separate; Hold to speak needs a supported secure context and stops on release. Local Admin controls global screen, camera and microphone access; OS and browser permissions still apply. Edge can require local speaker activation. Do not perform real power actions or expose a public port without authorization.\n\nUse normal local commands when enough. If an authorized task needs the Pocket Dev terminal API, follow https://www.theani.me/work/pocket-dev/docs/reference#terminal-api-for-scripts, including login/owner approval and x-pocket-dev: 1. Keep secrets private. Confirm what works on the intended devices; a UI demo is not a device test."
+    }
+  ],
+  "platforms": [
+    {
+      "name": "macOS",
+      "status": "Best tested. The full automated suite and all browser checks run here."
+    },
+    {
+      "name": "Windows 11",
+      "status": "Main features tested on a real PC. Some 3.0.3 screens are not yet checked there; see the open checks."
+    },
+    {
+      "name": "Linux",
+      "status": "Written and covered by automated tests. Not yet run on a real machine."
     }
   ]
 }

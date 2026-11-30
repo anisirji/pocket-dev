@@ -1,6 +1,6 @@
 # Start with Pocket Dev
 
-For developers and small startup teams. Run Pocket on the computer you want to access. Your phone needs only a supported browser.
+Run Pocket Dev on the computer you want to reach. Your phone needs only a browser. These steps cover version **3.0.3**, the current npm release.
 
 ## 1. Install
 
@@ -11,38 +11,28 @@ npm install -g @anisirji/pocket-dev
 pocket-dev start
 ```
 
-[Windows](windows.md) · [macOS](macos.md) · [Linux](linux.md) · [Beginner guide](INSTALL_BEGINNERS.md).
+[Windows](windows.md) · [macOS](macos.md) · [Linux](linux.md) · [Beginner guide](INSTALL_BEGINNERS.md)
 
-## 2. Configure
+## 2. Set up
 
-Follow guided setup; approve only desired tools and permissions. Keep remote access off unless needed. Version 3 adds graphical Admin setup; CLI `pocket-dev setup` remains available.
+Guided setup opens on the first start, in local Admin on a Mac desktop or in the terminal. Approve only the tools and permissions you want. Keep internet access off until you need it. `pocket-dev setup` runs the guide again at any time.
 
-## 3. Connect
+## 3. Connect your phone
 
-Keep the computer awake and online. Scan the one-time QR code on the same network, or open the displayed address and authenticate. Allow trusted private-network firewall access if prompted. Use `pocket-dev qr` for a fresh code.
+Keep the computer awake and online. Put the phone on the same Wi-Fi and scan the one-time login QR, or open the printed address and enter the password. Allow private-network firewall access if asked. `pocket-dev qr` prints a fresh login QR.
 
 ## 4. Work
 
-**Chats:** continue an AI conversation. **Connected Computers:** pair a computer, grant specific access and choose the AI source. **Workspace:** open a project once and use editor, files, chat, terminal and Git together.
+- **AI Chat:** open **Chats** and continue a Claude Code or Codex conversation from your phone.
+- **AI Sharing:** in **Settings → Connected computers**, choose **Show QR** on one computer and **Scan QR** on the other. Every pairing starts AI-only; the computer that showed the QR then asks whether the new computer is yours. Share a provider with one switch in **AI Tools**.
+- **Workspace:** open a project once and use the editor, files, chat, terminal and Git together.
 
-[Explore features](FEATURES.md) · [Sharing and limits](UNIFIED_CONNECTIONS.md) · [Remote access](GUIDE.md#use-it-away-from-home) · [Troubleshooting](GUIDE.md#troubleshooting). Run `pocket-dev doctor` for diagnostics; use `pocket-dev update` or Admin for updates.
+[All features](FEATURES.md) · [Sharing and limits](UNIFIED_CONNECTIONS.md) · [Use it away from home](GUIDE.md#use-it-away-from-home) · [Troubleshooting](GUIDE.md#troubleshooting)
 
-## Test the Version 3 preview
+Run `pocket-dev doctor` for diagnostics. Update with `pocket-dev update` or the **Update** button in local Admin.
 
-Version **3.0.3** is published on npm as latest. It adds explicit room controls, an HTTP QR-photo fallback, the ownership question after pairing, guided code entry and single-page AI sharing. Check the npm badge for the currently published version.
+## Before you rely on it
 
-For a deliberate source test, use a separate checkout on the computer you intend to test:
+Version 3.0.3 was manually tested and approved by the owner on 30 November 2026. Some checks on specific devices, such as Safari, physical phone cameras and parts of Windows, are still open. Read the [verification page](FEATURE_VERIFICATION.md) and test the features you need on your own devices before you leave the computer.
 
-```sh
-git clone https://github.com/anisirji/pocket-dev.git pocket-dev-preview
-cd pocket-dev-preview
-npm ci
-node bin/pocket-dev.js version
-node bin/pocket-dev.js start
-```
-
-Inspect any existing server first. Do not start a competing copy on the same ports or replace an installed service while work is active. Preserve the existing config and state. Run only the manual checks you intend to authorize, and keep sign-ins and system permission dialogs under your control.
-
-The documentation visuals use the real application with disposable sample data. They do not certify every device or provider. Read the [verification matrix](FEATURE_VERIFICATION.md) before approving a release.
-
-Release notes: [RELEASE_3.0.3.md](RELEASE_3.0.3.md).
+What changed: [release notes](RELEASE_3.0.3.md). What is planned: [roadmap](ROADMAP.md).

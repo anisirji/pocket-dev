@@ -1,6 +1,6 @@
 # Access and permissions
 
-Pocket Dev runs on your Mac as the user who starts it. An owner/Admin phone can use that user’s shell, files, configured Claude/Codex logins, and GitHub CLI permissions. Restricted collaborator sessions use a separate default-deny policy: Viewer sees only selected project files; Developer can edit a project copy and explicitly writable related-folder copies. Collaborators cannot use the host shell, owner AI, credentials, Mac controls or other repositories. Legacy collaborator AI remains disabled. New AI-only connections use provider-specific grants and workspace-side execution; see [Connected computers](docs/UNIFIED_CONNECTIONS.md).
+Pocket Dev runs on your computer as the user who starts it. Some details below name macOS features; Windows and Linux use their own equivalents or report a feature as unavailable. An owner/Admin phone can use that user’s shell, files, configured Claude/Codex logins, and GitHub CLI permissions. Restricted collaborator sessions use a separate default-deny policy: Viewer sees only selected project files; Developer can edit a project copy and explicitly writable related-folder copies. Collaborators cannot use the host shell, owner AI, credentials, computer controls or other repositories. Legacy collaborator AI remains disabled. Connected computers start AI-only. Computer access is granted only when the target computer's owner confirms it, one direction at a time, and each shared AI provider is a separate grant with workspace-side execution; see [Connected computers](docs/UNIFIED_CONNECTIONS.md).
 
 ## Capabilities
 
@@ -18,20 +18,20 @@ Pocket Dev runs on your Mac as the user who starts it. An owner/Admin phone can 
 
 The Mac may ask for incoming network, Automation, Accessibility, or protected-folder access, depending on how you launch Pocket Dev and which features you use. Grant permissions to the application macOS identifies.
 
-Lid-closed changes and force shutdown open a terminal for an interactive sudo command. Pocket Dev does not save the Mac password. Terminal traffic still travels through the server, so use only a trusted network.
+Lid-closed changes, sleep while lid sleep is off, and force shutdown ask for confirmation in Pocket Dev, then use the native macOS administrator prompt for one fixed command. Pocket Dev never sees or saves the administrator password. Terminal traffic still travels through the server, so use only a trusted network.
 
 ## Data stored locally
 
-`room.json` retains the persistent computer ID and transport secrets and adds device signing keys. `connections.json` stores directional computer and provider grants; it contains no provider login credentials. `config.json` stores settings and a password hash. By default `~/.pocket-dev` stores hashed device records, a local secret, security logs, uploads, and chat history. `collaborators.json` stores grants and hashed guest sessions; `collaborator-workspaces` stores Developer project copies for owner review. Copies are retained after access changes/revocation and are never executed automatically. Invitation tokens live only in memory and expire within 10 minutes. Claude Code and Codex also maintain their own normal session files. These files are not part of the repository.
+`room.json` retains the persistent computer ID and transport secrets and adds device signing keys. `connections.json` stores directional computer and provider grants and any unanswered ownership questions; it contains no provider login credentials. `config.json` stores settings and a password hash. By default `~/.pocket-dev` stores hashed device records, a local secret, security logs, uploads, and chat history. `collaborators.json` stores grants and hashed guest sessions; `collaborator-workspaces` stores Developer project copies for owner review. Copies are retained after access changes/revocation and are never executed automatically. Invitation tokens live only in memory and expire within 10 minutes. Claude Code and Codex also maintain their own normal session files. These files are not part of the repository.
 
 `POCKET_DEV_STATE_DIR` relocates authentication, security logs, Admin metadata, and chats; `POCKET_DEV_CHAT_DIR` can override chat storage separately. Terminal uploads remain under `~/.pocket-dev/uploads`.
 
-Installing the optional service writes a launchd agent and log under your Library folder. A source update does not install or restart the service.
+Installing the optional background service writes a launchd agent and log under your Library folder on macOS, a Task Scheduler task on Windows, or a systemd user unit on Linux. A source update does not install or restart the service.
 
 ## Connection and login
 
-The phone listener uses HTTP on the local network. Login uses a password or a one-time QR code. Devices can be revoked or blocked; optional approval requires the Mac to approve new password logins. The Admin listener is loopback-only and rejects unexpected Host/Origin/proxy headers. Local processes remain trusted.
+The phone listener uses HTTP on the local network. Login uses a password or a one-time QR code. Devices can be revoked or blocked; optional approval requires the computer to approve new password logins. The Admin listener is loopback-only and rejects unexpected Host/Origin/proxy headers. Local processes remain trusted.
 
-Lockdown revokes active and pending devices, cancels QR codes, closes forwards, and disconnects phone access. It can optionally close terminals or change the password. Only the Mac can reconnect phone access.
+Lockdown revokes active and pending devices, cancels QR codes, closes forwards, and disconnects phone access. It can optionally close terminals or change the password. Only the computer itself can reconnect phone access.
 
-For setup and all available controls, see [README.md](README.md).
+For setup and all available controls, see [README.md](README.md) and the [guide](docs/GUIDE.md).

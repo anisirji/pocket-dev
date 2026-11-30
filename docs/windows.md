@@ -81,14 +81,22 @@ If you do have winget, `winget install --id Git.Git -e`, `winget install --id Gi
 
 ## 6. Keep it running, start at login
 
-- Without a window, for this session: `Start-Process pocket-dev.cmd -ArgumentList 'start','--no-open' -WindowStyle Hidden`
-- At login: run `pocket-dev admin`, open **Service**, and install the start-at-login task (a Task Scheduler task). This part is written from the code and not yet tested on a real PC.
+```powershell
+pocket-dev service install
+pocket-dev service status
+```
 
-Coming soon: `pocket-dev service` on Windows. Today it is macOS only.
+This creates a Task Scheduler task (`dev.pocket.server`) that starts Pocket Dev at login, without a window. Other commands: `service restart`, `service logs`, `service uninstall`, `service autostart on|off|status`. The **Service** section in local Admin (`pocket-dev admin`) does the same.
+
+For this session only, without a window: `Start-Process pocket-dev.cmd -ArgumentList 'start','--no-open' -WindowStyle Hidden`
+
+## Connect another computer (optional)
+
+Install Pocket Dev on the other computer the same way. In **Settings → Connected computers → Connect another computer**, choose **Show QR** on one and **Scan QR** on the other. On a plain Wi-Fi `http://` page, use **Take QR photo** or **Choose QR photo**. Every pairing starts AI-only; the computer that showed the QR asks whether the new one is yours. Then share Claude or Codex with one switch in **AI Tools**. [Connected computers and shared AI](UNIFIED_CONNECTIONS.md).
 
 ## 7. Update and uninstall
 
-The Admin page's **Update** button and `pocket-dev update` stop Pocket Dev while npm installs, because Windows cannot replace files that are in use, then start it again. Open terminals close. From 2.1.4 on this happens by itself. To update 2.1.3 or older, or by hand, stop Pocket Dev first:
+The Admin page's **Update** button and `pocket-dev update` stop Pocket Dev while npm installs, because Windows cannot replace files that are in use, then start it again. Open terminals close. To update by hand, stop Pocket Dev first:
 
 ```powershell
 schtasks /End /TN dev.pocket.server; Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*pocket-dev*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
@@ -104,7 +112,7 @@ Settings stay in `%USERPROFILE%\.pocket-dev` until you delete that folder.
 
 | You see | Cause and fix |
 | --- | --- |
-| `npm error code EBUSY` ... `rename` when updating | Pocket Dev was still running, and Windows will not replace a folder in use. Versions before 2.1.4 update from inside Pocket Dev, so this always happens there. Stop it and install by hand, as in [Update and uninstall](#7-update-and-uninstall). |
+| `npm error code EBUSY` ... `rename` when updating | Pocket Dev was still running, and Windows will not replace a folder in use. Stop it and install by hand, as in [Update and uninstall](#7-update-and-uninstall). |
 | `EEXIST ... pocket-dev.cmd` while installing | A different npm package named `pocket-dev` owns the command. Run `npm uninstall -g pocket-dev`, then `npm install -g @anisirji/pocket-dev`. |
 | `unknown command 'start'. See 'main --help'` | Same cause: you are running the other package. Same fix. |
 | After the fix above, `cli.js` is missing or the command still fails | The install was left half done. In PowerShell: `Remove-Item -Recurse -Force "$env:APPDATA\npm\node_modules\@anisirji"` and `Remove-Item -Force "$env:APPDATA\npm\pocket-dev*"`, then `npm install -g @anisirji/pocket-dev`. |

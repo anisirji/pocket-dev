@@ -11,6 +11,18 @@ Pocket Dev uses one computer network for personal computers and AI-only connecti
 5. In **Settings → AI Tools**, use the Claude or Codex switch on the single sharing page. The other connected computer is shown at the top; choose a recipient there when several computers are connected. This single switch makes the provider available to that computer. The source shows who it is sharing with; the receiver shows **AI you can use from other computers**. Both screens update while open. **Connected computers** shows the same sharing status with a **Manage AI Tools** shortcut.
 6. On the receiver, choose shared AI in the normal **New chat** choices, an existing chat’s **Provider** menu, usage-limit **Continue with** actions, or **Workspace → AI provider**. Workspace’s tool menu also offers shared AI chats. These lists refresh availability and show the source computer’s name. You can also select an available AI in Settings to open New chat with that source selected. The project remains on the computer selected in **Work on**. Either computer can share and receive at the same time. If the selected source is revoked or offline, choose another provider; Workspace never silently substitutes a local AI.
 
+## Rooms
+
+A room connects computers. Phones are logged-in devices and never join a room. **Connected computers** shows the current state: **Not in a room**, **You host this room** or **You joined this room**.
+
+- **Create room** starts a room on this computer. **Show QR** also creates one when needed and updates the status at once.
+- **Join another room** scans or enters another computer's QR. If this computer already has connections, it shows the current room and **Leave room and continue** before scanning; existing connections are never silently replaced.
+- **Leave room** asks for confirmation. A host can **Transfer and leave**, choosing an online member as the **Next room host**, or **End room** for everyone. Ending asks for confirmation and refuses new joins while the room closes.
+- A confirmation from an old screen cannot leave a different room: if the room changed, Pocket Dev asks you to review it again.
+- Scanning this computer's own QR is refused with "This QR belongs to this computer. Show the QR on the other computer and scan that one."
+
+## Good to know
+
 Showing a QR on both computers does not block pairing: a computer with no other connections can still scan and join. A failed code leaves its previous state intact. Computers with existing peers keep those connections; show the QR on the network host and scan it from the new computer. Joining separate populated networks is not an automatic merge. A phone login QR and a computer-pairing QR serve different purposes.
 
 Shared Claude and Codex sessions use the provider computer’s existing sign-in and normal engine environment. Pocket Dev does not add an API-key requirement, subscription check, billing system, or usage quota. Credentials stay on the provider computer.

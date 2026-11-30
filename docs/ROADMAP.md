@@ -1,6 +1,15 @@
 # Roadmap
 
-Items marked **Upcoming** are plans, not features. Items marked **Experimental** exist but are not proven.
+This page separates what ships today from what is planned. **Experimental** means it exists in the current release but is not proven. **Upcoming** means it is a plan, not a feature.
+
+## Implemented in 3.0.3
+
+- **AI Chat:** continue Claude Code and Codex conversations from your phone, switch provider or model mid-chat, approvals, queue and usage-limit actions.
+- **AI Sharing:** QR pairing that starts AI-only, the ownership question, guided code entry, explicit room controls, and one sharing switch per provider in AI Tools. Claude and compatible Codex versions can be shared.
+- **Workspace:** editor, files, terminals, AI and Git in one place, with drafts and conflict-safe saves.
+- Notifications, screen view with optional Mac input, camera and audio, developer tools, computer management, Wi-Fi and optional internet access, guided setup and built-in help.
+
+Device-specific checks that are still open are listed in the [verification page](FEATURE_VERIFICATION.md).
 
 ## Experimental: Google Antigravity CLI
 
@@ -42,10 +51,15 @@ Not done, or not possible:
 - **Terms.** GitHub's documentation presents the ACP server for editors and other clients, but no terms page that I found speaks about third-party clients of the CLI. Check your plan's terms before you rely on it.
 - **Project rules** (the list of remembered commands) are Claude Code's and are not available for Copilot.
 
-## Also planned
+## Upcoming
 
 - Passkeys and fingerprint login.
 - An Android share target.
-- A room over the internet, and failover across devices.
+- A room over the internet, and failover across computers when the room host goes offline.
+- Sharing Antigravity and Copilot between computers. Today they work only on the computer where they are installed.
+- Shared commands on Windows. Remote commands need an OS sandbox that Windows does not provide yet.
+- Automatic switching between the Wi-Fi and internet addresses.
+- A built-in demo mode with sample data for safe screenshots and videos.
+- Tests on a real Linux machine.
 
 See [Limitations](GUIDE.md#limitations) for what is not built today.

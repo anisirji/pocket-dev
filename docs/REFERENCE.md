@@ -1,6 +1,6 @@
 # Pocket Dev reference
 
-The long reference material behind the [README](GUIDE.md): every feature in detail, the full command list, internet access, permissions and the login and security table. The README has the setup steps and a short tour.
+The long reference material behind the [guide](GUIDE.md): every feature in detail, the full command list, the HTTP API, internet access, permissions and the login and security table. The guide has the setup steps and a short tour.
 
 Pocket Dev works on macOS, Windows 11 and Linux. Some details below name macOS tools (`launchd`, `pmset`, `caffeinate`, the Trash); on Windows and Linux the equivalent system tool is used, or the feature says "not available on this system".
 
@@ -140,7 +140,7 @@ On the Mac itself, the Admin page's **Open in Pocket Dev** list shows each conve
 
 | Feature | What it does | Does not |
 | --- | --- | --- |
-| Engines | Claude through `@anthropic-ai/claude-agent-sdk` 0.2.139, which runs your installed `claude`. Codex connects to its running local daemon so terminal conversations can continue in Chat. Without a daemon, it starts one shared `codex app-server` process. Both use your existing logins. | Store any Claude or Codex credentials. |
+| Engines | Claude through `@anthropic-ai/claude-agent-sdk` 0.2.141, which runs your installed `claude`. Codex connects to its running local daemon so terminal conversations can continue in Chat. Without a daemon, it starts one shared `codex app-server` process. Both use your existing logins. | Store any Claude or Codex credentials. |
 | Chat screens | Chat list, new chat (engine, folder, model, mode), and a conversation view with markdown, tool folds, and diffs. **Browse folders** selects the working folder on the Mac without typing a path. | |
 | Queue | Type while the agent is working and the button says **Queue**. Waiting messages stay in a compact tray above the composer, with a shortened one-line preview, **Edit**, and **Remove**. Edit loads the full text into the bottom message box; **Save** keeps its place and attachments, and **Cancel** restores your separate draft. If the agent already picked it up, **Keep draft** preserves the edit without sending another message. The tray stays at the bottom while replies stream; a large queue scrolls inside the tray. When the agent takes a message, it leaves the tray and appears in full in the conversation. Messages go out one per turn, in order. There is one **Stop** in the status line. Up to 20 messages can wait. After a failed turn the rest appear as **Not sent** instead of running. Waiting messages are held in memory, so a server restart marks them **Not sent**. | Survive a restart. |
 | Attached images | A picture you attach with 📎 shows as a small preview in your own message, not just a file name. Tap it for the original. Other files stay as `📎 name`. The preview is a 480 px JPEG made once with `sips` and kept in the chat's `.images` folder. The route serves only a file listed on that message and only if it is an image, never an arbitrary path. | Preview files that are gone (they fall back to the name). |
@@ -172,7 +172,7 @@ Messages is a chat between this Mac, your own devices, and the people you invite
 - **Chats.** **Everyone** is the group chat. Each person also has a direct chat that only the two of you can see. Collaborators and guests see group messages from the moment their grant was created, never other people's direct chats, and only display names (no device codes or addresses).
 - **Messages.** Bubbles show the sender's name in the group, with a tag for collaborators and guests, and the time. Images show as thumbnails (a 480 px JPEG made with `sips`) and open full size when tapped. Videos and audio play in the page. Other files show as a card with a download button.
 - **Actions.** Long-press a message, right-click it, or use its **⋯** button for **Copy**, **Download**, **Delete for everyone**, or **Hide for me**. The sender and owner devices or the Mac can delete a message for everyone, which also deletes its files. Anyone else can hide it for themselves.
-- **New messages.** A toast appears in any other view, and the Messages button shows the unread count. A phone that was offline gets what it missed when it reconnects. Notifications while the phone is locked need https and a service worker, so they wait for the domain.
+- **New messages.** A toast appears in any other view, and the Messages button shows the unread count. A phone that was offline gets what it missed when it reconnects. Alerts while the page is closed need the separate browser notifications opt-in, which requires HTTPS (see [Smart Notifications](GUIDE.md#smart-notifications)).
 - **No clipboard access.** Pocket Dev never reads or writes the system clipboard. **Copy** runs only when you tap it, on your own device.
 
 | Route | Largest file | Why |
@@ -201,7 +201,7 @@ It does not quit protected apps (Finder, Dock, SystemUIServer, loginwindow, Wind
 
 ## Health, status and alerts
 
-**Settings → Mac health**, or a tap on the strip at the top of any screen, opens one panel with a verdict (**Healthy**, **Worth a look**, **Needs attention**, or **Some readings unavailable**) and the readings behind it, refreshed every 10 s while open:
+**Settings → Computer controls → Device health**, or a tap on the strip at the top of any screen, opens one panel with a verdict (**Healthy**, **Worth a look**, **Needs attention**, or **Some readings unavailable**) and the readings behind it, refreshed every 10 s while open:
 
 - **Battery:** charge, time left or to full, condition (full-charge capacity as a percent of the original, from `AppleRawMaxCapacity` over `DesignCapacity`), and charge cycles against the rated life.
 - **Temperature:** battery temperature and macOS thermal state, with your alert limits.
@@ -226,17 +226,17 @@ An amber or red banner appears under the strip, and the phone vibrates once, whe
 - the battery is at or below `batteryAlertPercent` (default 20) and not charging; red at 10% or less. The text says you could lose open work.
 - the battery temperature reaches `temperatureAlertC` (default 40 °C; red 5 °C above), or macOS thermal pressure is serious or critical. **Open apps** on that banner helps close heavy apps.
 
-**Dismiss** hides a banner for 15 minutes, or until it gets worse. The page title gets a ⚠ while a condition lasts. Alerts show only while the Pocket Dev page is open on the phone: a closed page cannot be reached without https and push notifications, which are on the roadmap.
+**Dismiss** hides a banner for 15 minutes, or until it gets worse. The page title gets a ⚠ while a condition lasts. These banners show only while the Pocket Dev page is open on the phone. Task alerts can also arrive through the optional browser notifications described in [Smart Notifications](GUIDE.md#smart-notifications).
 
 ## Screen view
 
-Settings → **Device screen** previews a supported display, with image quality options, Snapshot and Zoom. Optional Mac input needs Accessibility, Screen Recording and one computer-wide approval in local Admin. All authorized connections share that approval; every control connection still uses fresh scoped credentials. Closing Admin does not revoke it. Admin → This computer → Permissions can disable screen viewing or control globally; **Stop and revoke** clears control approval. Disabling viewing also invalidates captures still in progress. Each preview is sent and removed from temporary disk storage. On Mac it uses `screencapture` and `sips`; Windows uses .NET from the signed-in, unlocked desktop; Linux uses its supported screenshot and image tools. CLI users may also disable viewing with `pocket-dev config set screenView false`.
+Settings → **Computer controls → Screen** previews a supported display, with image quality options, Snapshot and Zoom. Optional Mac input needs Accessibility, Screen Recording and one computer-wide approval in local Admin. All authorized connections share that approval; every control connection still uses fresh scoped credentials. Closing Admin does not revoke it. Admin → This computer → Permissions can disable screen viewing or control globally; **Stop and revoke** clears control approval. Disabling viewing also invalidates captures still in progress. Each preview is sent and removed from temporary disk storage. On Mac it uses `screencapture` and `sips`; Windows uses .NET from the signed-in, unlocked desktop; Linux uses its supported screenshot and image tools. CLI users may also disable viewing with `pocket-dev config set screenView false`.
 
 It needs **Screen Recording** for the program that runs Pocket Dev. Without it the picture shows only the wallpaper. The Admin page's Permissions panel shows whether it is allowed and opens the right System Settings page. The check looks for titled windows from other apps, because macOS hides those titles until Screen Recording is allowed; with no other window open it reports Unknown.
 
 ## Device camera
 
-Settings → **Device camera** lists the computer's cameras. Choose one and tap **Start camera** for a video-only preview; **Snapshot** downloads a JPEG. **Stop**, **Close**, back, or hiding the page ends your preview. Prepare camera and microphone permission once in Admin → This computer → Remote camera. Permissions belong to the computer's localhost capture origin, covering all authorized connections. Later starts reuse or reopen that helper. Continuous video uses WebRTC, with an authenticated pushed-image fallback; the legacy FFmpeg backend remains video-only. No media is recorded automatically. Sessions require active login or granted computer access, have connection-scoped credentials, and expire without keepalives. Project collaborators cannot use them. Admin → Permissions has independent Camera and Microphone & audio switches that terminate affected active WebRTC streams and block new starts. Browser/OS consent may need renewal if revoked or expired. See [Camera setup](CAMERA.md).
+Settings → **Computer controls → Device camera** lists the computer's cameras. Choose one and tap **Start camera** for a video-only preview; **Snapshot** downloads a JPEG. **Stop**, **Close**, back, or hiding the page ends your preview. Prepare camera and microphone permission once in Admin → This computer → Remote camera. Permissions belong to the computer's localhost capture origin, covering all authorized connections. Later starts reuse or reopen that helper. Continuous video uses WebRTC, with an authenticated pushed-image fallback; the legacy FFmpeg backend remains video-only. No media is recorded automatically. Sessions require active login or granted computer access, have connection-scoped credentials, and expire without keepalives. Project collaborators cannot use them. Admin → Permissions has independent Camera and Microphone & audio switches that terminate affected active WebRTC streams and block new starts. Browser/OS consent may need renewal if revoked or expired. See [Camera setup](CAMERA.md).
 
 ## Power
 
@@ -256,6 +256,22 @@ Settings → **Device camera** lists the computer's cameras. Choose one and tap 
 Connections reuse the existing Room networking transport. Membership, target-owned permissions and the AI source are separate concepts. Personal computer access requires target approval. AI Tools provides one sharing switch per provider and recipient; it enables the provider and grants that recipient access in one action. The source shows who it is sharing with, and the receiver can open an available AI directly in New chat. Device requests carry persistent signing identities. AI sessions use an end-to-end encrypted WebSocket channel, including through the network host.
 
 The existing computer switcher excludes AI-only peers. Chat identifies a provider by its type and device ID, preserving conversation context when sources change. Files, commands and approval decisions execute on the selected workspace computer. Personal histories and local messages are not replicated to the network. The old tasks, mirrors, assigned controllers and room-wide permission modes are retired.
+
+### Connected computers API
+
+These routes are on the phone listener, need an owner login (not a collaborator or a room peer, which get 403), and follow the normal `x-pocket-dev: 1` and JSON rules. The Settings and Admin screens use them.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/connections` | This computer, its room (`isHost`, `hostName`, `memberCount`) and every computer with `computerAccess`, `sharing`, `receiving`, `ownership` (`ask` on the computer that showed the QR, `waiting` on the joined one) and `joinedAt`, plus provider states and AI shared with this computer. |
+| `POST /api/connections/create` | Create a room on this computer. |
+| `POST /api/connections/invite` | Make a one-time connection code and QR (`invite`, `svg`), creating a room first if needed. |
+| `POST /api/connections/join` | Join with `{ code, host, … }`. Refused with 409 when this computer already has connections, or 400 when the code is this computer’s own QR; the `error` text says what to do. The new connection is AI-only. |
+| `POST /api/connections/leave` | Leave with `{ roomId }`. `{ endRoom: true, confirmed: true }` ends the room (host only); `{ handoverTo, confirmed: true }` transfers it first. A `roomId` that no longer matches answers 409. |
+| `PATCH /api/connections/<deviceId>` | Answer the ownership question or change access: `{ computerAccess, confirmOwnership: true, joinedAt }`. Granting needs `confirmOwnership`; a stale `joinedAt` answers 409 and a departed computer 404. |
+| `PATCH /api/connections/<deviceId>/ai/<provider>` | The AI Tools switch: `{ enabled }` shares or stops one provider (`claude`, `codex`, `antigravity`, `copilot`) with one computer. Turning it on also enables the provider. |
+| `PATCH /api/connections/providers/<provider>` | The older provider-wide switch, `{ enabled }`. Turning it off stops sharing with everyone. |
+| `POST /api/connections/<deviceId>/reconnect`, `DELETE /api/connections/<deviceId>` | Reconnect a disconnected computer with no grants, or disconnect it and clear its grants. |
 
 See [configuration, exact compatibility and validation status](UNIFIED_CONNECTIONS.md).
 
@@ -289,7 +305,7 @@ Viewer can preview and download scoped files. Developer can change a separate pr
 | `pocket-dev config set <key> <value>` | Change a setting. The value is checked first, and a bad value changes nothing. |
 | `pocket-dev config unset <key>` | Go back to the default. |
 | `pocket-dev config path` | Print the config file path. |
-| `pocket-dev service install\|restart\|uninstall\|status\|logs` | Run it in the background (launchd), or manage that. |
+| `pocket-dev service install\|restart\|uninstall\|status\|logs` | Run it in the background and start at login (launchd on macOS, Task Scheduler on Windows, a systemd user unit on Linux), or manage that. |
 | `pocket-dev service autostart on\|off\|status` | Start at login or not. |
 | `pocket-dev update [--check] [--yes]` | Ask the npm registry for the newest version and install it with `npm install -g @anisirji/pocket-dev@latest`, then restart the background service. `--check` only reports. Does nothing for a git checkout, `npm link` or `npx` copy. A permission error points to the own-folder fix and never to `sudo`. |
 | `pocket-dev internet status\|off\|quick` | Show internet access and the link's status, turn it off, or allow a Quick link. |

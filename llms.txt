@@ -1,31 +1,33 @@
 # Pocket Dev
 
-> Continue AI conversations across devices, share authorized AI capabilities and work on projects from one browser-based workspace.
+> Pick up your AI coding chats on your phone, share AI between your computers and work on your projects from any browser.
 
-Target: 3.0.3, published after owner manual testing. Verify the currently published npm version before updating. Node.js 22+. Exact package: @anisirji/pocket-dev. Start: pocket-dev start. No mobile app or required Pocket cloud account.
+Version 3.0.3 is the current npm release. It was manually tested and approved by the owner on 30 November 2026. Check the installed version with pocket-dev version before describing its controls. Node.js 22+. Exact package: @anisirji/pocket-dev. Start: pocket-dev start. No mobile app or required Pocket cloud account.
 
 ## Canonical features
 
-- [AI Chat](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#chat-with-claude-code-codex-antigravity-and-copilot): Continue Claude Code and Codex conversations across devices, switch providers and respond to approvals. Local Antigravity and Copilot are experimental.
-- [AI Sharing](https://github.com/anisirji/pocket-dev/blob/main/docs/UNIFIED_CONNECTIONS.md): Connect authorized computers and choose a compatible shared AI source while keeping your project on its workspace computer.
-- [Workspace](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#project-workspace): Use a VS Code-inspired editor, files, chat, terminal and Git in one workspace.
-- [Smart Notifications](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#task-alerts): Get a temporary alert and optional short sound when a task completes, fails or needs attention.
-- [Remote Screen & Control](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#device-screen): View an authorized computer's screen and choose displays or quality where supported; optional Mac input needs local approval.
+- [AI Chat](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#ai-chat): Pick up a Claude Code or Codex conversation on your phone, answer its approvals and switch provider or model without losing the thread. Local Antigravity and Copilot are experimental.
+- [AI Sharing](https://github.com/anisirji/pocket-dev/blob/main/docs/UNIFIED_CONNECTIONS.md): Pair two computers with a QR code, then share Claude or Codex with one switch. Your project stays on the computer you choose to work on.
+- [Workspace](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#workspace): Edit files, run project terminals, chat with AI and review Git changes in one VS Code-inspired workspace, on desktop or phone.
+- [Smart Notifications](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#smart-notifications): Get a temporary alert and optional short sound when a task completes, fails or needs attention.
+- [Remote Screen & Control](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#remote-screen--control): View an authorized computer's screen and choose displays or quality where supported; optional Mac input needs local approval.
 - [Camera & Audio](https://github.com/anisirji/pocket-dev/blob/main/docs/CAMERA.md): View the host camera, listen to its microphone and use push to talk through its speakers with authorization.
 - [Developer Tools](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md): Use terminals, files, Git, development ports and device-to-device messages.
-- [Computer Management](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#open-apps-health-and-power): See available health information, manage running apps and use supported power controls.
-- [Connected & Self-hosted](https://github.com/anisirji/pocket-dev/blob/main/docs/UNIFIED_CONNECTIONS.md): Connect locally or enable optional remote access; authorize devices with QR codes and manage permissions.
-- [Simple Setup & Help](https://github.com/anisirji/pocket-dev/blob/main/docs/SETUP.md): Install with npm, configure through guided Admin setup and use contextual instructions and diagnostics.
+- [Computer Management](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#computer-management): See available health information, manage running apps and use supported power controls.
+- [Connected & Self-hosted](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#use-it-away-from-home): Reach your computer on the same Wi-Fi by default, or turn on an optional internet link. Log in with a private one-time QR and stay in charge of every device.
+- [Simple Setup & Help](https://github.com/anisirji/pocket-dev/blob/main/docs/SETUP.md): Install with npm, then let guided setup check your tools and permissions. Help and diagnostics are built in.
 
 ## Instructions and evidence
 
 - [Feature catalogue](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/feature-catalog.json)
 - [Feature instructions](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/FEATURES.md)
-- [Verification matrix](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/FEATURE_VERIFICATION.md)
+- [Verification](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/FEATURE_VERIFICATION.md)
+- [Release notes](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/RELEASE_3.0.3.md)
 - [AI setup guide](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/AI_SETUP.md)
 - [Agent instructions](https://raw.githubusercontent.com/anisirji/pocket-dev/main/skills/pocket-dev/SKILL.md)
 - [Technical reference](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/REFERENCE.md)
 - [Access and permissions](https://raw.githubusercontent.com/anisirji/pocket-dev/main/ACCESS.md)
+- [Roadmap](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/ROADMAP.md)
 - [Historical validation](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/VALIDATION.md)
 
 [Website](https://www.theani.me/work/pocket-dev) · [AI setup prompts](https://www.theani.me/work/pocket-dev/prompts) · [npm](https://www.npmjs.com/package/@anisirji/pocket-dev)

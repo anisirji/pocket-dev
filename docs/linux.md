@@ -79,19 +79,22 @@ Chats need at least one of Claude Code or Codex. `pocket-dev setup --check` list
 
 ## 6. Keep it running, start at login
 
-- Quick way: `nohup pocket-dev start --no-open > ~/pocket-dev.log 2>&1 &`
-- Start at login with systemd: `pocket-dev setup --only autostart` writes the user unit `~/.config/systemd/user/dev.pocket.server.service` and enables it. The Admin page (`pocket-dev admin`, **Service**) does the same. To start before you log in, run `loginctl enable-linger $USER` once.
+```sh
+pocket-dev service install
+pocket-dev service status
+```
 
-Coming soon: `pocket-dev service` on Linux. Today it is macOS only.
+This writes the systemd user unit `~/.config/systemd/user/dev.pocket.server.service` and enables it. `pocket-dev setup --only autostart` and the **Service** section in local Admin (`pocket-dev admin`) do the same. Other commands: `service restart`, `service logs`, `service uninstall`, `service autostart on|off|status`. To start before you log in, run `loginctl enable-linger $USER` once. This path is covered by tests but has not been run on a real Linux machine.
+
+Without systemd: `nohup pocket-dev start --no-open > ~/pocket-dev.log 2>&1 &`
+
+## Connect another computer (optional)
+
+Install Pocket Dev on the other computer the same way. In **Settings → Connected computers → Connect another computer**, choose **Show QR** on one and **Scan QR** on the other. On a plain Wi-Fi `http://` page, use **Take QR photo** or **Choose QR photo**. Every pairing starts AI-only; the computer that showed the QR asks whether the new one is yours. Then share Claude or Codex with one switch in **AI Tools**. [Connected computers and shared AI](UNIFIED_CONNECTIONS.md).
 
 ## 7. Update and uninstall
 
-```sh
-npm install -g @anisirji/pocket-dev@latest
-npm uninstall -g @anisirji/pocket-dev
-```
-
-Restart Pocket Dev after updating. Settings stay in `~/.pocket-dev` until you delete that folder.
+`pocket-dev update` installs the newest version from npm and restarts the background service. By hand: `npm install -g @anisirji/pocket-dev@latest`, then restart Pocket Dev. To remove it: `pocket-dev service uninstall`, then `npm uninstall -g @anisirji/pocket-dev`. Settings stay in `~/.pocket-dev` until you delete that folder.
 
 ## Errors and fixes
 

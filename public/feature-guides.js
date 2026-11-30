@@ -5,17 +5,16 @@
     "workspace": {
       "title": "Workspace",
       "steps": [
-        "Choose the computer that owns your project, then open its folder.",
-        "Edit files, use the project terminal, and select an AI source independently.",
-        "Git badges describe saved changes. Choose Changes to open the existing Git comparison.",
-        "Save explicitly or enable auto-save. If a file changes elsewhere, compare it before replacing your draft.",
-        "Use the Git action for the existing diff and Git Graph. Project terminals start in the selected folder."
+        "Choose the computer that owns your project, then open its folder. Project terminals start in that folder.",
+        "Edit files and use the project terminal. Choose the AI provider separately; AI shared by another computer appears with that computer’s name.",
+        "Save explicitly or turn on auto-save. If a file changes elsewhere, compare it before replacing your draft.",
+        "Git badges show saved changes. Choose Changes or the Git action for the diff and Git Graph."
       ],
-      "troubleshooting": "Offline drafts stay in this browser. Reconnect to the same computer and project. Conflicts keep your draft until you choose how to resolve them.",
+      "troubleshooting": "Offline drafts stay in this browser. Reconnect to the same computer and project. Conflicts keep your draft until you choose how to resolve them. If a shared AI is turned off or goes offline, Workspace marks it Unavailable instead of switching to another AI.",
       "video": null
     },
     "screen": {
-      "title": "Device screen",
+      "title": "Screen",
       "steps": [
         "Keep the computer awake and signed in. Allow Screen Recording for the program running Pocket Dev on the Mac.",
         "Use the options menu to choose a supported display or image quality. Snapshot downloads the current image.",
@@ -39,12 +38,13 @@
     "computers": {
       "title": "Connected computers",
       "steps": [
-        "Create a one-time connection code on one computer and enter it on the other.",
-        "For computers you own, approve computer access explicitly on the target computer.",
-        "AI Tools shows every provider on one page. Turn its switch on or off to share with the computer shown at the top.",
-        "The source shows who it is sharing with. On the receiver, choose an available AI to open New chat with that source selected. Work on chooses the project computer."
+        "Open Connected computers in phone Settings or local Admin. Choose Show QR on one computer and Scan QR on the other. On an HTTP address, use Take QR photo or Choose QR photo. Enter connection details instead takes the code and address by hand.",
+        "Every new pairing starts AI-only. The computer that showed the QR asks whether the new computer is yours. Yes, it’s mine lets the new computer use it; No, AI only, or no answer, keeps it AI-only. To use the QR computer from the new one too, choose Approve as my computer on the new computer.",
+        "A room connects computers, not phones. Connected computers shows Not in a room, You host this room or You joined this room. Leave room asks first. A host can transfer the room to an online member or end it for everyone.",
+        "Open AI Tools. Each provider has one switch that shares it with the computer shown at the top; choose another recipient there when several are connected.",
+        "On the receiving computer, pick the shared AI in New chat, the chat’s Provider menu, a usage-limit Continue with button or Workspace → AI provider. Work on still chooses the project computer."
       ],
-      "troubleshooting": "AI-only connections do not grant files, screen or health readings. CPU and RAM appear only for authorized online computers. Disconnecting or revoking a grant stops affected access.",
+      "troubleshooting": "Scanning this computer’s own QR is refused: show the QR on the other computer and scan that one. A computer that already has connections cannot join another room until it leaves; or show its QR and scan it from the new computer. AI-only connections do not grant files, screen or health readings. Turning a switch off or disconnecting stops affected sessions.",
       "video": null
     },
     "tools": {
@@ -53,7 +53,7 @@
         "Install the coding agent on the computer where it will run, then use its own sign-in flow.",
         "Open Chats and use the intended project folder and permission mode.",
         "For personal Codex browser automation, choose Browser → Separate browser and confirm.",
-        "AI Tools shows Claude, Codex and the other providers on one page. Use each provider’s switch to turn sharing on or off. Sharing status appears on both computers; the receiver can select the available AI to use it in Chat."
+        "AI Tools lists Claude, Codex, Antigravity and Copilot on one page. Each provider’s switch shares it with the computer shown at the top. Both computers show the sharing status; on the receiver, select an available AI to open it in New chat."
       ],
       "troubleshooting": "Browser automation needs optional Playwright MCP support plus Chrome, Edge or Chromium. Shared sessions retain isolated workspace tools and never inherit the provider’s personal browser or MCP access.",
       "video": null
@@ -77,8 +77,7 @@
         "Configure optional internet access from the computer’s Admin page.",
         "Keep the computer running; Pocket Dev does not wake sleeping hardware.",
         "Use the shared Local and Remote selector to copy or open the intended connection. Sharing an address does not grant a login.",
-        "To pair computers, open Connected computers in local Admin or phone Settings. Choose Show QR on one computer and Scan QR on the other, or Choose QR photo when the browser cannot use its camera. Every new pairing starts AI-only. The computer that showed the QR then asks whether the new computer is yours. Yes lets the new computer use it; No, or no answer, keeps the connection AI-only. To use the QR computer from the new one as well, choose Approve as my computer on the new computer.",
-        "A room connects computers, not phones. Connected computers shows Not in a room, Hosting or Joined, with Create, Join and confirmed Leave actions. A host can transfer its room or explicitly end it for all members. On HTTP, Take QR photo uses the native photo chooser instead of a disabled live scanner."
+        "To pair another computer, open Connected computers instead. A login QR signs in a phone; a computer-pairing QR connects computers."
       ],
       "troubleshooting": "Check the current address and private-network firewall rules. A Wi-Fi HTTP address supports live alerts, but browser push and phone microphone access require a supported secure context.",
       "video": null
@@ -123,7 +122,7 @@
       "steps": [
         "Select the project computer, open Chats and choose a Claude Code or Codex conversation. An already-open conversation can read along before you send.",
         "Send a message to continue here. Respect an active writer and review approvals before allowing an action.",
-        "Choose a compatible provider or model in the existing chat controls. Context is passed to the next engine; native tools can differ.",
+        "Choose a provider or model with the chat’s Provider and Model controls. AI shared by another computer appears there with that computer’s name. The conversation goes with you; native tools can differ.",
         "Open Chat settings → Continue on computer to return to the computer. Personal Codex Browser → Separate browser requires explicit consent."
       ],
       "troubleshooting": "Use the provider’s own sign-in on the computer running it. Keep the host awake. Usage limits come from the provider; a reset time appears only when the provider supplies one. Antigravity and Copilot remain experimental.",

@@ -1,5 +1,7 @@
 # QR pairing and UI validation, 27 November 2026
 
+> Historical record, kept as written. Entries that say "local preview 3.0.3" or "not published" describe the state at the time. 3.0.3 has since been manually tested and approved by the owner (30 November 2026) and published on npm; see [RELEASE_3.0.3.md](RELEASE_3.0.3.md) and [FEATURE_VERIFICATION.md](FEATURE_VERIFICATION.md).
+
 Scope: local source changes after npm 3.0.0 was published. Package and lockfile version remain 3.0.0. This work did not publish another npm version, restart the owner's running service, change the owner's connections, or create a public release. Existing uncommitted documentation and marketing work was preserved.
 
 ## Connection flow

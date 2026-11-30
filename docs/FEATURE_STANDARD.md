@@ -39,4 +39,4 @@ Prefer 1280×800 PNG screenshots and short, silent GIFs. Keep each asset below 1
 
 `video: null` omits tutorial links and placeholders. Set it only to an actual, checked YouTube video URL for that feature. Do not substitute a channel or an invented video. Verify the video, content, version and permissions before regenerating.
 
-Keep **3.0.0** unchanged. Implementation is complete; final manual stability testing and owner release approval are pending. Preserve the distinction among implemented, demonstrated, manually verified and published. Website/documentation changes do not authorize an npm publication, GitHub release or a claim that every CI/platform check passed.
+The release state lives in `docs/feature-catalog.json` (`targetVersion` and `release`). Change it there, never in generated files. 3.0.3 is published and owner-approved; device-specific checks stay listed in `manualChecks` until each one is certified. Preserve the distinction among implemented, demonstrated, manually verified and published. Website/documentation changes do not authorize an npm publication, GitHub release or a claim that every CI/platform check passed.

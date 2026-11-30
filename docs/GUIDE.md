@@ -1,23 +1,8 @@
-# Pocket Dev
+# Pocket Dev guide
 
-<p align="center"><img src="https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/screenshots/hero.png" width="760" alt="Pocket Dev on a phone: terminal, Git, Files and Chat controlling a computer"></p>
+How to install, use and fix Pocket Dev 3.0.3. For a quick overview with screenshots, see the [README](../README.md) and [all features](FEATURES.md). What changed in this version: [release notes](RELEASE_3.0.3.md).
 
-<p align="center"><b>Control your computers from your phone's browser: terminals, Claude Code and Codex chats, Git, files and more. Several computers, one phone, no cloud account.</b></p>
-
-<p align="center">
-<a href="https://www.npmjs.com/package/@anisirji/pocket-dev"><img src="https://img.shields.io/npm/v/@anisirji/pocket-dev?color=4c8dff&label=npm" alt="npm version"></a>
-<img src="https://img.shields.io/npm/l/@anisirji/pocket-dev?color=4c8dff" alt="Licence: ISC">
-<img src="https://img.shields.io/node/v/@anisirji/pocket-dev?color=4c8dff&label=node" alt="Node 22 or newer">
-<img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-4c8dff" alt="Platforms: macOS, Windows, Linux">
-</p>
-
-**New in 2.1.2:** a copy icon under every chat message, the time on every message, and PDF and text documents that open from Messages and Files.
-
-**New in 2.1:** one **Chats** list for Pocket Dev chats and computer conversations, opening a conversation the computer still has open without stopping it, the hand-over on Windows, **Take photo** in the file menu, and AI-assisted setup. See [the 2.1 release notes](RELEASE_2.1.md).
-
-**New in 2.0:** four chat engines with one-chat provider and model switching, continuing a conversation between your computer and your phone (the `pocket-dev takeover` command is gone), self-update with an update icon and an Admin **Update** button, and an Admin tile added to your Dock or taskbar when you install. See [the 2.0 release notes](RELEASE_2.0.md).
-
-Pocket Dev is one Node.js server that runs on a computer as your user. Your phone opens `http://<computer-address>:7777` on the same Wi-Fi, logs in with a password or a one-time QR code, and gets a mobile web app. Nothing is installed on the phone. macOS is the best tested system, Windows 11 is tested for the main features on a real PC, and Linux is written but not tested on a real machine.
+Pocket Dev is one Node.js server that runs on your computer as your user. Your phone opens `http://<computer-address>:7777` on the same Wi-Fi, logs in with a password or a one-time QR code, and gets a mobile web app. Nothing is installed on the phone. macOS is the best tested system, Windows 11 is tested for the main features on a real PC, and Linux is written but not tested on a real machine.
 
 ## Set it up in 5 minutes
 
@@ -61,7 +46,7 @@ Then: **4** `npm install -g @anisirji/pocket-dev`, **5** `pocket-dev start` (the
 5. **Open the URL on the phone** (same Wi-Fi) and log in with the password, or scan the QR code with the phone camera (it logs you in once, for 10 minutes). Forgot the password? Run **`pocket-dev admin`**, open **Password**, and set a new one. No old password is needed.
 6. **Approve the device if asked.** If **Approve new devices** is on, the phone waits and the Mac Admin page (**Waiting**) shows a 4-character code to compare. It is off by default. While collaborator sharing is on, every new password login waits, even with the switch off. A QR login never waits.
 7. **Keep it running** in the background and at login: **`pocket-dev service install`**. Check with **`pocket-dev service status`**.
-8. **Optional:** add a second computer, see [Rooms](#rooms-several-computers-one-phone).
+8. **Optional:** connect a second computer, see [AI Sharing and connected computers](#ai-sharing-and-connected-computers).
 9. **Update:** `npm install -g @anisirji/pocket-dev@latest` then `pocket-dev service restart`. **Uninstall:** `pocket-dev service uninstall` then `npm uninstall -g @anisirji/pocket-dev`. Settings stay in `~/.pocket-dev` until you delete that folder.
 
 ### Windows 11
@@ -72,8 +57,8 @@ Then: **4** `npm install -g @anisirji/pocket-dev`, **5** `pocket-dev start` (the
 4. **Firewall:** Windows asks whether Node may accept connections. Choose **Private networks** and Allow. Find the PC's address with **`ipconfig`** (the IPv4 address of your Wi-Fi). On the PC itself you can use `http://localhost:7777`.
 5. **Open the URL on the phone** (same Wi-Fi) and log in with the password, or scan the QR code the start printed. Forgot the password? Run **`pocket-dev admin`** and set a new one under **Password**.
 6. **Approve the device if asked** (when **Approve new devices** is on, or collaborator sharing is on): approve it on the PC's Admin page, **Waiting**.
-7. **Keep it running without a window:** **`Start-Process pocket-dev.cmd -ArgumentList 'start','--no-open' -WindowStyle Hidden`**. The Admin page (`pocket-dev admin`, **Service**) can also install a start-at-login Task Scheduler task; that part is written but not tested on a real PC. `pocket-dev service` is macOS only. After installing a tool such as Git, restart Pocket Dev so its terminals see the new PATH.
-8. **Optional:** join it to a room, see [Rooms](#rooms-several-computers-one-phone).
+7. **Keep it running in the background and at login:** **`pocket-dev service install`** creates a Task Scheduler task. Check with **`pocket-dev service status`**. For this session only, without a window: **`Start-Process pocket-dev.cmd -ArgumentList 'start','--no-open' -WindowStyle Hidden`**. After installing a tool such as Git, restart Pocket Dev so its terminals see the new PATH.
+8. **Optional:** connect it to your other computer, see [AI Sharing and connected computers](#ai-sharing-and-connected-computers).
 9. **Update:** `npm install -g @anisirji/pocket-dev@latest`, then stop and start it again. **Uninstall:** `npm uninstall -g @anisirji/pocket-dev`. Settings and data live in `%USERPROFILE%\.pocket-dev` until you delete that folder.
 
 Do not use the remote **Sleep** button on a Windows PC unless you know it wakes: Windows may hibernate, and nothing remote can wake it. Temperature, lid control and window names are not available on Windows.
@@ -88,8 +73,8 @@ Written for Linux and not yet tested on a real machine. Tell us what breaks.
 4. **Find the address:** **`hostname -I`** prints the computer's addresses; use the Wi-Fi or LAN one: `http://<address>:7777`. If a firewall is on, allow TCP port 7777 from your local network.
 5. **Open the URL on the phone** (same Wi-Fi) and log in, or scan the printed QR code. Forgot the password? Run **`pocket-dev admin`** (needs a browser on that computer) and set a new one.
 6. **Approve the device if asked** on the Admin page, **Waiting**.
-7. **Keep it running:** the Admin page's **Service** section installs a systemd user unit (written, not tested). A simple alternative is **`nohup pocket-dev start --no-open > ~/pocket-dev.log 2>&1 &`**. `pocket-dev service` is macOS only.
-8. **Optional:** join it to a room, see [Rooms](#rooms-several-computers-one-phone).
+7. **Keep it running:** **`pocket-dev service install`** writes and enables a systemd user unit (written, not run on a real machine). A simple alternative is **`nohup pocket-dev start --no-open > ~/pocket-dev.log 2>&1 &`**.
+8. **Optional:** connect it to your other computer, see [AI Sharing and connected computers](#ai-sharing-and-connected-computers).
 9. **Update:** `npm install -g @anisirji/pocket-dev@latest`, then restart. **Uninstall:** `npm uninstall -g @anisirji/pocket-dev`; settings stay in `~/.pocket-dev`.
 
 ### What you should see
@@ -112,7 +97,7 @@ Written for Linux and not yet tested on a real machine. Tell us what breaks.
 
 - **Your own computer, from your pocket.** Real terminals, your Claude Code and Codex logins, Git, files and open apps, on the machine where your work already is.
 - **No cloud in the middle.** Each computer runs its own server and talks to your phone over your Wi-Fi. Nothing is installed on the phone. Internet access is optional and off by default.
-- **Several computers, one phone.** Join them into a room, switch between them, share tasks and messages, and decide per device how much it may do.
+- **Several computers, one phone.** Pair them with a QR code, switch between the ones you own, and share AI between them. Each computer decides what the others may use.
 
 <p align="center"><img src="https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/diagrams/architecture.png" width="860" alt="Phone talking to a Mac, a Windows PC and a Linux box over Wi-Fi, each running its own Pocket Dev"></p>
 
@@ -134,7 +119,9 @@ Each tab is a login shell in a real pty (zsh or your `$SHELL` on macOS and Linux
 
 Browse the folders you allow (your home folder by default), upload several files with progress, four at a time (no size limit on the Wi-Fi, 2 GB each over the internet; never overwriting) (on a phone, **Upload** and the paperclips in Chat, the terminal and Messages first ask **Take photo** (camera), **Photos and videos** or **Files**, so Android opens its document browser instead of only your pictures; the paperclips in Chat and the terminal take files up to 25 MB), download or zip, rename, search by name, and move to the Trash or Recycle Bin. Previews cover images, video, audio, PDF and text, in a sandbox. Every path is checked again after symlinks resolve.
 
-### Project workspace
+<a id="project-workspace"></a>
+
+### Workspace
 
 Open **More → Workspace** for an editor layout around Pocket Dev's existing tools. **Open folder** selects a project on the computer and opens a terminal in that folder. Browse the Explorer, open files in tabs, create files or folders, upload files, and save text with **Save** or **Ctrl/Cmd+S**. **Ctrl/Cmd+P** focuses file search. The local editor provides line numbers, syntax highlighting, undo and search; it supports UTF-8 text files up to 1 MB. Images and PDFs open as previews where supported.
 
@@ -160,13 +147,15 @@ The repository list holds the repositories found under `repoRoots`. To open anot
 
 Installing adds a **Pocket Dev Admin** shortcut with the Pocket Dev logo (the orange square with a prompt): a Dock tile on macOS, Desktop and Start menu shortcuts on Windows, an applications menu entry on Linux (also a GNOME favourite). Clicking it opens the Admin page of the Pocket Dev that is running, whatever its port, and says so if Pocket Dev is not running. Windows does not let a program pin itself to the taskbar, so right-click the shortcut and choose Pin to taskbar. Undo: `pocket-dev admin unpin`. Skip at install: `POCKET_DEV_NO_PIN=1` or `--ignore-scripts`. The same logo is the browser tab icon on the phone pages and the Admin page.
 
-### Chat with Claude Code, Codex, Antigravity and Copilot
+<a id="chat-with-claude-code-codex-antigravity-and-copilot"></a>
+
+### AI Chat
 
 <table><tr><td align="center" valign="top"><img src="https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/screenshots/07-chat.png" width="240" alt="Chat with an approval card"><br><sub>Chat with approval cards</sub></td><td align="center" valign="top"><img src="https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/screenshots/08-chat-agents.png" width="240" alt="The agents panel in a chat"><br><sub>Agents panel</sub></td></tr></table>
 
-Start or continue Claude Code and Codex conversations from the phone, with your existing logins. Antigravity and GitHub Copilot work the same way and are experimental. Approval cards (**Allow once**, **Always allow in this chat**, **Always allow in this project** when Claude offers it, and **Deny**; Codex shows **Approve**, **Approve for this chat** and **Deny**), permission modes, a message queue, limits notices and a Copy button are built in. New in 1.1: an agents panel in the chat. Open **Chats** to see **In Pocket Dev** and **From your computer** in the same list. Recent Claude Code, Codex, Antigravity and Copilot conversations appear automatically. Search by title, folder or provider, or tap **Show more**. Tap a computer conversation to open it in chat. If a program on the computer still has it open, the chat reads along and leaves that program running. Sending a message continues the conversation in the chat and closes the program on the computer. Readable earlier messages are saved in Pocket Dev too. Antigravity conversations show their title and step count, because agy does not keep its text in a form Pocket Dev can read. To go the other way, open the chat settings and tap **Continue on computer**, then run the command it shows. Reopen the conversation from the Chats list to bring back readable messages added on your computer. Each message, answer and finished turn shows the time it happened (the date too when it was not today); press and hold the time for the full date. The copy icon under each message copies it.
+Start or continue Claude Code and Codex conversations from the phone, with your existing logins. Antigravity and GitHub Copilot work the same way and are experimental. Approval cards (**Allow once**, **Always allow in this chat**, **Always allow in this project** when Claude offers it, and **Deny**; Codex shows **Approve**, **Approve for this chat** and **Deny**), permission modes, a message queue, limits notices and a Copy button are built in, with an agents panel in the chat. Open **Chats** to see **In Pocket Dev** and **From your computer** in the same list. Recent Claude Code, Codex, Antigravity and Copilot conversations appear automatically. Search by title, folder or provider, or tap **Show more**. Tap a computer conversation to open it in chat. If a program on the computer still has it open, the chat reads along and leaves that program running. Sending a message continues the conversation in the chat and closes the program on the computer. Readable earlier messages are saved in Pocket Dev too. Antigravity conversations show their title and step count, because agy does not keep its text in a form Pocket Dev can read. To go the other way, open the chat settings and tap **Continue on computer**, then run the command it shows. Reopen the conversation from the Chats list to bring back readable messages added on your computer. Each message, answer and finished turn shows the time it happened (the date too when it was not today); press and hold the time for the full date. The copy icon under each message copies it.
 
-**Switch the provider and the model in the same chat.** The settings row under the chat title starts with a **Provider** pill, then the **Model** pill, then the engine's other pills. Tap Provider to pick Claude Code, Codex, Antigravity or any other engine Pocket Dev lists (a chat with no messages yet can switch too); right after you pick one, its model list opens, and the model you last used with that provider comes back by itself. An engine that is not installed (or not signed in) is marked and is not greyed out: tap it to see the commands to run on your computer, then `pocket-dev setup`. The provider cannot change while a reply is running, a permission or question waits, a message is queued or the engine is waking: the Provider pill is dimmed and says "Stop the reply first.", and the server refuses the switch for any client. The model can change at any time. During a reply the change is saved and remembered at once, the running reply is left alone, and the model sheet says "Applies to the next reply". Pocket Dev keeps the whole conversation in its own copy, so the next provider starts a fresh session with everything said so far and carries on. Each answer shows which provider wrote it. Longer chats are digested rather than cut: the newest turns go word for word and older ones become a short digest, with no extra model call. If Claude reports a usage limit, the chat also offers a one-tap **Continue with** button for each other installed engine.
+**Switch the provider and the model in the same chat.** The settings row under the chat title starts with a **Provider** pill, then the **Model** pill, then the engine's other pills. Tap Provider to pick Claude Code, Codex, Antigravity or any other engine Pocket Dev lists (a chat with no messages yet can switch too); right after you pick one, its model list opens, and the model you last used with that provider comes back by itself. An engine that is not installed (or not signed in) is marked and is not greyed out: tap it to see the commands to run on your computer, then `pocket-dev setup`. The provider cannot change while a reply is running, a permission or question waits, a message is queued or the engine is waking: the Provider pill is dimmed and says "Stop the reply first.", and the server refuses the switch for any client. The model can change at any time. During a reply the change is saved and remembered at once, the running reply is left alone, and the model sheet says "Applies to the next reply". Pocket Dev keeps the whole conversation in its own copy, so the next provider starts a fresh session with everything said so far and carries on. Each answer shows which provider wrote it. Longer chats are digested rather than cut: the newest turns go word for word and older ones become a short digest, with no extra model call. If Claude reports a usage limit, the chat also offers a one-tap **Continue with** button for each other installed engine, including AI shared by another computer. The Provider menu and these buttons refresh when they open, so a shared AI that was turned off or went offline drops out of the list.
 
 **GitHub Copilot (experimental).** Pocket Dev starts `copilot --acp --stdio` and shows what Copilot does: the answer as it streams, file changes with their diff, and permission questions you answer from the phone (**Approve**, **Approve for this chat**, **Deny**). Model (Auto or a name you type), Mode (Agent or Plan) and Effort are settings above the chat. Copilot keeps its sessions in `~/.copilot/session-state`, so they appear directly in **Chats**, with the real messages, and continuing on your computer works for them (`copilot --resume <id>` on the Mac). It needs a GitHub Copilot plan, `copilot` installed and `copilot login` done on the computer, and every prompt counts against your premium requests. Copilot offers no model list, shows no reasoning, and Autopilot and Allow all stay in the terminal. If Copilot no longer has a chat's saved session, Pocket Dev starts a new one and gives it the conversation so far. What was and was not run for real is in [the roadmap](ROADMAP.md).
 
@@ -178,11 +167,13 @@ A WhatsApp-style chat between your computers, your phones and the people you inv
 
 **Documents.** Any file can go either way. PDFs and plain-text files (`.txt`, `.md`, `.csv`, `.json` and similar) open in the browser from the message; Word, Excel and other files download. Where the phone has a share sheet, a **Share or save** button hands the file to Files, Drive or another app. In **Files**, open a file and tap **Send in Messages**: the computer copies it into Messages (the phone does not carry it), then you pick who gets it and send. Receiving a document shared *into* Pocket Dev from another phone app is not built yet.
 
-### Open apps, health and power
+<a id="open-apps-health-and-power"></a>
+
+### Computer Management
 
 <table><tr><td align="center" valign="top"><img src="https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/screenshots/11-health.png" width="240" alt="Health panel with battery and CPU"><br><sub>Health and alerts</sub></td><td align="center" valign="top"><img src="https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/screenshots/12-power.png" width="240" alt="Power screen with keep awake and sleep"><br><sub>Power</sub></td></tr></table>
 
-Open apps lists what is running with memory and CPU and can quit or force quit. The health panel and the strip at the top show battery, temperature, CPU, memory and disk, with alerts when something is off. Power can keep the computer awake (`off`, `plugged`, `always`), put it to sleep or shut it down. **Screen view** shows a read-only picture of the main display. **Device camera** previews a connected camera with Start/Stop and Snapshot controls. Prepare camera permission once in Admin → This computer → Remote camera before leaving the computer. Later Start camera requests automatically open or reuse the computer camera tab, with continuous video and an automatic image fallback; no extra camera installation is needed. See [Camera setup](CAMERA.md).
+Open apps lists what is running with memory and CPU and can quit or force quit. The health panel and the strip at the top show battery, temperature, CPU, memory and disk, with alerts when something is off. Power can keep the computer awake (`off`, `plugged`, `always`), put it to sleep or shut it down. **Screen** shows the computer's display; see [Remote Screen & Control](#remote-screen--control). **Device camera** previews a connected camera with Start/Stop and Snapshot controls. Prepare camera permission once in Admin → This computer → Remote camera before leaving the computer. Later Start camera requests automatically open or reuse the computer camera tab, with continuous video and an automatic image fallback; no extra camera installation is needed. See [Camera setup](CAMERA.md).
 
 ### Connected computers and the Admin page
 
@@ -190,11 +181,11 @@ Settings uses six categories: **Connected computers**, **Connection**, **AI Tool
 
 Refreshing keeps the current Settings category and detail, Files folder and preview, Messages conversation, and mobile workspace panel. Settings also restores its scroll position. Repeated refreshes preserve the Back sequence; closed pages stay closed. A detail that no longer exists falls back to its list. Password fields, confirmation dialogs and generated connection codes are not restored.
 
-**AI Tools → provider** groups installation, setup commands, sharing and authorized computers. Setup and sharing describe the computer the phone is logged into; computer controls operate on the selected workspace computer. Unsupported provider sharing and platform-specific controls stay disabled or carry their actual capability message. Password, logged-in devices, approval controls, login QR and device limit stay together in **Security & Devices**.
+**AI Tools** shows Claude, Codex, Antigravity and Copilot on one page, with one sharing switch per provider and the receiving computer shown above the switches. Setup and login commands are folded below. Local Admin opens the same page from a connected computer's details. Setup and sharing describe the computer the phone is logged into; computer controls operate on the selected workspace computer. Unsupported provider sharing and platform-specific controls stay disabled or carry their actual capability message. Password, logged-in devices, approval controls, login QR and device limit stay together in **Security & Devices**.
 
 **Connection QR codes** use the same Local/Remote selector in Admin, setup and Settings. Local is selected first for devices on the same Wi-Fi. Enabling Internet access adds a Remote tab; it keeps the local URL and QR available. With Internet access disabled, only Local is shown. Scan, copy or open the selected link. Local codes update when the computer's network address changes. A remote failure does not disable local access; an explicitly disabled Wi-Fi listener stays disabled. A share QR opens the address and still requires the normal login. A login QR grants one login, expires at the displayed time and is cleared when Settings closes.
 
-**Settings → Connected computers** manages personal computers and AI-only connections. **AI Tools** controls sharing for installed providers; each computer’s details controls individual recipients. The Admin page on `http://localhost:7778` continues to manage login devices, the security log, internet access, service and lockdown. Existing collaborator project copies remain available there for review and revocation during migration.
+**Settings → Connected computers** manages your own computers and AI-only connections, and shows the room status. **AI Tools** turns sharing on or off per provider and recipient. The Admin page on `http://localhost:7778` continues to manage login devices, the security log, internet access, service and lockdown. Existing collaborator project copies remain available there for review and revocation during migration.
 
 ### Update Pocket Dev
 
@@ -202,7 +193,7 @@ Refreshing keeps the current Settings category and detail, Files folder and prev
 
 Every six hours (a failed look-up is retried after one hour, and the Admin page asks again when its last look is over an hour old) Pocket Dev looks up the newest version on npm: one plain request, nothing about you or your computer. When a newer one exists:
 
-- **On the phone** an update icon (an arrow in a circle with a warm dot) appears beside the Settings gear. Tapping it opens a sheet that shows `You have 2.1.1 → 2.1.2 is available` and three numbered steps worded for your computer: open Pocket Dev Admin (the Dock tile on a Mac, the Desktop or Start menu shortcut on Windows, the app menu on Linux, or `pocket-dev admin`), tap **Update** and confirm, then wait a few seconds while the page reconnects by itself. It also gives the one-line alternative, `pocket-dev update` in a terminal on the computer. Every time you open Pocket Dev, and when you come back to the tab after more than ten minutes away, a notice says `Pocket Dev X is available` with **Details** and **Later**. **Later** hides it only until the page is opened again, so it keeps asking until you update. The phone has no install button: installing software is done on the computer.
+- **On the phone** an update icon (an arrow in a circle with a warm dot) appears beside the Settings gear. Tapping it opens a sheet that shows `You have X → Y is available` and three numbered steps worded for your computer: open Pocket Dev Admin (the Dock tile on a Mac, the Desktop or Start menu shortcut on Windows, the app menu on Linux, or `pocket-dev admin`), tap **Update** and confirm, then wait a few seconds while the page reconnects by itself. It also gives the one-line alternative, `pocket-dev update` in a terminal on the computer. Every time you open Pocket Dev, and when you come back to the tab after more than ten minutes away, a notice says `Pocket Dev X is available` with **Details** and **Later**. **Later** hides it only until the page is opened again, so it keeps asking until you update. The phone has no install button: installing software is done on the computer.
 - **On the Admin page** (this computer only) a banner stays at the top on every load, the tab title starts with `• Update available`, and the **Update** button installs it. It first shows exactly what will happen: `npm install -g @anisirji/pocket-dev@latest`, then a restart of the background service, so phone terminals and chats reconnect after a few seconds and nothing is deleted. The banner shows npm's last lines while it runs. If npm answers `EACCES` it shows the own-folder fix. A copy from a git checkout, `npm link` or `npx` has the button switched off with the reason. If Pocket Dev is not running as the background service, it says `Restart Pocket Dev to finish: pocket-dev start`. Only one update runs at a time.
 - **In the terminal** `pocket-dev start` and `pocket-dev admin` print one line, `Pocket Dev X is available (you have Y)`, when the last look-up found one.
 - **On the computer's desktop** a notification says `Pocket Dev X is available. Open Pocket Dev Admin and tap Update.` once when Pocket Dev starts with an update waiting, and then at most once every six hours, until the update is installed. It uses the system's own notifications (macOS `display notification`, never a dialog; a Windows toast through the built-in notification API; `notify-send` on Linux, and nothing if it is missing). Turn only this off with `pocket-dev config set updateNotify false`.
@@ -211,17 +202,23 @@ Turn all of it off with `pocket-dev config set updateCheck false` or `POCKET_DEV
 
 <a id="rooms-several-computers-one-phone"></a>
 
-## Connected computers
+## AI Sharing and connected computers
 
-The count includes the computer you are already using. With just this computer, Settings shows **1 computer · Online**, and its row is marked **This computer · Online**. Additional computers contribute to the total and their online/offline status. Phones remain listed separately as login devices.
+<a id="connected-computers"></a>
 
-Open **Settings → Connected computers → Connect another computer**, choose whether it is yours, and exchange the connection code. Personal computer access requires approval on the target computer. Other people’s computers receive AI-only access by default.
+The count includes the computer you are already using. With just this computer, Settings shows **1 computer · Online**, and its row is marked **This computer · Online**. Phones are listed separately as logged-in devices; they never join a room.
 
-The existing **Work on** switcher lists authorized personal computers. Shared AI sources appear in the existing Chat provider selector, with their source computer’s name. Turn sharing on in **AI Tools**, then authorize each recipient in its computer details. Sharing works in either direction; it never shares personal conversations or grants general file or terminal access.
+**Pair two computers.** Open **Settings → Connected computers → Connect another computer** (local Admin: **Devices & access → Connect or manage computers**). Choose **Show QR** on one computer and **Scan QR** on the other. On a plain Wi-Fi `http://` address the browser blocks live camera scanning, so use **Take QR photo** or **Choose QR photo** instead. **Enter connection details instead** takes the 8-character code (shown as ABCD EFGH) and the address by hand; pasting the whole connection line fills every field.
 
-The source runs the AI session; the workspace computer executes its authorized operations and shows approval cards. The existing Room transport remains underneath. Task boards, Room chats, message replication, assigned controllers and room-wide modes have been retired. Existing local data and project copies are preserved.
+**Every pairing starts AI-only.** The computer that showed the QR then asks "*name* joined. Is this your computer?". **Yes, it’s mine** lets the new computer use this one's files, terminals and conversations. **No, AI only**, or no answer, keeps it AI-only. Yes grants one direction only: to use the QR computer from the new one as well, choose **Approve as my computer** on the new computer.
 
-Shared Claude and compatible Codex versions use the source’s existing login. Antigravity and Copilot remain available locally while their remote adapters are pending. Remote commands require a supported OS sandbox; the existing host dependency remains. See [setup, compatibility, migration and verification](UNIFIED_CONNECTIONS.md).
+**Rooms.** A room connects computers. Connected computers shows **Not in a room**, **You host this room** or **You joined this room**, with **Create room**, **Join another room** and **Leave room** (which asks first). A host can **Transfer and leave** to an online member, or **End room** for everyone after confirming. A computer that already has connections cannot join another room until it leaves: **Leave room and continue** does that before scanning.
+
+**Share AI.** In **AI Tools**, turn on the switch for Claude or Codex to share it with the computer shown at the top. On the receiving computer, the shared AI appears with its source computer's name in **New chat**, the chat's **Provider** menu, usage-limit **Continue with** buttons and **Workspace → AI provider**. The **Work on** switcher still chooses the project computer. Sharing works in either direction; it never shares personal conversations or grants general file or terminal access.
+
+The source runs the AI session; the workspace computer executes its authorized operations and shows approval cards. Task boards, Room chats, message replication, assigned controllers and room-wide modes have been retired. Existing local data and project copies are preserved.
+
+Shared Claude and compatible Codex versions use the source’s existing login. Antigravity and Copilot work locally; sharing them is not available yet. Remote commands require a supported OS sandbox, and the room host must stay online. See [setup, compatibility, migration and verification](UNIFIED_CONNECTIONS.md).
 
 ## Use it away from home
 
@@ -249,7 +246,7 @@ Link the phone while it is at home (the phone offers **Link this phone**), becau
 - **Port 7777 listens on all interfaces** (`0.0.0.0`), or on the computer itself only with Wi-Fi access off. Forwarded ports listen on the LAN IP and have no password there. From the internet address, a port opens through its own Quick link behind the Pocket Dev login.
 - **Protections:** hashed password (scrypt) and cookies, one-time QR keys only from the computer, a device limit, a `SameSite=Strict` HttpOnly cookie, the `x-pocket-dev` header and JSON content-type for every change, a WebSocket `Origin` check, a Git repository allowlist, path checks after symlink resolution, sandboxed previews, and typed Messages attachments (only PNG, JPEG, GIF, WebP, MP4, WebM, MOV, MP3, M4A, Ogg, WAV, PDF and plain text display; everything else downloads, with `nosniff` and a sandbox policy).
 - **Admin page:** `127.0.0.1:7778`, with a Host allowlist that resists DNS rebinding. It has no password, so any local process can use it.
-- **Rooms:** a device joins only with a one-time short code (10 minutes, limited guesses). The host's control of a member is limited by the member's own mode, and a member never controls the host. Every room request carries a secret per device, failed secrets are rate limited, and kicking or leaving closes open connections. The host is a single point of failure for member-to-member work.
+- **Connected computers:** a computer joins only with a one-time code (10 minutes, one use, limited guesses). New connections are AI-only; computer access and each shared provider are separate grants that the target computer approves, in one direction at a time. Every room request carries a secret per device, failed secrets are rate limited, and leaving or disconnecting closes open connections. Shared AI uses an end-to-end encrypted channel. The room host is a single point of failure for member-to-member work.
 - **Not protected:** traffic sniffing on the LAN, forwarded ports, an unlocked logged-in phone, local processes on the computer, or a malicious program on it. The login throttles wrong passwords (10 per IP in 15 minutes, then a 15-minute lock).
 
 Full table (cookies, CSRF, approval, block, lockdown, security log): [docs/REFERENCE.md](REFERENCE.md#collaborators-login-and-security).
@@ -264,8 +261,10 @@ Full table (cookies, CSRF, approval, block, lockdown, security log): [docs/REFER
 | `pocket-dev config set <key> <value>` | Change a setting. The value is checked first, and a bad value changes nothing. |
 | `pocket-dev config unset <key>` | Go back to the default. |
 | `pocket-dev config path` | Print the config file path. |
-| `pocket-dev service install\|restart\|uninstall\|status\|logs` | Run it in the background (launchd, macOS), or manage that. |
-| `pocket-dev service autostart on\|off\|status` | Start at login or not (macOS). |
+| `pocket-dev service install\|restart\|uninstall\|status\|logs` | Run it in the background and start at login (launchd on macOS, Task Scheduler on Windows, a systemd user unit on Linux), or manage that. |
+| `pocket-dev service autostart on\|off\|status` | Start at login or not. |
+| `pocket-dev update [--check] [--yes]` | Install the newest version from npm and restart the background service. |
+| `pocket-dev doctor [--fix]`, `pocket-dev setup [--check]` | Check the installation and print the fix for each problem, or run the guided setup. |
 | `pocket-dev internet status\|off\|quick` | Show internet access and the link's status, turn it off, or allow a Quick link. |
 | `pocket-dev internet domain --hostname <host> --token-stdin` | Use your own domain through a Cloudflare tunnel. The token comes from stdin, or from a file with `--token-file <path>`, never as an argument. |
 | `pocket-dev qr [--link <address>]`, `admin`, `connect`, `disconnect`, `awake` | Print a one-time login QR (for an internet address with `--link`), open the Admin page, turn phone access on or off, set Keep awake (`on\|plugged\|off\|status`). |
@@ -355,7 +354,19 @@ The Admin page has a **Permissions** panel that shows each of these. Details: [d
 
 **Device limit.** `maxDevices` defaults to 2: a third password login is refused. Log an old device out on the Admin page (**Devices**), or raise it: `pocket-dev config set maxDevices 5`. A QR login evicts the least recently used device instead.
 
-**The room invite shows 127.0.0.1 or no address.** Another device can never use `localhost` or `127.0.0.1`. The host has no Wi-Fi/LAN address: connect it to the network, reload, and make a new code. If you opened the host page as `localhost`, open it by its Wi-Fi address instead.
+**The connection QR or code shows 127.0.0.1 or no address.** Another computer can never use `localhost` or `127.0.0.1`. The computer showing the QR has no Wi-Fi/LAN address: connect it to the network, reload, and choose **New QR**. If you opened its page as `localhost`, open it by its Wi-Fi address instead.
+
+**Scan QR has no live camera.** Browsers allow live camera scanning only on HTTPS or `localhost`. On a Wi-Fi `http://` address, use **Take QR photo** or **Choose QR photo**, or scan from local Admin on the computer. The photo is decoded in the browser.
+
+**"This QR belongs to this computer."** You scanned the QR this computer is showing. Show the QR on the other computer and scan that one.
+
+**"This computer already has connections."** A computer in a populated room cannot join a different room. Show its QR and scan it from the new computer, or choose **Leave room and continue** first. Joining never silently replaces existing connections.
+
+**"QR expired. Choose New QR."** Codes last ten minutes and work once. Choose **New QR** and scan again.
+
+**The new computer cannot open my files.** Pairing is AI-only until the computer that showed the QR answers **Yes, it’s mine**. If you answered No, or nobody answered, open that computer's details and choose **Approve as my computer** on the computer whose files you want to share.
+
+**Shared AI does not appear in Chat.** Check that both computers are online and that the source computer's **AI Tools** switch is on for this computer. Reopen the Provider menu or New chat to refresh. Only Claude and compatible Codex versions can be shared; Antigravity and Copilot stay local. Workspace marks a shared AI that was turned off as **Unavailable** rather than switching to another one.
 
 **The Sleep button on Windows.** Do not use it remotely unless you know that PC wakes: it may hibernate, and nothing remote can wake it. This is true for any system: Pocket Dev cannot wake a computer.
 
@@ -368,10 +379,10 @@ The Admin page has a **Permissions** panel that shows each of these. Details: [d
 - Old uploads in `~/.pocket-dev/uploads` are never deleted.
 - Agent services such as Claude and Codex still need internet access on the computer.
 - Pocket Dev cannot wake or power on any device, and the remote Sleep button can leave a device unreachable until someone presses its power button.
-- Rooms work over the Wi-Fi or each device's own address. Failover across devices and a room over the internet are not built, and a device that is asleep or off leaves the room until it wakes.
+- Connected computers work over the Wi-Fi or each computer's own address. Failover across computers and a room over the internet are not built, and a computer that is asleep or off is offline until it wakes. Sharing Antigravity and Copilot between computers is not available.
 - Files over the internet connector are limited to 100 MB in Messages (a Cloudflare free-plan limit). On the internet address, Messages shows the limit under the message box and names any larger file before it uploads.
 - Windows: main features tested on a real PC; temperature, lid control and window names are unavailable. Linux: written and partly tested, not run on a real machine. `pocket-dev service` uses launchd on macOS and the Task Scheduler on Windows (tested on a real PC), and systemd on Linux (not run on a real machine).
-- Upcoming, not built: Google Antigravity CLI in the terminal and in Chat, passkeys and fingerprint login, an Android share target. See [the roadmap](ROADMAP.md).
+- Experimental: Antigravity and GitHub Copilot in Chat, tested by hand on macOS only. Upcoming, not built: passkeys and fingerprint login, an Android share target, a room over the internet. See [the roadmap](ROADMAP.md).
 
 ## Develop and test
 
@@ -383,21 +394,25 @@ npm start          # run in the foreground
 npm test           # node --test test/*.test.mjs
 ```
 
-Pocket Dev has no npm install scripts, so an install cannot fail on one; node-pty 1.1.0 ships its `spawn-helper` without the execute bit and `src/core/pty-loader.js` fixes that when it loads node-pty. The first start writes `~/.pocket-dev/config.json` (mode 0600) and prints the password once, a login QR and the URL. Other `npm run` scripts (`qr`, `admin`, `connect`, `disconnect`, `awake`, `lid`, `sleep`, `shutdown`, `service:*`, `autostart`) are listed in [docs/REFERENCE.md](REFERENCE.md#commands). To try a build as a package: `npm pack`, then `npm install -g ./anisirji-pocket-dev-*.tgz`; or `npm link` to use your working copy as `pocket-dev`.
+The npm `postinstall` script only adds the Admin shortcut and never fails the install (`|| exit 0`); node-pty 1.1.0 ships its `spawn-helper` without the execute bit and `src/core/pty-loader.js` fixes that when it loads node-pty. The first start writes `~/.pocket-dev/config.json` (mode 0600) and prints the password once, a login QR and the URL. Other `npm run` scripts (`qr`, `admin`, `connect`, `disconnect`, `awake`, `lid`, `sleep`, `shutdown`, `service:*`, `autostart`) are listed in [docs/REFERENCE.md](REFERENCE.md#commands). To try a build as a package: `npm pack`, then `npm install -g ./anisirji-pocket-dev-*.tgz`; or `npm link` to use your working copy as `pocket-dev`.
 
 The server code is in `src/`, one folder per area: `core` (config, paths, platform and service), `auth`, `chat`, `conversations` (history and take over), `terminals`, `workspace` (files and Git), `machine`, `network`, `rooms` and `setup`. The root `server.js` only loads `src/server.js`, because an installed service starts `<package folder>/server.js`. The phone and Admin pages are in `public/`. The service and power shell scripts are in `scripts/service/` and `scripts/power/`, and the Playwright checks are in `test/browser/`.
 
 The suite starts disposable phone and Admin listeners, uses fixture folders, stubbed power commands and a stand-in for `cloudflared`, and exercises authentication, Host/Origin/CSRF checks, terminals, chat persistence, Files, devices, lockdown, the tunnel kinds, rooms and modes. It makes no model calls, opens no real tunnel, and does not install a service or quit user apps.
 
-Before publishing, run `npm test`, `node test/browser/check-responsive.mjs` and `npm pack --dry-run`. The README's screenshot links point at the `main` branch, so no per-version rewrite is needed. The release notes for the version are in `docs/RELEASE_<major>.<minor>.md`.
+Before publishing, run `npm test`, `node scripts/render-feature-docs.mjs --check`, `node scripts/check-feature-docs.mjs`, `node test/browser/check-responsive.mjs` and `npm pack --dry-run`. The README, FEATURES, verification page, `llms.txt`, website page and in-app help are generated from `docs/feature-catalog.json`: change the catalogue and run `node scripts/render-feature-docs.mjs`, never edit those files by hand. Release notes are in `docs/RELEASE_<version>.md`.
 
-## Device screen
+<a id="device-screen"></a>
 
-Device screen offers bounded image quality, supported Mac display selection and snapshot downloads. Optional Mac input requires Python 3, Screen Recording and Accessibility permission, plus one computer-wide approval in local Admin. That approval covers every authorized remote connection and survives service restarts. Admin can be closed afterwards. Each connection still needs an explicit Control request and fresh, scoped session credentials; inputs never replay after reconnecting. Admin → This computer → Permissions has switches for screen viewing, screen control, camera and microphone/audio. Turning one off stops affected active sessions and rejects new remote access. **Stop and revoke** clears the global control approval, including when the previous session has already ended. Turning off screen viewing also revokes input approval.
+## Remote Screen & Control
+
+**Settings → Computer controls → Screen** offers bounded image quality, supported Mac display selection and snapshot downloads. Optional Mac input requires Python 3, Screen Recording and Accessibility permission, plus one computer-wide approval in local Admin. That approval covers every authorized remote connection and survives service restarts. Admin can be closed afterwards. Each connection still needs an explicit Control request and fresh, scoped session credentials; inputs never replay after reconnecting. Admin → This computer → Permissions has switches for screen viewing, screen control, camera and microphone/audio. Turning one off stops affected active sessions and rejects new remote access. **Stop and revoke** clears the global control approval, including when the previous session has already ended. Turning off screen viewing also revokes input approval.
 
 Prepare camera and microphone permission once in the existing Remote camera panel. Their browser permissions apply to the computer's localhost origin, rather than each phone login. Select persistent browser permission when offered. Pocket Dev does not add per-device prompts; the browser or OS can still ask again after its permissions are revoked or expire. Camera and microphone/audio switches are independent, and disabling either terminates affected WebRTC streams as well as relay access. Reenabling a feature does not revive old session credentials.
 
-## Task alerts
+<a id="task-alerts"></a>
+
+## Smart Notifications
 
 Chats show confirmed task states: Working, Awaiting approval, Awaiting input, Completed or Interrupted. Task completion and input requests can show a short alert while Pocket is open. The same event is deduplicated across tabs, and reconnecting does not replay old alerts. Messages use the same alerts and retain their recipient permissions.
 

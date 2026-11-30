@@ -1,14 +1,14 @@
 # Explore Pocket Dev 3
 
-Continue AI conversations across devices, share authorized AI capabilities and work on projects from one browser-based workspace.
+Pick up your AI coding chats on your phone, share AI between your computers and work on your projects from any browser.
 
-> **Version 3.0.3:** manually tested and approved by the owner on 30 November 2026. Device-specific checks not yet certified are listed in Validation. The npm badge identifies the currently published version. [Validation](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md) · [Release notes](https://github.com/anisirji/pocket-dev/blob/main/docs/RELEASE_3.0.3.md).
+> **Version 3.0.3 is the current npm release. It was manually tested and approved by the owner on 30 November 2026.** Checks still open on specific devices are listed in [Verification](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md). [Release notes](https://github.com/anisirji/pocket-dev/blob/main/docs/RELEASE_3.0.3.md).
 
 Actual application UI captured on disposable servers with sanitized sample projects. AI responses are scripted; desktop input and camera/audio sources are simulated where identified. Demonstrations do not certify physical hardware, provider entitlement or final manual stability.
 
 ## AI Chat
 
-**Start on your computer. Continue on your phone.** Continue Claude Code and Codex conversations across devices, switch providers and respond to approvals. Local Antigravity and Copilot are experimental.
+**Start on your computer. Continue on your phone.** Pick up a Claude Code or Codex conversation on your phone, answer its approvals and switch provider or model without losing the thread. Local Antigravity and Copilot are experimental.
 
 ![Pocket Dev 3 AI Chat interface with sanitized demonstration data](media/v3/ai-chat.png)
 
@@ -16,24 +16,25 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 *Real conversation UI with scripted agent responses. The capture checks the continuation action; native account handoff still needs manual testing.*
 
-- Phone ↔ computer handoff
-- Provider/model switching, attachments and approvals
-- Optional personal Codex browser tools; local Antigravity and Copilot experimental
+- Continue a computer conversation on your phone, then hand it back
+- Switch provider or model mid-chat; the conversation comes along
+- Approval cards, a message queue and usage-limit Continue with actions
+- Optional personal Codex browser tools; local Antigravity and Copilot are experimental
 
 ### How to use it
 
 1. Select the project computer, open Chats and choose a Claude Code or Codex conversation. An already-open conversation can read along before you send.
 2. Send a message to continue here. Respect an active writer and review approvals before allowing an action.
-3. Choose a compatible provider or model in the existing chat controls. Context is passed to the next engine; native tools can differ.
+3. Choose a provider or model with the chat’s Provider and Model controls. AI shared by another computer appears there with that computer’s name. The conversation goes with you; native tools can differ.
 4. Open Chat settings → Continue on computer to return to the computer. Personal Codex Browser → Separate browser requires explicit consent.
 
 **If it does not work:** Use the provider’s own sign-in on the computer running it. Keep the host awake. Usage limits come from the provider; a reset time appears only when the provider supplies one. Antigravity and Copilot remain experimental.
 
-**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#chat-with-claude-code-codex-antigravity-and-copilot).
+**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#ai-chat).
 
 ## AI Sharing
 
-**One team. More AI capabilities.** Connect authorized computers and choose a compatible shared AI source while keeping your project on its workspace computer.
+**Share AI between your computers.** Pair two computers with a QR code, then share Claude or Codex with one switch. Your project stays on the computer you choose to work on.
 
 ![Pocket Dev 3 AI Sharing interface with sanitized demonstration data](media/v3/ai-sharing.png)
 
@@ -41,24 +42,26 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 *Two disposable servers on one Mac exercise pairing, provider grants and AI-only access boundaries. Physical cross-computer use and provider account permissions need manual testing.*
 
-- Bidirectional provider grants
-- Separate workspace and AI source
-- Shared-session isolation; provider terms apply
+- QR pairing that starts AI-only and asks before granting computer access
+- One sharing switch per provider on a single AI Tools page
+- Shared AI in New chat, the Provider menu, usage-limit actions and Workspace
+- Isolated shared sessions; provider terms apply
 
 ### How to use it
 
-1. Create a one-time connection code on one computer and enter it on the other.
-2. For computers you own, approve computer access explicitly on the target computer.
-3. AI Tools shows every provider on one page. Turn its switch on or off to share with the computer shown at the top.
-4. The source shows who it is sharing with. On the receiver, choose an available AI to open New chat with that source selected. Work on chooses the project computer.
+1. Open Connected computers in phone Settings or local Admin. Choose Show QR on one computer and Scan QR on the other. On an HTTP address, use Take QR photo or Choose QR photo. Enter connection details instead takes the code and address by hand.
+2. Every new pairing starts AI-only. The computer that showed the QR asks whether the new computer is yours. Yes, it’s mine lets the new computer use it; No, AI only, or no answer, keeps it AI-only. To use the QR computer from the new one too, choose Approve as my computer on the new computer.
+3. A room connects computers, not phones. Connected computers shows Not in a room, You host this room or You joined this room. Leave room asks first. A host can transfer the room to an online member or end it for everyone.
+4. Open AI Tools. Each provider has one switch that shares it with the computer shown at the top; choose another recipient there when several are connected.
+5. On the receiving computer, pick the shared AI in New chat, the chat’s Provider menu, a usage-limit Continue with button or Workspace → AI provider. Work on still chooses the project computer.
 
-**If it does not work:** AI-only connections do not grant files, screen or health readings. CPU and RAM appear only for authorized online computers. Disconnecting or revoking a grant stops affected access.
+**If it does not work:** Scanning this computer’s own QR is refused: show the QR on the other computer and scan that one. A computer that already has connections cannot join another room until it leaves; or show its QR and scan it from the new computer. AI-only connections do not grant files, screen or health readings. Turning a switch off or disconnecting stops affected sessions.
 
-**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](UNIFIED_CONNECTIONS.md).
+**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](UNIFIED_CONNECTIONS.md).
 
 ## Workspace
 
-**Your project. One place.** Use a VS Code-inspired editor, files, chat, terminal and Git in one workspace.
+**Your project. One place.** Edit files, run project terminals, chat with AI and review Git changes in one VS Code-inspired workspace, on desktop or phone.
 
 ![Pocket Dev 3 Workspace interface with sanitized demonstration data](media/v3/workspace.png)
 
@@ -68,19 +71,19 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 - Live file changes, diffs and Git Graph
 - Persistent tabs, drafts and conflict-safe saves
-- Resizable panels and mobile layouts
+- Its own AI provider choice, including AI shared by another computer
+- Resizable panels and phone layouts
 
 ### How to use it
 
-1. Choose the computer that owns your project, then open its folder.
-2. Edit files, use the project terminal, and select an AI source independently.
-3. Git badges describe saved changes. Choose Changes to open the existing Git comparison.
-4. Save explicitly or enable auto-save. If a file changes elsewhere, compare it before replacing your draft.
-5. Use the Git action for the existing diff and Git Graph. Project terminals start in the selected folder.
+1. Choose the computer that owns your project, then open its folder. Project terminals start in that folder.
+2. Edit files and use the project terminal. Choose the AI provider separately; AI shared by another computer appears with that computer’s name.
+3. Save explicitly or turn on auto-save. If a file changes elsewhere, compare it before replacing your draft.
+4. Git badges show saved changes. Choose Changes or the Git action for the diff and Git Graph.
 
-**If it does not work:** Offline drafts stay in this browser. Reconnect to the same computer and project. Conflicts keep your draft until you choose how to resolve them.
+**If it does not work:** Offline drafts stay in this browser. Reconnect to the same computer and project. Conflicts keep your draft until you choose how to resolve them. If a shared AI is turned off or goes offline, Workspace marks it Unavailable instead of switching to another AI.
 
-**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#project-workspace).
+**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#workspace).
 
 ## Smart Notifications
 
@@ -105,7 +108,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** For an audible alert, interact with the page and check browser/system sound settings. Background push depends on browser and vendor support. A GIF demonstrates the toast but cannot demonstrate sound.
 
-**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#task-alerts).
+**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#smart-notifications).
 
 ## Remote Screen & Control
 
@@ -130,7 +133,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Wallpaper without app windows usually means Screen Recording needs permission. Locked screens and macOS authorization dialogs block input. Only one controller is allowed. Native input remains subject to the Mac’s permissions; unsupported computers retain viewing.
 
-**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#device-screen).
+**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#remote-screen--control).
 
 ## Camera & Audio
 
@@ -155,7 +158,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Keep the computer browser open and allow each requested permission. If speaker autoplay is blocked, use Enable speaker playback in the computer tab. Audio requires direct WebRTC; image fallback preserves video only. Phone microphone access needs HTTPS or another supported secure context. Nothing is recorded.
 
-**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](CAMERA.md).
+**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](CAMERA.md).
 
 ## Developer Tools
 
@@ -180,7 +183,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Git needs Git installed; native terminals need working PTY support. File and project permissions still apply. Only forward a service you intend to expose.
 
-**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md).
+**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md).
 
 ## Computer Management
 
@@ -205,11 +208,11 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Capabilities depend on the computer and its permissions. Unsupported controls remain unavailable, and closing a preview releases its active resources.
 
-**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#open-apps-health-and-power).
+**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#computer-management).
 
 ## Connected & Self-hosted
 
-**Your computers. Your control.** Connect locally or enable optional remote access; authorize devices with QR codes and manage permissions.
+**Your computers. Your control.** Reach your computer on the same Wi-Fi by default, or turn on an optional internet link. Log in with a private one-time QR and stay in charge of every device.
 
 ![Pocket Dev 3 Connected & Self-hosted interface with sanitized demonstration data](media/v3/connectivity.png)
 
@@ -218,8 +221,8 @@ Actual application UI captured on disposable servers with sanitized sample proje
 *Local/Remote share-address UI using an isolated tunnel fixture. No login QR, credential or real public tunnel is captured.*
 
 - Local and Remote QR selector
-- Optional Cloudflare tunnel
-- Separate device and provider permissions
+- Optional Cloudflare Quick link or your own domain
+- Device approval, logout and lockdown
 
 ### How to use it
 
@@ -228,16 +231,15 @@ Actual application UI captured on disposable servers with sanitized sample proje
 3. Configure optional internet access from the computer’s Admin page.
 4. Keep the computer running; Pocket Dev does not wake sleeping hardware.
 5. Use the shared Local and Remote selector to copy or open the intended connection. Sharing an address does not grant a login.
-6. To pair computers, open Connected computers in local Admin or phone Settings. Choose Show QR on one computer and Scan QR on the other, or Choose QR photo when the browser cannot use its camera. Every new pairing starts AI-only. The computer that showed the QR then asks whether the new computer is yours. Yes lets the new computer use it; No, or no answer, keeps the connection AI-only. To use the QR computer from the new one as well, choose Approve as my computer on the new computer.
-7. A room connects computers, not phones. Connected computers shows Not in a room, Hosting or Joined, with Create, Join and confirmed Leave actions. A host can transfer its room or explicitly end it for all members. On HTTP, Take QR photo uses the native photo chooser instead of a disabled live scanner.
+6. To pair another computer, open Connected computers instead. A login QR signs in a phone; a computer-pairing QR connects computers.
 
 **If it does not work:** Check the current address and private-network firewall rules. A Wi-Fi HTTP address supports live alerts, but browser push and phone microphone access require a supported secure context.
 
-**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](UNIFIED_CONNECTIONS.md).
+**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#use-it-away-from-home).
 
 ## Simple Setup & Help
 
-**Get running without the guesswork.** Install with npm, configure through guided Admin setup and use contextual instructions and diagnostics.
+**Get running without the guesswork.** Install with npm, then let guided setup check your tools and permissions. Help and diagnostics are built in.
 
 ![Pocket Dev 3 Simple Setup & Help interface with sanitized demonstration data](media/v3/setup.png)
 
@@ -258,17 +260,25 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Use pocket-dev setup --check or pocket-dev doctor for diagnostics. Keep the existing config and state directories when updating. A missing optional agent does not prevent basic Pocket Dev use.
 
-**Status:** implemented. Demonstrated in an isolated UI; included in the owner-approved 3.0.3 release. [Detailed guide](SETUP.md).
+**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](SETUP.md).
 
 ## Compatibility and validation
 
 Mac native input needs local approval and OS permissions. Camera, microphone and speaker activation follow browser policy. Shared AI uses isolated workspaces and does not inherit a provider host’s personal browser, MCP tools or subscription entitlements.
 
+- **macOS:** Best tested. The full automated suite and all browser checks run here.
+- **Windows 11:** Main features tested on a real PC. Some 3.0.3 screens are not yet checked there; see the open checks.
+- **Linux:** Written and covered by automated tests. Not yet run on a real machine.
+
+Not yet certified on specific devices:
+
 - Safari compatibility and a real phone on the intended network
+- Physical phone cameras for QR scanning, and iOS and Android keyboards for guided code entry
+- Room controls, the ownership question and guided code entry on Windows (the native check is updated but has not been run)
 - Windows physical camera, microphone and audible speaker playback
 - Native screen capture/input permissions, multiple monitors and host Stop on each supported target
 - Real provider sign-in, conversation handoff and authorized cross-computer AI with the intended accounts
 - External tunnel connectivity and real vendor browser-push delivery
 - Power controls on the intended hardware after saving work
 
-[Verification matrix](FEATURE_VERIFICATION.md) · [Historical validation](VALIDATION.md) · [Access](../ACCESS.md).
+[Verification](FEATURE_VERIFICATION.md) · [Historical validation](VALIDATION.md) · [Access](../ACCESS.md).

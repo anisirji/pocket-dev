@@ -76,12 +76,17 @@ pocket-dev service status
 
 This installs a launchd agent (`~/Library/LaunchAgents/dev.pocket.server.plist`) that starts at login. Other commands: `service restart`, `service logs`, `service uninstall`, `service autostart on|off|status`.
 
+## Connect another computer (optional)
+
+Install Pocket Dev on the other computer the same way. In **Settings → Connected computers → Connect another computer**, choose **Show QR** on one and **Scan QR** on the other. On a plain Wi-Fi `http://` page, use **Take QR photo** or **Choose QR photo**. Every pairing starts AI-only; the computer that showed the QR asks whether the new one is yours. Then share Claude or Codex with one switch in **AI Tools**. [Connected computers and shared AI](UNIFIED_CONNECTIONS.md).
+
 ## 7. Update and uninstall
 
 ```sh
-npm install -g @anisirji/pocket-dev@latest
-pocket-dev service restart
+pocket-dev update
 ```
+
+`pocket-dev update` installs the newest version from npm and restarts the background service. The **Update** button in local Admin does the same. By hand: `npm install -g @anisirji/pocket-dev@latest`, then `pocket-dev service restart`.
 
 ```sh
 pocket-dev service uninstall
