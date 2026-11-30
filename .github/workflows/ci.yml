@@ -95,6 +95,8 @@ jobs:
         run: node --test test/codex-windows-launch.test.mjs test/connections-unit.test.mjs test/remote-codex.test.mjs test/remote-handshake.test.mjs test/workspace-leases.test.mjs test/static-assets.test.mjs test/room.test.mjs test/room-invite.test.mjs
       - name: Test workspace state, folder picker and native filesystem notifications
         run: node --test test/workspace-core.test.mjs test/folder-picker-ui.test.mjs test/workspace-watch-native.test.mjs
+      - name: Test native Windows shared-AI command approval, PowerShell and cancellation
+        run: node --test test/windows-workspace-command.test.mjs
       - name: Test Windows Codex transport, camera lifecycle, notifications and ZIP downloads
         run: node --test test/codex-rpc.test.mjs test/browser-camera.test.mjs test/notifications.test.mjs test/files-zip-windows.test.mjs test/connection-qr.test.mjs
       - name: Test background browser launch requests

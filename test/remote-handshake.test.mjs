@@ -16,6 +16,7 @@ test('shared AI retains a handshake delivered in the WebSocket upgrade packet', 
   const keys = crypto.generateKeyPairSync('ed25519');
   const server = http.createServer(), wss = new WebSocketServer({ noServer: true });
   const provider = { deviceId: () => 'bbbb', signMessage: (value) => crypto.sign(null, Buffer.from(value), keys.privateKey).toString('base64') };
+  const prompts = [];
   server.on('upgrade', (req, socket, head) => {
     socket.cork();
     wss.handleUpgrade(req, socket, head, (ws) => {
@@ -23,8 +24,8 @@ test('shared AI retains a handshake delivered in the WebSocket upgrade packet', 
       ws.send(JSON.stringify(channel.serverHello(req.headers['x-connection-channel-key'])));
       ws.on('message', (raw) => {
         const message = channel.open(raw);
-        assert.equal(message.t, 'init');
-        ws.send(channel.seal({ t: 'ready' }));
+        if (message.t === 'init') ws.send(channel.seal({ t: 'ready' }));
+        else if (message.t === 'send') prompts.push(message.input.text);
       });
       socket.uncork();
     });
@@ -47,4 +48,17 @@ test('shared AI retains a handshake delivered in the WebSocket upgrade packet', 
   });
   await engine.start();
   assert.equal(chat.failed, false);
+  chat.startTurn();
+  await engine.send({ text: 'first message' });
+  await engine.send({ text: 'second message' });
+  const deadline = Date.now() + 2000;
+  while (prompts.length < 2 && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(prompts.length, 2);
+  for (const prompt of prompts) {
+    const context = JSON.parse(prompt.split('\n')[1]);
+    assert.equal(context.cwd, fs.realpathSync(root));
+    assert.equal(context.platform, process.platform);
+    assert.equal(context.shell, process.platform === 'win32' ? 'PowerShell' : 'sh');
+    assert.match(prompt, /Do not use the AI source computer/);
+  }
 });

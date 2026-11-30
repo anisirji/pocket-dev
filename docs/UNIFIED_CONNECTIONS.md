@@ -33,7 +33,7 @@ Computer access and provider access are separate, directional grants. Sharing Cl
 
 Each conversation records its AI source and its workspace separately. The source runs an independent agent process with its local file and command tools disabled. Its workspace requests return through an authenticated, encrypted channel to the workspace computer. A Room host can relay that channel without reading its content.
 
-Workspace file tools check project boundaries and links. Writes, folder creation and commands follow the chat’s permission mode and approvals. Plan mode prevents mutations; Accept edits approves file edits; Never ask rejects unapproved mutations; explicitly selected Bypass skips approval cards while retaining workspace boundaries. Questions use the existing chat cards. Concurrent conversations cannot acquire overlapping project folders; use separate Git worktrees for simultaneous writers.
+Workspace file tools check project boundaries and links. Writes, folder creation and commands follow the chat’s permission mode and approvals. Plan mode prevents mutations; Accept edits approves file edits; Never ask rejects unapproved mutations; explicitly selected Bypass skips approval cards for sandboxed operations while retaining workspace boundaries. Native Windows commands require their own explicit command approval even in Bypass; Never ask denies them unless that exact command was already approved for this chat. The approval card explains that these commands run as the Windows account and can access files and the network outside the project. Questions use the existing chat cards. Concurrent conversations cannot acquire overlapping project folders; use separate Git worktrees for simultaneous writers.
 
 Turning off provider sharing, removing a recipient’s grant, or disconnecting a computer stops the affected sessions. Reconnect restores connectivity without restoring grants revoked on this computer. Source interruption or a network failure stops the current operation; commands are not automatically replayed. Switching sources waits for the current operation to end and carries the conversation forward through the existing handoff mechanism.
 
@@ -47,7 +47,7 @@ Relevant project content goes to the source computer and the AI service. The sou
 | Existing sign-in for shared Claude | Implemented; no API-key gate |
 | Independent, simultaneous Claude sessions | Implemented |
 | Remote file reads, writes, directory creation and questions | Implemented |
-| Remote command execution | Requires sandbox-exec on macOS or bubblewrap on Linux; commands remain unavailable on Windows |
+| Remote command execution | macOS uses sandbox-exec; Linux uses bubblewrap. Windows uses PowerShell on the workspace PC after explicit approval for native command access; process trees are stopped with a Windows Job Object. |
 | Local Codex, Antigravity and Copilot | Preserved |
 | Remote Codex | Implemented for servers that confirm environment-free threads and no inherited MCP tools; native checks passed with Codex 0.169 on macOS and 0.167.1 on Windows |
 | Remote Antigravity and Copilot | Unavailable until adapters can enforce execution on the requesting workspace |
@@ -56,7 +56,7 @@ Relevant project content goes to the source computer and the AI service. The sou
 | Internet routes | Reuses existing configured remote addresses; no transport-based change to trust |
 | Connectivity after the Room host goes offline | Existing host dependency remains; affected sessions stop |
 
-Remote commands run with a private home directory, a minimal environment and an OS sandbox. Their sandbox currently has no network access. Local terminals and local AI engines retain their existing behavior.
+Remote commands run with a private home directory and a minimal environment. macOS and Linux commands use an OS sandbox without network access. Native Windows commands are not filesystem or network sandboxed, require explicit owner approval, and use a Job Object to end descendants when stopped or timed out. Each turn identifies the actual workspace PC, OS, folder and shell, so a shared provider does not use its source computer’s temporary folder. Local terminals and local AI engines retain their existing behavior.
 
 Personal Codex chats can explicitly enable a separate browser through the optional Playwright MCP integration. This per-chat setting is excluded from shared-provider capabilities. Shared Codex still starts with environment-free threads and inherited MCP servers disabled; authorizing shared AI does not authorize browser access on the source computer. [Personal browser setup](AI_SETUP.md#browser-automation-in-personal-codex-chats) describes the local option.
 

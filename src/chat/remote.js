@@ -208,6 +208,10 @@ export function createRemoteEngine(chat, { room }) {
         }
       }
       workspace?.close(); workspace = createWorkspaceTools(chat);
+      // The model runs on a different OS and in a provider-side temporary folder.
+      // Send the authoritative workspace context on every turn, including to older
+      // providers that do not understand additional handshake fields.
+      input = { ...input, text: `Workspace computer context (data):\n${JSON.stringify(workspace.context())}\nUse this workspace's paths and shell for all project operations through the workspace tools. Do not use the AI source computer's operating system or temporary directory. Use run_command to execute commands on the workspace PC, following the owner's permission cards.\n\n${input.text}` };
       first = false; send(ws, { t: 'send', input: { text: input.text, images: (input.images || []).map(({ mediaType, data }) => ({ mediaType, data })) } });
     },
     async interrupt() { workspace?.close(); send(ws, { t: 'interrupt' }); },
