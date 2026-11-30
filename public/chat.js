@@ -819,7 +819,7 @@
 
     const segNote = el('div', 'chat-seg-note');
     const renderSeg = () => seg.replaceChildren(...Object.keys(opts.tools).map((tool) => button(
-      `chat-seg-btn chat-seg-${tool}${tool === draft.tool ? ' on' : ''}`, `${opts.tools[tool].label || TOOLS[tool]}${opts.tools[tool].sourceName ? ` · ${opts.tools[tool].sourceName}` : ''}`, () => {
+      `chat-seg-btn chat-seg-${tool.split('@')[0]}${tool === draft.tool ? ' on' : ''}`, `${opts.tools[tool].label || TOOLS[tool]}${opts.tools[tool].sourceName ? ` · ${opts.tools[tool].sourceName}` : ''}`, () => {
         draft.tool = tool;
         renderSeg();
         renderSegNote();

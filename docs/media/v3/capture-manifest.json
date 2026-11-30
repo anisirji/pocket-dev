@@ -46,13 +46,13 @@
       "files": [
         {
           "path": "docs/media/v3/ai-sharing.png",
-          "bytes": 90296,
-          "sha256": "02e7573cccd60a20f7c9aa1561925542e66d32e4ae2b5ddaa7ff76a7613e418c"
+          "bytes": 89741,
+          "sha256": "b9d8343ded0e679f16c2b4fb61b4774230533a6da6760217fcaef404a43f8c14"
         },
         {
           "path": "docs/media/v3/ai-sharing.gif",
-          "bytes": 180793,
-          "sha256": "3f4471fbee0888f1e80325d8eaaef0e5358ae6d57686244417c118dc8c7b8d09"
+          "bytes": 179919,
+          "sha256": "9a1f5da912a257b728b90c564566206d2c884b13ce6414c8dbdee0c81fdb7c69"
         }
       ],
       "manualStability": "pending"
