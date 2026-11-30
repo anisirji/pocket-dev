@@ -43,14 +43,11 @@ try {
     await page.getByRole('button', { name: /Connected computers/ }).click();
     await page.locator('.cc-computer').first().waitFor();
     assert.equal(await page.locator('.cc-computer').count(), 2);
-    assert.match(await page.locator('.cc-summary').innerText(), /^2 computers ·/);
     assert.match(await page.locator('.st-category[data-category="computers"] small').textContent(), /^2 computers ·/);
-    await page.getByRole('button', { name: 'Others', exact: true }).click();
-    assert.equal(await page.locator('.cc-computer').count(), 1);
-    await page.locator('.cc-computer').first().click();
-    assert.ok((await page.locator('.cc').innerText()).includes('Computer access is not shared.'));
-    assert.equal(await page.locator(`[data-computer-resources="${aId}"]`).count(), 0, 'AI-only access never displays resource readings');
-    assert.equal(await page.getByRole('button', { name: 'Open computer', exact: true }).count(), 0);
+    assert.deepEqual(await page.locator('.cc-section').allInnerTexts(), ['MY COMPUTERS', 'OTHER COMPUTERS']);
+    await page.locator('.cc-group').nth(1).locator('.cc-computer').click();
+    await page.locator('.cc-hero').getByText('Connected member', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Open computer', exact: true }).count(), 0, 'AI-only access cannot open the computer');
     await page.keyboard.press('Escape');
     await page.locator('.cc-computer').first().waitFor();
     await page.getByRole('button', { name: 'Back to settings' }).click();
@@ -127,7 +124,7 @@ try {
     assert.equal(errors.length, 0, errors.join('\n'));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     await context.close();
-    console.log(`PASS settings, AI-only details, provider sources and responsive layout at ${width}px`);
+    console.log(`PASS settings, member details, provider sources and responsive layout at ${width}px`);
   }
   const aiContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const [aiCookieName, aiCookieValue] = logins[1].cookie.split('=');
@@ -179,20 +176,17 @@ try {
   const [name, value] = logins[1].cookie.split('='); await selected.addCookies([{ name, value, url: b.base }]);
   await selected.addInitScript((id) => { localStorage.setItem('pd-welcome-shown', '1'); localStorage.setItem(`m.${id}:pd-welcome-shown`, '1'); localStorage.setItem('pd.machine', id); }, aId);
   const page = await selected.newPage(), reads = [];
-  await page.route('**/api/performance', (route) => { reads.push(new URL(route.request().url()).pathname); return route.fulfill({ json: { cpu: { usedPercent: 24 }, memory: { freePercent: 52 } } }); });
+  page.on('request', (request) => { if (new URL(request.url()).pathname === '/api/connections') reads.push(Date.now()); });
   await page.goto(b.base);
-  await page.evaluate(() => { const original = PocketMachine.readPerformance; window.computerResourceReads = 0; PocketMachine.readPerformance = (...args) => { window.computerResourceReads++; return original(...args); }; });
   await page.locator('#settingsBtn').click(); await page.locator('[data-category="computers"]').click();
-  await until(async () => (await page.locator(`[data-computer-resources="${aId}"]`).innerText()).includes('CPU 24% · RAM 48%'));
-  await until(async () => (await page.locator(`[data-computer-resources="${bId}"]`).innerText()).includes('CPU 24% · RAM 48%'));
-  assert.ok(reads.includes('/api/performance'), 'front-door computer readings stay local when another computer is selected');
-  assert.ok(reads.includes(`/m/${aId}/api/performance`), 'authorized peer readings reuse the existing forwarder');
+  await page.locator('.cc-group').first().getByText(/ · Full access$/).waitFor();
+  assert.ok(reads.length > 0, 'the computer list is read from the computer in hand even when another computer is selected');
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'selected-computer Settings fits the phone');
   await page.getByRole('button', { name: 'Close settings', exact: true }).click();
-  const closed = await page.evaluate(() => computerResourceReads); await pause(11000); assert.equal(await page.evaluate(() => computerResourceReads), closed, 'closed computer settings stop resource polling');
+  const closed = reads.length; await pause(11000); assert.equal(reads.length, closed, 'closed computer settings stop polling');
   await selected.close();
-  console.log('PASS authorized resource rows, AI-only denial, selected-computer routing and hidden-page cleanup');
+  console.log('PASS AI-only denial, full access on the selected computer, local routing and hidden-page cleanup');
 } finally {
   await browser?.close();
   for (const cleanup of cleanups.reverse()) await cleanup();
