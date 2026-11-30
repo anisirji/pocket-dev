@@ -4,9 +4,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { STATE_DIR } from '../core/paths.js';
 import { cleanDevice } from '../core/profile.js';
-import { CODE_ALPHABET, CODE_LENGTH, normalizeCode, formatCode, isLoopbackHost, inviteLine } from '../../public/room-invite.js';
+import { CODE_ALPHABET, CODE_LENGTH, normalizeCode, formatCode, isLoopbackHost, inviteLine, isLinkToken } from '../../public/room-invite.js';
 
-const INVITE_MS = 10 * 60_000;
+// An invitation lasts 10 minutes. Tests shorten it with POCKET_DEV_INVITE_MS instead of waiting.
+const inviteMs = () => Number(process.env.POCKET_DEV_INVITE_MS) || 10 * 60_000;
+// Spent and expired invitations are remembered this long after expiry, so the joiner is told which it was.
+const REMEMBER_MS = 60 * 60_000;
 const PEER_TIMEOUT_MS = 5000;
 const hash = (v) => crypto.createHash('sha256').update(String(v)).digest('hex');
 const secret = () => crypto.randomBytes(32).toString('hex');
@@ -17,6 +20,9 @@ const fail = (status, message, code) => { throw Object.assign(new Error(message)
 const afterSecret = (fn) => { try { return fn(); } catch (err) { throw Object.assign(err, { secretAccepted: true }); } };
 const text = (v, max = 80) => typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : null;
 const newCode = () => Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)]).join('');
+const newToken = () => crypto.randomBytes(32).toString('base64url');
+// A link carries a 32-byte token; an older computer's invite carries an 8-character code, typed in any case or grouping.
+const secretKey = (secret) => hash(isLinkToken(secret) ? secret : normalizeCode(secret));
 // Loopback addresses name the device they are used on, so another device can never reach them. Tests run every server on
 // 127.0.0.1 and opt in with POCKET_DEV_ROOM_ALLOW_LOOPBACK=1.
 const loopbackAllowed = () => process.env.POCKET_DEV_ROOM_ALLOW_LOOPBACK === '1';
@@ -50,11 +56,13 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
   every = (fn, ms) => { const timer = setInterval(fn, ms); timer.unref?.(); return () => clearInterval(timer); } }) {
   fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   const file = path.join(stateDir, 'room.json');
-  let data = { deviceId: crypto.randomBytes(8).toString('hex'), room: null, outbox: [] };
+  // invitations: { [hash of the secret]: { expiresAt, usedAt? } }, only on the host, since accept runs there.
+  let data = { deviceId: crypto.randomBytes(8).toString('hex'), room: null, outbox: [], invitations: {} };
   try {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (typeof saved.deviceId !== 'string') throw new Error('Invalid room state');
-    data = { deviceId: saved.deviceId, room: saved.room ?? null, identity: saved.identity, outbox: Array.isArray(saved.outbox) ? saved.outbox : [] };
+    data = { deviceId: saved.deviceId, room: saved.room ?? null, identity: saved.identity, outbox: Array.isArray(saved.outbox) ? saved.outbox : [],
+      invitations: saved.invitations && typeof saved.invitations === 'object' ? saved.invitations : {} };
   } catch (err) { if (err.code !== 'ENOENT') throw new Error(`Cannot load room state safely: ${err.message}`); }
   const legacyMembers = data.room ? JSON.parse(JSON.stringify(data.room.members)) : [];
   if (!data.identity) {
@@ -67,7 +75,6 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
   }
   let accessResolver = null, keyResolver = null;
   const nonces = new Map();
-  const invitations = new Map();
   let joining = false, ending = false;
   // Peers this device could not reach on its last try. Local only; the lastSeen age covers a device that stays silent.
   const unreachable = new Set();
@@ -175,7 +182,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
   // Whoever keeps data of the room (task, message and chat copies) registers here and wipes it when this device is out.
   const dropHandlers = [];
   const pairHandlers = [];
-  function drop() { data.room = null; persist(); for (const fn of dropHandlers) fn(); changed(); }
+  function drop() { data.room = null; data.invitations = {}; persist(); for (const fn of dropHandlers) fn(); changed(); }
   // Whoever holds a connection that was opened because of the room (forward.js) looks again when the members or the host change.
   const changeHandlers = [];
   const changed = () => { for (const fn of changeHandlers) { try { fn(); } catch { /* a listener must not break the room */ } } };
@@ -190,18 +197,54 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
     return view();
   }
 
-  function invite(req) {
-    if (ending) fail(409, 'This room is closing. Wait for it to finish.');
+  // Stores a new single-use secret, hashed, so a restart keeps it. Returns its expiry.
+  function remember(secret) {
+    if (ending) fail(409, 'This network is closing. Wait for it to finish.');
     if (joining) fail(409, 'A computer connection is already in progress. Try again when it finishes.');
     needHost();
-    // Spent and expired codes are remembered for an hour so the joiner is told which it was.
-    for (const [key, entry] of invitations) if (now() - entry.expiresAt > 60 * 60_000) invitations.delete(key);
-    const reachable = myAddresses(req);
-    if (!reachable.length) reachable.push(...me().addresses.filter((a) => allowLoopback() || !loopbackIn(a)));
-    if (!reachable.length) fail(409, NO_ADDRESS, 'no-address');
+    for (const [key, entry] of Object.entries(data.invitations)) if (now() - entry.expiresAt > REMEMBER_MS) delete data.invitations[key];
+    const expiresAt = now() + inviteMs();
+    data.invitations[secretKey(secret)] = { expiresAt };
+    persist();
+    return expiresAt;
+  }
+  const reachableOr = (list) => {
+    const reachable = list.length ? list : me().addresses.filter((a) => allowLoopback() || !loopbackIn(a));
+    return reachable.length ? reachable : fail(409, NO_ADDRESS, 'no-address');
+  };
+
+  // The 8-character code an older computer shows and types.
+  function invite(req) {
+    needHost();
+    const reachable = reachableOr(myAddresses(req));
     const code = newCode();
-    invitations.set(hash(code), { expiresAt: now() + INVITE_MS });
-    return { code: formatCode(code), expiresInSeconds: INVITE_MS / 1000, roomId: data.room.id, addresses: reachable, address: reachable[0], invite: inviteLine(reachable[0], code) };
+    const expiresAt = remember(code);
+    return { code: formatCode(code), expiresInSeconds: (expiresAt - now()) / 1000, roomId: data.room.id, addresses: reachable, address: reachable[0], invite: inviteLine(reachable[0], code) };
+  }
+
+  // A link invitation. Any member can invite: the host mints the token, and a member asks the host for one, because
+  // accept runs on the host. The addresses are the host's, wherever the link is shared from.
+  async function inviteLink() {
+    need();
+    if (isHost()) { const token = newToken(); return { token, expiresAt: remember(token), hosts: reachableOr(myAddresses()) }; }
+    const r = await toHost('invite');
+    if (!isLinkToken(r.token) || !Number.isFinite(r.expiresAt) || !Array.isArray(r.hosts)) fail(502, 'The host gave an invitation this computer cannot read. Update Pocket Dev on both computers.');
+    return { token: r.token, expiresAt: r.expiresAt, hosts: addresses(r.hosts, { host: true }) };
+  }
+  async function cancelInvite(token) {
+    if (!isLinkToken(token)) fail(400, 'That is not an invitation link.');
+    need();
+    if (!isHost()) { await toHost('cancel-invite', { token }); return; }
+    delete data.invitations[secretKey(token)];
+    persist();
+  }
+  // A member's request to its host, with its own secret. A refusal or no answer is the caller's error.
+  async function toHost(type, extra = {}) {
+    const host = hostName();
+    const r = await send(host, 'notify', { roomId: data.room.id, from: data.deviceId, secret: data.room.memberSecret, type, ...extra });
+    if (r.status === 200) return r.body;
+    if (r.status === 0) fail(502, `Could not reach ${host.name}, which hosts this network. Try again when it is online.`, 'host-unreachable');
+    fail(r.status, r.body.error || 'The host refused.', r.body.code);
   }
 
   // On the joining device: its owner picks the level and folders other room members get on this device.
@@ -224,7 +267,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
       if (r.status === 0) fail(502, `Could not reach the host at ${hostAddresses.join(' or ')}.`, 'unreachable');
       if (r.status !== 200) fail(r.status, r.body.error || 'The host did not accept the code.', r.body.code);
       const { roomId, hostId, memberSecret, members, revoked } = r.body;
-      invitations.clear();
+      data.invitations = {};
       data.room = { id: roomId, hostId, revoked, memberSecret, hostSecretHash: hash(hostSecret), members };
       persist();
       changed();
@@ -267,8 +310,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
     if (ending) fail(409, 'This room is closing. Ask for a new QR after it finishes.');
     if (joining) fail(409, 'A computer connection is already in progress. Try again when it finishes.');
     needHost();
-    const key = hash(normalizeCode(body.code));
-    const entry = invitations.get(key);
+    const entry = data.invitations[secretKey(body.code)];
     if (!entry) fail(403, 'That code is not right. Check it and try again.', 'wrong-code');
     if (entry.usedAt) fail(403, 'That code was already used. Ask the host for a new code.', 'used-code');
     if (entry.expiresAt <= now()) fail(403, 'That code has expired. Ask the host for a new code.', 'expired-code');
@@ -349,6 +391,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
     data.room.hostId = target.deviceId;
     data.room.memberSecret = oldHostSecret;
     data.room.hostSecretHash = hash(r.body.hostSecret);
+    data.invitations = {};
     await announce(target.deviceId);
     for (const m of data.room.members) { delete m.hostSecret; delete m.secretHash; }
     me().role = 'member'; target.role = 'host';
@@ -425,7 +468,12 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
   async function notify(body) {
     if (data.room && isHost()) {
       const member = asMember(body);
-      if (!member || !['leave', 'address', 'access'].includes(body.type)) fail(403, 'Not allowed.');
+      if (!member || !['leave', 'address', 'access', 'invite', 'cancel-invite'].includes(body.type)) fail(403, 'Not allowed.');
+      if (body.type === 'invite') { const token = newToken(); return { ok: true, token, expiresAt: remember(token), hosts: reachableOr(myAddresses()) }; }
+      if (body.type === 'cancel-invite') {
+        if (!isLinkToken(body.token)) fail(400, 'Bad invitation.');
+        delete data.invitations[secretKey(body.token)]; persist(); return { ok: true };
+      }
       if (body.type === 'access') { member.access = body.access; persist(); announce(member.deviceId); return { ok: true }; }
       if (body.type === 'address') {
         member.addresses = addresses(body.addresses);
@@ -599,7 +647,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
   return { handleApi, view, tick, refreshProfile, members: () => data.room ? publicMembers() : [],
     signMessage: (message) => crypto.sign(null, Buffer.from(message), data.identity.privateKey).toString('base64'),
     verifyMessage: (id, message, signature) => { try { return typeof signature === 'string' && crypto.verify(null, Buffer.from(message), keyResolver?.(id) || data.room?.members.find((m) => m.deviceId === id)?.publicKey, Buffer.from(signature, 'base64')); } catch { return false; } },
-    create, invite, join, leave, end, kick, handover, devices, signRequest, legacyMembers, setLocalAccess,
+    create, invite, inviteLink, cancelInvite, join, leave, end, kick, handover, devices, signRequest, legacyMembers, setLocalAccess,
     setAccessResolver: (resolve, keys) => { accessResolver = resolve; keyResolver = keys; },
     onPair: (fn) => pairHandlers.push(fn),
  isTrustedAdmin: (deviceId) => trustedAdmins().includes(deviceId), close: stopTimer, deviceId: () => data.deviceId, authPeerRequest, route, onDrop: (fn) => dropHandlers.push(fn),

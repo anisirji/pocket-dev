@@ -1,4 +1,5 @@
-// Invite codes and invite text for joining a room. Pure: runs in the browser (join form, invite sheet) and in node (room.js, tests).
+// Invitations for joining a network. Pure: runs in the browser (invite and join screens, the /join page) and in node
+// (room.js, connections.js, tests).
 
 // 31 letters and digits with nothing that looks like another: no 0, O, 1, I or L.
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -32,12 +33,34 @@ export const shortAddress = (address) => String(address || '').replace(/^http:\/
 // The single line shown to the host, copied, shared and put in the QR picture: "192.168.1.24:58765  ABCD-EFGH".
 export const inviteLine = (address, code) => `${shortAddress(address)}  ${formatCode(code)}`;
 
-// Reads whatever a person pasted or typed: "http://192.168.1.24:58765/ABCD-EFGH", "192.168.1.24:58765 abcd efgh",
-// "192.168.1.24:58765/abcdefgh", a bare code. Returns the address as a full URL ('' when none was given) and the
-// code as 8 characters ('' when none was found). Does not judge them; see inviteProblem.
+// One invitation as a link: <base>/join#i=<payload>, where the payload is base64url JSON
+// {v: 1, t: single-use token, h: host addresses, best first, n: inviter's name, o: inviter's system, x: expiry in ms}.
+// It lives in the fragment, so no server, link preview or prefetch ever receives it.
+export const isLinkToken = (text) => typeof text === 'string' && /^[A-Za-z0-9_-]{43}$/.test(text);
+const toBase64Url = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const fromBase64Url = (text) => new TextDecoder().decode(Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
+export const encodeInvitation = ({ token, hosts, name, os, expiresAt }) => toBase64Url(JSON.stringify({ v: 1, t: token, h: hosts, n: name, o: os, x: expiresAt }));
+const origin = (address) => { try { const url = new URL(address); return /^https?:$/.test(url.protocol) ? url.origin : null; } catch { return null; } };
+const label = (value) => typeof value === 'string' ? value.trim().slice(0, 40) : '';
+// The invitation in a payload, or null when it is not one.
+export function decodeInvitation(payload) {
+  let value;
+  try { value = JSON.parse(fromBase64Url(String(payload))); } catch { return null; }
+  const hosts = Array.isArray(value?.h) ? value.h.map(origin).filter(Boolean) : [];
+  if (value?.v !== 1 || !isLinkToken(value.t) || !hosts.length) return null;
+  return { host: hosts[0], hosts, code: value.t, name: label(value.n), os: label(value.o), expiresAt: Number.isFinite(value.x) ? value.x : null };
+}
+const PAYLOAD = /[#?&](?:i|join)=([A-Za-z0-9_-]+)/;
+
+// Reads whatever a person pasted, scanned or opened: an invitation link, its payload alone, or an older computer's line
+// "192.168.1.24:58765  ABCD-EFGH" (also "http://192.168.1.24:58765/ABCD-EFGH", a bare code). Returns the first host as a
+// full URL ('' when none was given) and the secret ('' when none was found). A link also gives every host, the
+// inviter's name and system, and the expiry. Does not judge them: the host decides whether the secret is good.
 const TAIL = new RegExp(`(^|[\\s/=:,|])([${CODE_ALPHABET}]{4})[\\s-]*([${CODE_ALPHABET}]{4})[\\s/]*$`, 'i');
 export function parseInvite(text) {
   const raw = String(text ?? '').trim();
+  const payload = PAYLOAD.exec(raw)?.[1] ?? (/^[A-Za-z0-9_-]{60,}$/.test(raw) ? raw : null);
+  if (payload) return decodeInvitation(payload) ?? { host: '', code: '' };
   const m = TAIL.exec(raw);
   const code = m ? (m[2] + m[3]).toUpperCase() : '';
   const rest = (m ? raw.slice(0, m.index + m[1].length) : raw).trim().replace(/[\s/,|:=]+$/, '').replace(/\?(code|invite)$/i, '').trim();
@@ -68,9 +91,9 @@ export function joinError(message, { host = '', offline = false } = {}) {
     const port = (() => { try { return new URL(tried).port; } catch { return ''; } })();
     return `Could not reach the host at ${shortAddress(tried)}. The most likely causes: (1) the two devices are not on the same Wi-Fi; (2) a firewall on the host blocks it${port ? ` (allow port ${port}, on Windows allow Node.js through the firewall)` : ''}; (3) the port in the address is wrong.`;
   }
-  if (/already used/i.test(m)) return 'That code was already used. Each code works once. On the other computer, choose New QR for a fresh code.';
-  if (/expired/i.test(m)) return 'That code has expired. Codes last 10 minutes. On the other computer, choose New QR for a fresh code.';
-  if (/not right|not valid|wrong/i.test(m)) return 'That code is wrong. Check it against the host screen, letter by letter.';
+  if (/already used/i.test(m)) return 'That invitation was already used. Each invitation works once. Ask for a new one.';
+  if (/expired/i.test(m)) return 'That invitation has expired. Invitations last 10 minutes. Ask for a new one.';
+  if (/not right|not valid|wrong/i.test(m)) return 'That invitation is not valid. It may have been cancelled. Ask for a new one.';
   if (/too many/i.test(m)) return m;
   if (/not in a room/i.test(m)) return 'That device is not hosting a room. Check the address, or create the room on the host first.';
   if (/already in a room/i.test(m)) return 'This device is already in a room.';

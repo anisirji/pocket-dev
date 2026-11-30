@@ -1,0 +1,24 @@
+/* The public invitation page: warm monochrome, the accent only on the primary action. */
+:root { color-scheme: dark; --bg: #171513; --panel: #201d1a; --panel-2: #2a2622; --line: #37322d; --text: #efe9e2; --muted: #b0a79d; --accent: #e8964a; }
+@media (prefers-color-scheme: light) {
+  :root { color-scheme: light; --bg: #f5f2ee; --panel: #fffdfb; --panel-2: #ece8e3; --line: #ddd7d0; --text: #2a2420; --muted: #6e655c; --accent: #9a4f12; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, sans-serif; }
+main { display: grid; gap: 12px; max-width: 440px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom)); text-align: center; }
+section { display: grid; gap: 12px; justify-items: center; }
+[hidden] { display: none !important; }
+.brand { margin: 0 0 12px; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+.avatar { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--panel-2); font-size: 30px; font-weight: 600; }
+h1 { margin: 4px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+p { margin: 0; overflow-wrap: anywhere; }
+#lede, #expiredText, section > p:not(.note) { color: var(--muted); }
+.button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; padding: 10px 16px; border: 0; border-radius: 12px; background: var(--panel); color: var(--text); font: 600 15px/1.2 system-ui, -apple-system, sans-serif; text-decoration: none; cursor: pointer; }
+.button:hover { background: var(--panel-2); }
+.button.primary { margin-top: 12px; background: var(--accent); color: var(--bg); }
+.button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.note { color: var(--muted); font-size: 13px; }
+.note:empty { display: none; }
+input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); font: 14px/1.4 ui-monospace, Menlo, monospace; }
+.install { margin-top: 20px; color: var(--muted); font-size: 14px; }
+.install a { color: var(--text); text-underline-offset: 3px; }

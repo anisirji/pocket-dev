@@ -12,14 +12,14 @@ test('QR pairing from local Admin and phone Settings starts AI-only', async (t) 
   const invite = await a.local('POST', '/api/connections/invite', {});
   assert.equal(invite.status, 200);
   assert.match(invite.data.svg, /<svg/);
-  assert.equal(new URL(invite.data.address).port, String(a.port), 'QR advertises public port, never local Admin');
+  assert.equal(new URL(invite.data.link).port, String(a.port), 'QR advertises public port, never local Admin');
   const own = await b.local('POST', '/api/connections/invite', {});
   assert.equal(own.status, 200);
   const before = stored(b);
   const wrong = await b.local('POST', '/api/connections/join', { code: 'WRNG-WRNG', host: a.base });
   assert.equal(wrong.status, 403);
   assert.deepEqual(stored(b), before, 'a failed scan preserves existing state');
-  const joined = await b.request('POST', '/api/connections/join', { cookie: login.cookie, body: { code: invite.data.code, host: a.base } });
+  const joined = await b.request('POST', '/api/connections/join', { cookie: login.cookie, body: { invitation: invite.data.link } });
   assert.equal(joined.status, 200, JSON.stringify(joined.data));
   assert.equal(joined.data.callback.ok, true);
   assert.equal(stored(b).deviceId, before.deviceId);
@@ -31,7 +31,7 @@ test('QR pairing from local Admin and phone Settings starts AI-only', async (t) 
     assert.equal(summary.data.computers.find((c) => !c.self).computerAccess, false, 'a fresh pairing grants no computer access either way');
   }
   const oldRoom = stored(b).room;
-  const rejected = await b.local('POST', '/api/connections/join', { code: own.data.code, host: a.base });
+  const rejected = await b.local('POST', '/api/connections/join', { invitation: own.data.link });
   assert.equal(rejected.status, 409);
   assert.match(rejected.data.error, /Existing connections have been kept/);
   assert.deepEqual(stored(b).room, oldRoom);
@@ -57,9 +57,9 @@ test('room state supports explicit create, safe leave and confirmed room ending'
   assert.equal((await a.local('POST', '/api/connections/leave', {})).status, 200);
   assert.equal((await a.local('GET', '/api/connections')).data.room, null);
   const invite = (await a.local('POST', '/api/connections/invite', {})).data;
-  const self = await a.local('POST', '/api/connections/join', { host: a.base, code: invite.code });
+  const self = await a.local('POST', '/api/connections/join', { invitation: invite.link });
   assert.equal(self.status, 400); assert.match(self.data.error, /belongs to this computer/);
-  assert.equal((await b.local('POST', '/api/connections/join', { host: a.base, code: invite.code })).status, 200);
+  assert.equal((await b.local('POST', '/api/connections/join', { invitation: invite.link })).status, 200);
   state = (await b.local('GET', '/api/connections')).data;
   assert.equal(state.room.isHost, false); assert.equal(state.room.memberCount, 2);
   assert.equal((await a.local('POST', '/api/connections/leave', { endRoom: true })).status, 400);
@@ -72,7 +72,7 @@ test('room state supports explicit create, safe leave and confirmed room ending'
 test('a host can explicitly transfer its room before leaving', async (t) => {
   const a = await startServer(t), b = await startServer(t);
   const invite = (await a.local('POST', '/api/connections/invite', {})).data;
-  assert.equal((await b.local('POST', '/api/connections/join', { host: a.base, code: invite.code })).status, 200);
+  assert.equal((await b.local('POST', '/api/connections/join', { invitation: invite.link })).status, 200);
   const bId = (await b.local('GET', '/api/connections')).data.deviceId;
   assert.equal((await a.local('POST', '/api/connections/leave', { handoverTo: bId, confirmed: true })).status, 200);
   assert.equal((await a.local('GET', '/api/connections')).data.room, null);

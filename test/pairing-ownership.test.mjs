@@ -19,7 +19,7 @@ async function pair(t) {
   const a = await device(t), b = await device(t);
   // Old clients sent these flags; they must not grant anything now.
   const invite = (await a.call('POST', '/api/connections/invite', { connectionType: 'personal' })).data;
-  const joined = await b.call('POST', '/api/connections/join', { code: invite.code, host: a.base, addresses: [b.base], name: 'Laptop', connectionType: 'personal' });
+  const joined = await b.call('POST', '/api/connections/join', { invitation: invite.link, addresses: [b.base], name: 'Laptop', connectionType: 'personal' });
   assert.equal(joined.status, 200, JSON.stringify(joined.data));
   return { a, b };
 }
@@ -79,7 +79,7 @@ test('the question survives a restart, clears when the computer leaves, and an o
   assert.match(gone.data.error, /no longer connected/);
 
   const invite = (await a.call('POST', '/api/connections/invite', {})).data;
-  assert.equal((await b.call('POST', '/api/connections/join', { code: invite.code, host: a.base, addresses: [b.base] })).status, 200);
+  assert.equal((await b.call('POST', '/api/connections/join', { invitation: invite.link, addresses: [b.base] })).status, 200);
   const again = await a.peer(b);
   assert.equal(again.ownership, 'ask');
   assert.notEqual(again.joinedAt, first);

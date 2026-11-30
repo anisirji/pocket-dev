@@ -24,7 +24,7 @@ async function pair(t) {
   const a = await device(t), b = await device(t);
   const invite = await a.call('POST', '/api/connections/invite', {});
   assert.equal(invite.status, 200, JSON.stringify(invite.data));
-  const joined = await b.call('POST', '/api/connections/join', { code: invite.data.code, host: a.base, name: 'Workspace B', addresses: [b.base] });
+  const joined = await b.call('POST', '/api/connections/join', { invitation: invite.data.link, name: 'Workspace B', addresses: [b.base] });
   assert.equal(joined.status, 200, JSON.stringify(joined.data));
   return { a, b };
 }
@@ -55,7 +55,7 @@ test('ownership approved on each computer grants only the paired computers; late
   assert.equal((await a.to(b, 'GET', '/api/files/places')).status, 200);
   const c = await device(t);
   const invite = (await a.call('POST', '/api/connections/invite', {})).data;
-  assert.equal((await c.call('POST', '/api/connections/join', { host: a.base, code: invite.code, addresses: [c.base] })).status, 200);
+  assert.equal((await c.call('POST', '/api/connections/join', { invitation: invite.link, addresses: [c.base] })).status, 200);
   await until(async () => (await b.call('GET', '/api/room')).data.room.members.length === 3);
   assert.equal((await c.to(b, 'GET', '/api/files/places')).status, 403);
   assert.equal((await b.to(c, 'GET', '/api/files/places')).status, 403);
@@ -162,7 +162,7 @@ test('the real SDK MCP bridge reads and writes on the consumer and never on the 
   a.cookie = (await a.login()).cookie; a.call = (m, u, body) => a.request(m, u, { cookie: a.cookie, body }); a.id = (await a.call('GET', '/api/room')).data.deviceId;
   const b = await device(t);
   const invite = (await a.call('POST', '/api/connections/invite', {})).data;
-  await b.call('POST', '/api/connections/join', { host: a.base, code: invite.code, addresses: [b.base] }); await share(a, b);
+  await b.call('POST', '/api/connections/join', { invitation: invite.link, addresses: [b.base] }); await share(a, b);
   fs.writeFileSync(path.join(a.home, 'identity.txt'), 'PROVIDER PRIVATE');
   fs.writeFileSync(path.join(b.home, 'identity.txt'), 'WORKSPACE CONTENT');
   const id = (await b.call('POST', '/api/chat', { tool: `claude@${a.id}`, cwd: b.home })).data.id;

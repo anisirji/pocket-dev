@@ -141,7 +141,19 @@ const profile = createProfile({ config });
 const renameProfile = (name) => { profile.setName(name); room.refreshProfile().catch(() => {}); return profile.view(); };
 const room = createRoom({ config, urls, profile, intervalMs: Number(process.env.POCKET_DEV_ROOM_PING_MS) || undefined });
 const providerModules = { claude: claudeProvider, codex: codexProvider, antigravity: antigravityProvider, copilot: copilotProvider };
-const connections = createConnections({ room, profile,
+// What an invitation can use. Quick Link and a custom domain count only while the link is up; nothing here starts one.
+function inviteRoutes() {
+  const { internet } = network(), link = tunnel?.view() ?? { status: 'off' };
+  const up = link.status === 'connected' && link.kind === internet.kind;
+  return {
+    wifi: { ok: Boolean(urls().lan), address: urls().lan },
+    quick: { ok: internet.kind === 'quick' && up, configured: internet.kind === 'quick', url: internet.kind === 'quick' && up ? link.url : null,
+      status: link.kind === 'quick' ? link.status : 'off', error: link.kind === 'quick' ? link.error : null },
+    domain: { ok: internet.kind === 'domain' && up, configured: internet.kind === 'domain', hostname: internet.hostname,
+      url: internet.kind === 'domain' ? `https://${internet.hostname}` : null },
+  };
+}
+const connections = createConnections({ room, profile, routes: inviteRoutes,
   installed: () => Object.fromEntries(Object.entries(providerModules).map(([type, provider]) => [type, provider.isInstalled()])),
   schemas: async (types) => Object.fromEntries(await Promise.all(types.map(async (type) => [type, await providerModules[type].settingsSchema()]))),
 });
@@ -987,10 +999,12 @@ const PAGES = {
   '/room-invite.js': 'room-invite.js', '/room.css': 'room.css', '/room-scan.js': 'room-scan.js', '/code-boxes.js': 'code-boxes.js',
   '/connection-qr.js': 'connection-qr.js', '/connection-qr.css': 'connection-qr.css',
   '/vendor/qrcode/qrcode.js': 'vendor/qrcode/qrcode.js', '/vendor/jsqr/jsQR.js': 'vendor/jsqr/jsQR.js', '/terminals-off.js': 'terminals-off.js',
-  '/invite': 'invite.html', '/invite.js': 'invite.js', '/guest.js': 'guest.js', '/guest.css': 'guest.css',
+  '/invite': 'invite.html', '/invite.js': 'invite.js', '/join': 'join.html', '/join.js': 'join.js', '/join.css': 'join.css', '/guest.js': 'guest.js', '/guest.css': 'guest.css',
   '/welcome.js': 'welcome.js', '/name-prompt.js': 'name-prompt.js', '/greeting-copy.js': 'greeting-copy.js', '/favicon.svg': 'favicon.svg', '/keep-caret.js': 'keep-caret.js', '/file-choice.js': 'file-choice.js', '/update-notice.js': 'update-notice.js', '/update-notice.css': 'update-notice.css',
 };
-const PUBLIC_PAGES = new Set(['login.html', 'invite.html', 'invite.js', 'guest.css', 'favicon.svg', 'workspace-cleanup.js']);
+// The /join page shows a computer invitation to anyone with the link. It reads only the URL fragment and calls no API.
+const JOIN_PAGES = ['join.html', 'join.js', 'join.css', 'room-invite.js'];
+const PUBLIC_PAGES = new Set(['login.html', 'invite.html', 'invite.js', 'guest.css', 'favicon.svg', 'workspace-cleanup.js', ...JOIN_PAGES]);
 const CAMERA_HOST_PAGES = new Set(['camera-host.html', 'camera-host.js', 'camera-host.css']);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 
@@ -999,7 +1013,7 @@ function servePage(req, res, pathname) {
   const file = guest && pathname === '/' ? 'guest.html' : PAGES[pathname];
   if (!file || req.method !== 'GET') return sendJson(res, 404, { error: 'Not found' });
   if (CAMERA_HOST_PAGES.has(file) && (!browserCapture || !localCameraHost(req))) return sendJson(res, 403, { error: 'The camera helper only opens on this computer.' });
-  if (guest && !CAMERA_HOST_PAGES.has(file) && !new Set(['guest.html', 'guest.js', 'guest.css', 'files.js', 'file-choice.js', 'files.css', 'invite.html', 'invite.js', 'connection.js', 'messages.js', 'messages.css', 'favicon.svg']).has(file)) return sendJson(res, 403, { error: 'Your role does not allow this page.' });
+  if (guest && !CAMERA_HOST_PAGES.has(file) && !new Set(['guest.html', 'guest.js', 'guest.css', 'files.js', 'file-choice.js', 'files.css', 'invite.html', 'invite.js', 'connection.js', 'messages.js', 'messages.css', 'favicon.svg', ...JOIN_PAGES]).has(file)) return sendJson(res, 403, { error: 'Your role does not allow this page.' });
   if (!guest && !PUBLIC_PAGES.has(file) && !CAMERA_HOST_PAGES.has(file) && !auth.deviceFor(req)) {
     if (!file.endsWith('.html')) return sendJson(res, 401, { error: 'Not logged in' });
     res.writeHead(302, { location: '/login.html' });

@@ -41,14 +41,14 @@ try {
   const a=await start('A'),b=await start('B');
   // Pairing is AI-only until the host answers; showing a QR first must not block a later scan.
   for(const run of [1,2]) {
-    const invite=await a.call('POST','/api/connections/invite',{},true);assert.equal(invite.status,200);assert.match(invite.data.svg,/<svg/);assert.equal(new URL(invite.data.address).port,new URL(a.base).port);
+    const invite=await a.call('POST','/api/connections/invite',{},true);assert.equal(invite.status,200);assert.match(invite.data.svg,/<svg/);assert.equal(new URL(invite.data.link).port,new URL(a.base).port);
     assert.equal((await b.call('POST','/api/connections/invite',{},true)).status,200);
     const before=fs.readFileSync(path.join(b.state,'room.json'),'utf8');
     assert.equal((await b.call('POST','/api/connections/join',{code:'WRNG-WRNG',host:a.base})).status,403);
     assert.equal(fs.readFileSync(path.join(b.state,'room.json'),'utf8'),before);
-    const joined=await b.call('POST','/api/connections/join',{code:invite.data.code,host:a.base});assert.equal(joined.status,200);assert.equal(joined.data.callback.ok,true);
+    const joined=await b.call('POST','/api/connections/join',{invitation: invite.data.link});assert.equal(joined.status,200);assert.equal(joined.data.callback.ok,true);
     for(const s of [a,b]){const state=(await s.call('GET','/api/connections')).data;assert.equal(state.computers.find(c=>!c.self).computerAccess,false);}
-    assert.equal((await b.call('POST','/api/connections/join',{code:invite.data.code,host:a.base})).status,409);
+    assert.equal((await b.call('POST','/api/connections/join',{invitation: invite.data.link})).status,409);
     assert.equal((await b.call('POST','/api/connections/leave',{},true)).status,200);
     await until(async()=>(await a.call('GET','/api/connections')).data.computers.length===1,'leave preserves host');
   }

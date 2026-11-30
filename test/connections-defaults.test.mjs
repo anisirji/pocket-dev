@@ -13,7 +13,7 @@ async function device(t) {
 async function join(host, peer) {
   const invitation = await host.call('POST', '/api/connections/invite', {});
   assert.equal(invitation.status, 200);
-  const joined = await peer.call('POST', '/api/connections/join', { host: host.base, code: invitation.data.code, addresses: [peer.base] });
+  const joined = await peer.call('POST', '/api/connections/join', { invitation: invitation.data.link, addresses: [peer.base] });
   assert.equal(joined.status, 200, JSON.stringify(joined.data));
 }
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CODE_ALPHABET, normalizeCode, isCode, formatCode, parseInvite, inviteProblem, inviteLine, isLoopbackHost, isLoopbackAddress, hostAddress, joinError } from '../public/room-invite.js';
+import { CODE_ALPHABET, normalizeCode, isCode, formatCode, parseInvite, inviteProblem, inviteLine, isLoopbackHost, isLoopbackAddress, hostAddress, joinError, encodeInvitation, decodeInvitation } from '../public/room-invite.js';
 
 test('the code alphabet has nothing that looks like something else', () => {
   assert.equal(CODE_ALPHABET.length, 31);
@@ -59,8 +59,22 @@ test('join errors name the address tried and the likely causes, and tell wrong, 
   assert.match(unreachable, /same Wi-Fi/);
   assert.match(unreachable, /firewall/);
   assert.match(unreachable, /port/);
-  assert.match(joinError('That code is not right. Check it and try again.'), /wrong/);
+  assert.match(joinError('That code is not right. Check it and try again.'), /not valid/);
   assert.match(joinError('That code has expired. Ask the host for a new code.'), /expired/);
   assert.match(joinError('That code was already used. Ask the host for a new code.'), /already used/);
   assert.match(joinError('x', { offline: true }), /offline/);
+});
+
+test('an invitation link carries every host, the inviter and the expiry in its fragment, and parses back', () => {
+  const token = 'A'.repeat(20) + '_-' + 'b'.repeat(21);
+  const payload = encodeInvitation({ token, hosts: ['https://x.trycloudflare.com/', 'http://192.168.1.24:7777'], name: 'Ani', os: 'macOS 14', expiresAt: 1234 });
+  const want = { host: 'https://x.trycloudflare.com', hosts: ['https://x.trycloudflare.com', 'http://192.168.1.24:7777'], code: token, name: 'Ani', os: 'macOS 14', expiresAt: 1234 };
+  for (const text of [`https://x.trycloudflare.com/join#i=${payload}`, ` http://192.168.1.24:7777/join#i=${payload}\n`, payload, `http://localhost:7778/#join=${payload}`]) {
+    assert.deepEqual(parseInvite(text), want, text);
+  }
+  assert.match(payload, /^[A-Za-z0-9_-]+$/, 'base64url, safe in a URL fragment');
+  assert.deepEqual(parseInvite(`http://192.168.1.24:7777/join#i=${payload.slice(0, -12)}`), { host: '', code: '' }, 'a cut-off link is not an invitation');
+  assert.equal(decodeInvitation(encodeInvitation({ token: 'short', hosts: ['http://a:1'] })), null, 'a link needs a full token');
+  assert.equal(decodeInvitation(encodeInvitation({ token, hosts: ['javascript:alert(1)'] })), null, 'a link needs an http host');
+  assert.equal(parseInvite(encodeInvitation({ token, hosts: ['http://a:1'], name: 'Zoë 💻' })).name, 'Zoë 💻', 'names survive as UTF-8');
 });

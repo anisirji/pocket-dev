@@ -4,13 +4,27 @@ import os from 'node:os';
 import { STATE_DIR } from '../core/paths.js';
 import { peerJson } from '../network/peer-client.js';
 import { svgQr } from '../network/qr.js';
+import { encodeInvitation, parseInvite } from '../../public/room-invite.js';
 
 export const PROVIDERS = ['claude', 'codex', 'antigravity', 'copilot'];
-const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
+const fail = (status, message, code) => { throw Object.assign(new Error(message), { status, ...(code && { code }) }); };
 const none = () => ({ computerAccess: false, ai: [] });
+// How a new computer reaches this one, for each invitation route. `routes()` (from the server) says what is up:
+// { wifi: { ok, address }, quick: { ok, configured, url, status, error }, domain: { ok, configured, hostname, url } }.
+// The link opens on this computer's address for the route; the host addresses inside it put the same kind first.
+const ROUTES = {
+  wifi: { internet: false, base: (r) => r.wifi.ok ? r.wifi.address
+    : fail(409, 'This computer has no Wi-Fi address. Connect it to Wi-Fi, or choose Quick Link.', 'no-wifi') },
+  quick: { internet: true, base: (r) => r.quick.ok ? r.quick.url
+    : fail(409, 'Quick Link is off. Turn it on from Admin on this computer, or choose Same Wi-Fi.', 'quick-off') },
+  domain: { internet: true, base: (r) => r.domain.ok ? r.domain.url
+    : r.domain.configured ? fail(409, `${r.domain.hostname} is offline. Check the tunnel in Admin on this computer, or choose Quick Link.`, 'domain-offline')
+      : fail(409, 'No custom domain is set up. Set one up in Admin on this computer, or choose Quick Link.', 'domain-unset') },
+};
+const OFF_ROUTES = { wifi: { ok: false, address: null }, quick: { ok: false, configured: false, url: null }, domain: { ok: false, configured: false, hostname: null, url: null } };
 
 // Only the target computer owns these grants. Network announcements are display hints, never authority.
-export function createConnections({ room, profile = { current: () => ({ name: os.hostname() }) }, stateDir = STATE_DIR, installed = () => ({}), schemas = async () => ({}), supported = () => ['claude', 'codex'], requestPeer = peerJson }) {
+export function createConnections({ room, profile = { current: () => ({ name: os.hostname() }) }, routes = () => OFF_ROUTES, stateDir = STATE_DIR, installed = () => ({}), schemas = async () => ({}), supported = () => ['claude', 'codex'], requestPeer = peerJson }) {
   fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   const file = path.join(stateDir, 'connections.json');
   let data;
@@ -93,7 +107,7 @@ export function createConnections({ room, profile = { current: () => ({ name: os
     return { deviceId: room.deviceId(), migration: data.migration,
       room: network ? { id: network.id, hostId: network.hostId, hostName: members().find((m) => m.deviceId === network.hostId)?.name || '',
         isHost: network.hostId === room.deviceId(), memberCount: members().length } : null,
-      pairing: { canShowQr: !network || network.hostId === room.deviceId(), hostName: members().find((m) => m.deviceId === network?.hostId)?.name || '' },
+      routes: routes(),
       computers: (members().length ? members() : [{ deviceId: room.deviceId(), ...profile.current(), status: 'online', addresses: [] }]).map((m) => {
       const self = m.deviceId === room.deviceId(), local = grant(m.deviceId);
       const remote = m.access?.[room.deviceId()], ask = asking(m.deviceId);
@@ -112,14 +126,28 @@ export function createConnections({ room, profile = { current: () => ({ name: os
       if (!owner || req.roomPeer) return sendJson(res, 403, { error: 'Connection permissions must be approved on this computer.' });
       const [, , , id, action, type] = url.pathname.split('/');
       if (req.method === 'POST' && id === 'create') return sendJson(res, 200, await room.create({}, req));
-      if (req.method === 'POST' && id === 'invite') {
+      if (req.method === 'POST' && id === 'invite' && !action) {
+        const { route = 'wifi' } = await readJson(req);
+        if (!Object.hasOwn(ROUTES, route)) fail(400, 'Choose Same Wi-Fi, Quick Link or Custom domain.');
+        const base = ROUTES[route].base(routes());
         if (!room.view().room) await room.create({}, req);
-        const invitation = room.invite(req);
-        return sendJson(res, 200, { ...invitation, svg: await svgQr(invitation.invite) });
+        const { token, expiresAt, hosts } = await room.inviteLink();
+        const internet = ROUTES[route].internet;
+        const ordered = [...hosts].sort((x, y) => (x.startsWith('https:') !== internet) - (y.startsWith('https:') !== internet));
+        const self = profile.current();
+        const link = `${base}/join#i=${encodeInvitation({ token, hosts: ordered, name: self.name, os: self.device?.osLabel || '', expiresAt })}`;
+        return sendJson(res, 200, { link, expiresAt, route, svg: await svgQr(link) });
+      }
+      if (req.method === 'POST' && id === 'invite' && action === 'cancel') {
+        await room.cancelInvite(parseInvite((await readJson(req)).invitation).code);
+        return sendJson(res, 200, { cancelled: true });
       }
       if (req.method === 'POST' && id === 'join') {
         const body = await readJson(req);
-        const result = await room.join(body, req);
+        // An invitation link, its payload, or an older computer's "address CODE" line. Older callers send code and host.
+        const invitation = body.invitation === undefined ? null : parseInvite(body.invitation);
+        if (invitation && (!invitation.code || !invitation.host)) fail(400, 'That is not a Pocket Dev invitation. Paste the whole link.', 'not-invitation');
+        const result = await room.join(invitation ? { ...body, code: invitation.code, host: invitation.hosts ?? invitation.host } : body, req);
         const peer = member(result.pairing.deviceId);
         if (peer?.publicKey) data.grants[peer.deviceId] = { ...none(), ai: defaultAi(), publicKey: peer.publicKey };
         changed();
@@ -200,7 +228,7 @@ export function createConnections({ room, profile = { current: () => ({ name: os
         return sendJson(res, 200, { disconnected: true });
       }
       return sendJson(res, 404, { error: 'Not found' });
-    } catch (err) { return sendJson(res, err.status || 400, { error: err.message }); }
+    } catch (err) { return sendJson(res, err.status || 400, { error: err.message, ...(err.status && typeof err.code === 'string' && { code: err.code }) }); }
   }
   return { grant, connected, allowed, directory, available, summary, handleApi, announce, onChange: (fn) => changes.add(fn) };
 }
