@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { STATE_DIR } from '../core/paths.js';
+import { cleanDevice } from '../core/profile.js';
 import { CODE_ALPHABET, CODE_LENGTH, normalizeCode, formatCode, isLoopbackHost, inviteLine } from '../../public/room-invite.js';
 
 const INVITE_MS = 10 * 60_000;
@@ -33,7 +34,16 @@ export function reachableAddresses({ req, urls = {}, allowLoopback = loopbackAll
 // Control flows host to member only: the host keeps one secret per member (hostSecret) and presents it when it tells
 // a member something. A member keeps only the secret the host minted for it at join (memberSecret), which lets it
 // report liveness or leave. Leaving or being kicked deletes the room from room.json, secrets included.
-export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fetchImpl = fetch, now = Date.now, intervalMs = 30_000, allowLoopback = loopbackAllowed,
+// Stand-in for core/profile.js when a room runs without config (unit tests): the name lives in memory.
+function memoryProfile() {
+  let name = os.hostname();
+  return { current: () => ({ name }), setName: (next) => { name = next; } };
+}
+
+// A name given while pairing is the person's display name, so the name the room syncs agrees with it.
+const nameFrom = (body, profile) => { const name = text(body.name, 40); if (name) profile.setName(name); return profile.current(); };
+
+export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), profile = memoryProfile(), fetchImpl = fetch, now = Date.now, intervalMs = 30_000, allowLoopback = loopbackAllowed,
   every = (fn, ms) => { const timer = setInterval(fn, ms); timer.unref?.(); return () => clearInterval(timer); } }) {
   fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   const file = path.join(stateDir, 'room.json');
@@ -72,7 +82,15 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
   const need = () => data.room || fail(409, 'This device is not in a room.');
   const needHost = () => { need(); if (!isHost()) fail(403, 'Only the host can do this.'); };
   const myAddresses = (req) => reachableAddresses({ req, urls: urls(), allowLoopback: allowLoopback() });
-  const publicMember = ({ deviceId, name, addresses, role, joinedAt, level, folders, grantRole, lastSeen, publicKey, access }) => ({ deviceId, name, addresses, role, joinedAt, level, folders, publicKey, access, ...(grantRole && { grantRole }), ...(lastSeen && { lastSeen }) });
+  const publicMember = ({ deviceId, name, device, addresses, role, joinedAt, level, folders, grantRole, lastSeen, publicKey, access }) => ({ deviceId, name, ...(device && { device }), addresses, role, joinedAt, level, folders, publicKey, access, ...(grantRole && { grantRole }), ...(lastSeen && { lastSeen }) });
+  // A member's name and device details travel on its ping, so a rename reaches the host within one interval and needs no extra message.
+  function applyProfile(member, { name, device }) {
+    const nextName = text(name, 40), nextDevice = cleanDevice(device);
+    let moved = false;
+    if (nextName && nextName !== member.name) { member.name = nextName; moved = true; }
+    if (nextDevice && JSON.stringify(nextDevice) !== JSON.stringify(member.device)) { member.device = nextDevice; moved = true; }
+    return moved;
+  }
   // A member only reaches the other members through the host, so while the host is out of reach they all count as offline.
   const statusOf = (m) => {
     if (m.deviceId === data.deviceId) return 'online';
@@ -161,10 +179,10 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
 
   async function create(body, req) {
     if (data.room) fail(409, 'This device is already in a room. Leave it first.');
-    const name = text(body.name) || os.hostname();
+    const { name, device } = nameFrom(body, profile);
     const list = body.addresses === undefined ? myAddresses(req) : body.addresses;
     data.room = { id: crypto.randomBytes(8).toString('hex'), hostId: data.deviceId, revoked: [], members: [
-      { deviceId: data.deviceId, name, publicKey: data.identity.publicKey, addresses: addresses(list), role: 'host', joinedAt: now(), ...access({ level: 'admin' }) }] };
+      { deviceId: data.deviceId, name, ...(device && { device }), publicKey: data.identity.publicKey, addresses: addresses(list), role: 'host', joinedAt: now(), ...access({ level: 'admin' }) }] };
     persist();
     return view();
   }
@@ -196,7 +214,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
     try {
       const code = text(body.code, 200) || fail(400, 'Give the join code.');
       const hostAddresses = addresses(Array.isArray(body.host) ? body.host : [body.host], { host: true });
-      const self = { deviceId: data.deviceId, name: text(body.name) || os.hostname(), publicKey: data.identity.publicKey, addresses: addresses(body.addresses ?? myAddresses(req)), ...access(body) };
+      const self = { deviceId: data.deviceId, ...nameFrom(body, profile), publicKey: data.identity.publicKey, addresses: addresses(body.addresses ?? myAddresses(req)), ...access(body) };
       if (hostAddresses.some((address) => self.addresses.includes(address))) fail(400, 'This QR belongs to this computer. Show the QR on the other computer and scan that one.', 'same-computer');
       const hostSecret = secret();
       const r = await send({ addresses: hostAddresses }, 'accept', { code, hostSecret, ...self });
@@ -251,7 +269,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
     if (!entry) fail(403, 'That code is not right. Check it and try again.', 'wrong-code');
     if (entry.usedAt) fail(403, 'That code was already used. Ask the host for a new code.', 'used-code');
     if (entry.expiresAt <= now()) fail(403, 'That code has expired. Ask the host for a new code.', 'expired-code');
-    const info = { publicKey: body.publicKey, name: text(body.name) || fail(400, 'Give a name.'), addresses: addresses(body.addresses), ...access(body) };
+    const info = { publicKey: body.publicKey, name: text(body.name) || fail(400, 'Give a name.'), device: cleanDevice(body.device), addresses: addresses(body.addresses), ...access(body) };
     const deviceId = text(body.deviceId, 64) || fail(400, 'Give a device id.');
     if (accessResolver && (!/^[0-9a-f]{4,64}$/.test(deviceId) || typeof body.publicKey !== 'string' || body.publicKey.length > 1000)) fail(400, 'A verified device identity is required.');
     if (accessResolver) { try { if (crypto.createPublicKey(body.publicKey).asymmetricKeyType !== 'ed25519') throw new Error(); } catch { fail(400, 'Invalid device identity.'); } }
@@ -354,7 +372,9 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
         try { if (crypto.createPublicKey(body.publicKey).asymmetricKeyType === 'ed25519') member.publicKey = body.publicKey; } catch {}
       }
       member.lastSeen = now();
+      const renamed = applyProfile(member, body);
       persist();
+      if (renamed) { announce(member.deviceId); changed(); }
       const callback = body.check === true ? await probe(member) : undefined;
       return { ok: true, deviceId: data.deviceId, roomId: data.room.id, hostId: data.room.hostId, members: publicMembers(), revoked: data.room.revoked, ...(callback && { callback }) };
     } else if (!fromHost(body)) fail(403, 'Not the host of this room.');
@@ -365,7 +385,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
   // how a member that missed an announcement catches up. A host that says this device was removed ends its access here too.
   async function pingPeer(peer) {
     const host = isHost();
-    const r = await send(peer, 'ping', { roomId: data.room.id, from: data.deviceId, secret: host ? peer.hostSecret : data.room.memberSecret, publicKey: data.identity.publicKey });
+    const r = await send(peer, 'ping', { roomId: data.room.id, from: data.deviceId, secret: host ? peer.hostSecret : data.room.memberSecret, publicKey: data.identity.publicKey, ...(!host && profile.current()) });
     if (!host && r.status === 403 && /removed/.test(r.body.error || '')) { drop(); return r; }
     if (r.status === 200) {
       unreachable.delete(peer.deviceId);
@@ -392,6 +412,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
     try {
       await flush();
       if (!data.room) return;
+      if (isHost() && applyProfile(me(), profile.current())) { persist(); announce(); changed(); }
       const peers = isHost() ? data.room.members.filter((m) => m.deviceId !== data.deviceId) : [hostName()];
       await Promise.all(peers.map((m) => pingPeer(m).catch(() => {})));
     } finally { ticking = false; }
@@ -519,9 +540,9 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
 
   // For the machine switcher: every device, whether it answers, and the rank this device's user has there.
   async function devices(fresh) {
-    if (!data.room) return { deviceId: data.deviceId, devices: [{ deviceId: data.deviceId, name: os.hostname(), self: true, rank: 'owner', online: true, path: 'direct' }] };
+    if (!data.room) return { deviceId: data.deviceId, devices: [{ deviceId: data.deviceId, ...profile.current(), self: true, rank: 'owner', online: true, path: 'direct' }] };
     if (fresh) await live();
-    return { deviceId: data.deviceId, devices: publicMembers().map((m) => ({ deviceId: m.deviceId, name: m.name, role: m.role, online: m.status === 'online',
+    return { deviceId: data.deviceId, devices: publicMembers().map((m) => ({ deviceId: m.deviceId, name: m.name, ...(m.device && { device: m.device }), role: m.role, online: m.status === 'online',
       self: m.deviceId === data.deviceId, rank: m.deviceId === data.deviceId ? 'owner' : accessResolver ? (m.access?.[data.deviceId]?.computerAccess ? 'admin' : 'external') : m.level, ...(m.level === 'collaborator' && m.deviceId !== data.deviceId && { folders: m.folders }),
       path: m.deviceId === data.deviceId || isHost() || m.role === 'host' ? 'direct' : 'host' })) };
   }
@@ -564,7 +585,14 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
   }
 
 
-  return { handleApi, view, tick, members: () => data.room ? publicMembers() : [],
+  // Sends this computer's name and device details now instead of at the next interval.
+  async function refreshProfile() {
+    if (!data.room) return;
+    if (isHost()) { if (applyProfile(me(), profile.current())) { persist(); await announce(); changed(); } return; }
+    await pingPeer(hostName());
+  }
+
+  return { handleApi, view, tick, refreshProfile, members: () => data.room ? publicMembers() : [],
     signMessage: (message) => crypto.sign(null, Buffer.from(message), data.identity.privateKey).toString('base64'),
     verifyMessage: (id, message, signature) => { try { return typeof signature === 'string' && crypto.verify(null, Buffer.from(message), keyResolver?.(id) || data.room?.members.find((m) => m.deviceId === id)?.publicKey, Buffer.from(signature, 'base64')); } catch { return false; } },
     create, invite, join, leave, end, kick, handover, devices, signRequest, legacyMembers, setLocalAccess,

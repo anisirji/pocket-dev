@@ -39,6 +39,7 @@ import { collectPerformance } from './machine/performance.js';
 import { createTunnel } from './network/tunnel.js';
 import { createMessages } from './rooms/messages.js';
 import { createRoom } from './rooms/room.js';
+import { createProfile } from './core/profile.js';
 import { createForward } from './network/forward.js';
 import { createRemotePorts } from './network/remote-ports.js';
 import { createConnections } from './auth/connections.js';
@@ -135,7 +136,8 @@ const auth = createAuth({ config, port: PORT, urls, localNote: LOCAL_NOTE,
 });
 collaborators = createCollaborators({ config, auth, urls });
 collaborators.revokeRoom(null); // Retain project copies while retiring inherited room grants.
-const room = createRoom({ config, urls, intervalMs: Number(process.env.POCKET_DEV_ROOM_PING_MS) || undefined });
+const profile = createProfile({ config });
+const room = createRoom({ config, urls, profile, intervalMs: Number(process.env.POCKET_DEV_ROOM_PING_MS) || undefined });
 const providerModules = { claude: claudeProvider, codex: codexProvider, antigravity: antigravityProvider, copilot: copilotProvider };
 const connections = createConnections({ room,
   installed: () => Object.fromEntries(Object.entries(providerModules).map(([type, provider]) => [type, provider.isInstalled()])),
@@ -678,6 +680,15 @@ async function handleApi(req, res, url) {
     return handlePowerApi(req, res, url.pathname.split('/')[4], { readJson, sendJson, wss, sessions });
   }
   if (!auth.deviceFor(req)) return sendJson(res, 401, { error: 'Not logged in' });
+  if (resource === 'profile' && !key) {
+    // A computer opened from another one asks for its name on its own screen, never through the visitor.
+    if (req.method === 'GET') return sendJson(res, 200, { ...profile.view(), ...(req.roomPeer && { needsName: false }) });
+    if (req.method !== 'PUT') return sendJson(res, 405, { error: 'Method not allowed' });
+    if (req.roomPeer) return sendJson(res, 403, { error: 'Change the name on that computer itself.' });
+    try { profile.setName((await readJson(req)).name); } catch (err) { return sendJson(res, err.status || 400, { error: err.message }); }
+    room.refreshProfile().catch(() => {});
+    return sendJson(res, 200, profile.view());
+  }
   if (resource === 'features' && req.method === 'GET') return sendJson(res, 200, await features.check(key, { fresh: url.searchParams.get('fresh') === '1' }));
   if (url.pathname === '/api/screen/control/support' && req.method === 'GET') {
     if (config.read().screenView === false) return sendJson(res, 403, { error: 'Screen access is turned off.' });
@@ -977,7 +988,7 @@ const PAGES = {
   '/connection-qr.js': 'connection-qr.js', '/connection-qr.css': 'connection-qr.css',
   '/vendor/qrcode/qrcode.js': 'vendor/qrcode/qrcode.js', '/vendor/jsqr/jsQR.js': 'vendor/jsqr/jsQR.js', '/terminals-off.js': 'terminals-off.js',
   '/invite': 'invite.html', '/invite.js': 'invite.js', '/guest.js': 'guest.js', '/guest.css': 'guest.css',
-  '/welcome.js': 'welcome.js', '/greeting-copy.js': 'greeting-copy.js', '/favicon.svg': 'favicon.svg', '/keep-caret.js': 'keep-caret.js', '/file-choice.js': 'file-choice.js', '/update-notice.js': 'update-notice.js', '/update-notice.css': 'update-notice.css',
+  '/welcome.js': 'welcome.js', '/name-prompt.js': 'name-prompt.js', '/greeting-copy.js': 'greeting-copy.js', '/favicon.svg': 'favicon.svg', '/keep-caret.js': 'keep-caret.js', '/file-choice.js': 'file-choice.js', '/update-notice.js': 'update-notice.js', '/update-notice.css': 'update-notice.css',
 };
 const PUBLIC_PAGES = new Set(['login.html', 'invite.html', 'invite.js', 'guest.css', 'favicon.svg', 'workspace-cleanup.js']);
 const CAMERA_HOST_PAGES = new Set(['camera-host.html', 'camera-host.js', 'camera-host.css']);

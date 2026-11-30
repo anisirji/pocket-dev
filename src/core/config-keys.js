@@ -19,7 +19,14 @@ const hostList = (text) => {
   return hosts;
 };
 
+const displayName = (text) => {
+  const name = text.replace(/\s+/g, ' ').trim();
+  if (!name || name.length > 40) throw new Error('must be 1 to 40 characters');
+  return name;
+};
+
 export const KEYS = {
+  displayName: { parse: displayName, restart: false, help: 'Your name, shown on computers you connect to (1 to 40 characters)' },
   port: { parse: integer(1024, 65535), restart: true, help: 'Phone port (default 7777)' },
   adminPort: { parse: integer(1024, 65535), restart: true, help: 'Admin page port on this computer (default: port + 1)' },
   awake: { parse: oneOf('off', 'plugged', 'always'), restart: false, help: 'Keep this computer awake: off, plugged, always' },

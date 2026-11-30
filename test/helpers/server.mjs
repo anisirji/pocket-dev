@@ -57,7 +57,7 @@ exec sleep 300
 }
 
 // `reuse` starts the same server again after it was killed: same state folder, HOME, config and ports.
-export async function startServer(t, { network, devices, token, lanIpFile = true, traceUrl, env: extraEnv, reuse, repo = REPO } = {}) {
+export async function startServer(t, { network, devices, token, lanIpFile = true, traceUrl, env: extraEnv, reuse, repo = REPO, displayName = 'Test user' } = {}) {
   const root = reuse ? reuse.root : fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-dev-internet-'));
   const home = path.join(root, 'home'), state = path.join(root, 'state'), record = path.join(root, 'cloudflared-record');
   const config = path.join(root, 'config.json');
@@ -67,7 +67,7 @@ export async function startServer(t, { network, devices, token, lanIpFile = true
     fs.mkdirSync(path.join(home, 'Desktop'));
     fs.mkdirSync(state, { mode: 0o700 });
     fs.mkdirSync(record);
-    fs.writeFileSync(config, JSON.stringify({ password: 'test-password', awake: 'off', fileRoots: [home], maxDevices: 20, ...(network && { network }) }));
+    fs.writeFileSync(config, JSON.stringify({ password: 'test-password', awake: 'off', fileRoots: [home], maxDevices: 20, ...(displayName && { displayName }), ...(network && { network }) }));
     if (devices) fs.writeFileSync(path.join(state, 'devices.json'), JSON.stringify({ devices }));
     if (token) fs.writeFileSync(path.join(state, 'tunnel-token'), `${token}\n`, { mode: 0o600 });
     fs.writeFileSync(lanIp, '127.0.0.1');
