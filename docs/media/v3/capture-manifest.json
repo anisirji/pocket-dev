@@ -1,9 +1,9 @@
 {
-  "version": "3.0.0",
+  "version": "3.0.3",
   "assets": [
     {
       "id": "ai-chat",
-      "version": "3.0.0",
+      "version": "3.0.3",
       "source": "Actual Pocket Dev UI on disposable local servers",
       "data": "Sanitized sample project and scripted provider responses; no owner files or conversations",
       "note": "AI output is scripted sample data. Native provider handoff is not executed by this capture.",
@@ -14,50 +14,52 @@
       "files": [
         {
           "path": "docs/media/v3/ai-chat.png",
-          "bytes": 75740,
-          "sha256": "f0fd90aa9e369d0ab15e48cd034299aeff63eaad2869c585e0c712a0af06dd3b"
+          "bytes": 75796,
+          "sha256": "4271bd234b7294007f437eb5270c9549307c65bfc11108c9740855cd029b01bb"
         },
         {
           "path": "docs/media/v3/ai-chat.gif",
-          "bytes": 106586,
-          "sha256": "f9fa36a806033a58308c9660a3f51879047071904bc803b8d501752f0df19de8"
+          "bytes": 105789,
+          "sha256": "126b104c15fd91910a4798ee8de5a52e5e6b165ea8df6b335ecb9912d62f22a4"
         },
         {
           "path": "docs/media/v3/ai-chat-mobile.png",
-          "bytes": 68796,
-          "sha256": "d838fccf4efc915302accae792d767d3f227d46947eb3580a3cac8925c0cfec7"
+          "bytes": 68836,
+          "sha256": "705b8ef180787d823ac994bcfc81ea825dfcd9769033cf0a78456763dae368ec"
         }
       ],
       "manualStability": "pending"
     },
     {
       "id": "ai-sharing",
-      "version": "3.0.0",
+      "version": "3.0.3",
       "source": "Actual Pocket Dev UI on disposable local servers",
       "data": "Sanitized sample project and scripted provider responses; no owner files or conversations",
-      "note": "Both demo computers run on this Mac. This does not represent a physical Windows/Linux connection or transfer subscription entitlement.",
+      "note": "Both demo computers run on this Mac, and only Claude can be shared in this isolated setup; the other switches show their actual status there. This does not represent a physical Windows/Linux connection or transfer subscription entitlement.",
       "checks": [
         "Two isolated servers paired through the real connection APIs",
-        "Provider grant applied and shared provider selected",
+        "AI Tools lists Claude, Codex, Antigravity and Copilot with one sharing switch each and the recipient above them",
+        "Claude shared by turning its switch on in the UI",
+        "Shared Claude opened New chat with that source preselected on the receiving computer",
         "AI-only grant refused computer performance access"
       ],
       "files": [
         {
           "path": "docs/media/v3/ai-sharing.png",
-          "bytes": 74695,
-          "sha256": "a9b7db188731564ae9d2c2b4f40747601c8936eae5e3b63a35c72acd4c618bf7"
+          "bytes": 90296,
+          "sha256": "02e7573cccd60a20f7c9aa1561925542e66d32e4ae2b5ddaa7ff76a7613e418c"
         },
         {
           "path": "docs/media/v3/ai-sharing.gif",
-          "bytes": 112813,
-          "sha256": "2d4aca31eb72a897932a3cd29e5f182c91fc741aa4051f8e176d484c39ee941a"
+          "bytes": 180793,
+          "sha256": "3f4471fbee0888f1e80325d8eaaef0e5358ae6d57686244417c118dc8c7b8d09"
         }
       ],
       "manualStability": "pending"
     },
     {
       "id": "camera-audio",
-      "version": "3.0.0",
+      "version": "3.0.3",
       "source": "Actual Pocket Dev UI on disposable local servers",
       "data": "Sanitized sample project and scripted provider responses; no owner files or conversations",
       "note": "Generated video and audio only. A GIF has no sound; physical media permissions, audible quality and network performance require manual validation.",
@@ -70,20 +72,20 @@
       "files": [
         {
           "path": "docs/media/v3/camera-audio.png",
-          "bytes": 101497,
-          "sha256": "58453969dd40927cf5d6a418d1267a5be56b23fb033111a56a50c45a2979f4f4"
+          "bytes": 102868,
+          "sha256": "2195624cff613cc17ac3fe9bd459ee0e77243119813039db1413c773238e2fe9"
         },
         {
           "path": "docs/media/v3/camera-audio.gif",
-          "bytes": 97176,
-          "sha256": "04e7d03c0803e878b15cbfa282ec289284855a4b58e6e9223e0a4d0cfd31407c"
+          "bytes": 97156,
+          "sha256": "40de3c52a3aff992d849410e7ed711ead84b88aae72a52da181112c4c6ea35a6"
         }
       ],
       "manualStability": "pending"
     },
     {
       "id": "computer-management",
-      "version": "3.0.0",
+      "version": "3.0.3",
       "source": "Actual Pocket Dev UI on disposable local servers",
       "data": "Sanitized sample project and scripted provider responses; no owner files or conversations",
       "note": "Available readings come from the isolated server; unavailable platform sensors remain unavailable.",
@@ -94,44 +96,48 @@
       "files": [
         {
           "path": "docs/media/v3/computer-management.png",
-          "bytes": 110202,
-          "sha256": "7ee0d75556d50d2fbce54e1f4deb929820986e8bbe1a2849ddc2c45d7a8f9091"
+          "bytes": 106670,
+          "sha256": "9991968cc29b7eba29be6e093daa7519b40bbaf680cf8fe01cc4042dcf110daa"
         },
         {
           "path": "docs/media/v3/computer-management.gif",
-          "bytes": 131826,
-          "sha256": "78b7f9c45af7500681ec66c76fd3ed3c5e5c9fecb546f454f356c3393a9965b7"
+          "bytes": 130217,
+          "sha256": "7f060d9ab9b372f24e7eefc0e4e2a7d4045af16875c668245c03b649d06d1c6f"
         }
       ],
       "manualStability": "pending"
     },
     {
       "id": "connectivity",
-      "version": "3.0.0",
+      "version": "3.0.3",
       "source": "Actual Pocket Dev UI on disposable local servers",
       "data": "Sanitized sample project and scripted provider responses; no owner files or conversations",
-      "note": "Remote connectivity uses a local tunnel fixture and reserved example hostname, not a real public tunnel.",
+      "note": "Remote connectivity uses a local tunnel fixture and reserved example hostname, not a real public tunnel. Pairing runs between two disposable servers on this Mac over loopback; the joining computer is given the display name Demo workspace. Camera scanning and the HTTP photo fallback are not shown.",
       "checks": [
         "Local and Remote selector rendered with Local as default",
-        "Only share-address codes captured; no login code minted"
+        "Only share-address codes captured; no login code minted",
+        "Pairing QR shown in Connected computers; its one-time code was spent by the demo join",
+        "Pasting the connection line filled the boxed code, address and separate port fields",
+        "Joined computer waited while the QR computer asked whether it is the owner's computer",
+        "After Yes, the joined computer offered Approve as my computer"
       ],
       "files": [
         {
           "path": "docs/media/v3/connectivity.png",
-          "bytes": 103455,
-          "sha256": "736d1c1478db08f5d53166eaae2541a2fe06aa72ffb065bf21a2bd4e5df8a3b2"
+          "bytes": 104702,
+          "sha256": "1de9cf02055545d75b925a1ef8b0977b32f58e683c34111c37dad413d3d24a1c"
         },
         {
           "path": "docs/media/v3/connectivity.gif",
-          "bytes": 101905,
-          "sha256": "916de1c86c715dceb64537b1d9c97e7c97c062d02b4e0686654a7573bbbdd31b"
+          "bytes": 335005,
+          "sha256": "5281563c686e0048972e4f0dd53392000d0a7dd0feadf1b305f41aebb913699d"
         }
       ],
       "manualStability": "pending"
     },
     {
       "id": "developer-tools",
-      "version": "3.0.0",
+      "version": "3.0.3",
       "source": "Actual Pocket Dev UI on disposable local servers",
       "data": "Sanitized sample project and scripted provider responses; no owner files or conversations",
       "note": "Developer tools shown with disposable project files and terminals.",
@@ -142,20 +148,20 @@
       "files": [
         {
           "path": "docs/media/v3/developer-tools.png",
-          "bytes": 124745,
-          "sha256": "1ab6feb07de0930b51f48fbb23fb334f24f353382e38c09026ea499ef35c1248"
+          "bytes": 124814,
+          "sha256": "d37c6af5fe9c066701bd98dec0d092bce37579405fcbc6cda3319b14ed1de059"
         },
         {
           "path": "docs/media/v3/developer-tools.gif",
-          "bytes": 111225,
-          "sha256": "77bbd618581fd08bc18c4f5d41447646d8372bb53dede0e2e4aa19c4ab97af40"
+          "bytes": 111589,
+          "sha256": "79f92c182d54c9a6384cd9aa3c33aa3cdb1debb6b4812ae6b87af7cf6b768308"
         }
       ],
       "manualStability": "pending"
     },
     {
       "id": "notifications",
-      "version": "3.0.0",
+      "version": "3.0.3",
       "source": "Actual Pocket Dev UI on disposable local servers",
       "data": "Sanitized sample project and scripted provider responses; no owner files or conversations",
       "note": "Sound synthesis was counted with browser output muted. A GIF cannot demonstrate audible quality; vendor push is not exercised.",
@@ -166,20 +172,20 @@
       "files": [
         {
           "path": "docs/media/v3/notifications.png",
-          "bytes": 116635,
-          "sha256": "d5dbf5e50e8cae03f869f32ca6cb0028e298cac143e0b2c8cd88154e3c6a8430"
+          "bytes": 116509,
+          "sha256": "9b9aacdf1d23e7d5b53b4b32314006bdedf02aa5203452fad21ce2f1810b69b2"
         },
         {
           "path": "docs/media/v3/notifications.gif",
-          "bytes": 106295,
-          "sha256": "053b2fcbfad1e4a5d33c4ef43e1332cc1dcdc10df1ee5034b70ea1aa8b72584b"
+          "bytes": 106314,
+          "sha256": "6978c305a8defa0fe6b4a62fbbd1075341037c348450904a4f2532711867b777"
         }
       ],
       "manualStability": "pending"
     },
     {
       "id": "screen",
-      "version": "3.0.0",
+      "version": "3.0.3",
       "source": "Actual Pocket Dev UI on disposable local servers",
       "data": "Sanitized sample project and scripted provider responses; no owner files or conversations",
       "note": "Desktop picture is a previously captured demo Workspace; native capture and OS input are simulated to protect the owner desktop.",
@@ -191,20 +197,20 @@
       "files": [
         {
           "path": "docs/media/v3/screen.png",
-          "bytes": 131062,
-          "sha256": "57eeb16fc982b5d782dcec16c85a4bf055536e3cd8d7866d63113ef52e8cfef7"
+          "bytes": 131046,
+          "sha256": "1388688427a8ad5cb335de329f7bd0410379f0ab1d18d332a00780144b4de665"
         },
         {
           "path": "docs/media/v3/screen.gif",
-          "bytes": 182003,
-          "sha256": "13e83180550142ac687bcbdbc20bd9e6ce56dd6c7893f77ea41ebd1cce888c20"
+          "bytes": 180109,
+          "sha256": "96057d978572f8896c3b0a92604ec9138834413b856627e17306872ad6226a54"
         }
       ],
       "manualStability": "pending"
     },
     {
       "id": "setup",
-      "version": "3.0.0",
+      "version": "3.0.3",
       "source": "Actual Pocket Dev UI on disposable local servers",
       "data": "Sanitized sample project and scripted provider responses; no owner files or conversations",
       "note": "No installer, permission dialog, password change or login QR was invoked.",
@@ -228,7 +234,7 @@
     },
     {
       "id": "workspace",
-      "version": "3.0.0",
+      "version": "3.0.3",
       "source": "Actual Pocket Dev UI on disposable local servers",
       "data": "Sanitized sample project and scripted provider responses; no owner files or conversations",
       "note": "Only generated demo project files, scripted conversation and disposable terminals are shown.",
@@ -246,8 +252,8 @@
         },
         {
           "path": "docs/media/v3/workspace.gif",
-          "bytes": 133531,
-          "sha256": "c4dbf87c8e3ab15b69f0c1a6c05df97beac6788965b42d3b51e03ae75f1d2987"
+          "bytes": 133540,
+          "sha256": "4f8925e88c39c02d3d4256b60243fa3edabc8b3b38bc1557afa81c657c032787"
         },
         {
           "path": "docs/media/v3/workspace-mobile.png",

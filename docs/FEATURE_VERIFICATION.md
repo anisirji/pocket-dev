@@ -7,14 +7,14 @@ This presentation refresh captures the actual shipping UI with isolated sample d
 | Feature | Implemented | Demonstration scope | Separate device certification |
 | --- | --- | --- | --- |
 | [AI Chat](FEATURES.md#ai-chat) | Yes | Real conversation UI with scripted agent responses. The capture checks the continuation action; native account handoff still needs manual testing. | Pending |
-| [AI Sharing](FEATURES.md#ai-sharing) | Yes | Two disposable servers on one Mac exercise pairing, provider grants and AI-only access boundaries. Physical cross-computer use and provider account permissions need manual testing. | Pending |
+| [AI Sharing](FEATURES.md#ai-sharing) | Yes | Two disposable servers on one Mac. The capture turns on Claude’s switch in the single-page AI Tools list, then opens New chat on the other computer with that shared source selected, and checks the AI-only access boundary. Physical cross-computer use and provider account permissions need manual testing. | Pending |
 | [Workspace](FEATURES.md#workspace) | Yes | Actual editor saves, terminal output and Git Graph in a scratch repository. No private project is used. | Pending |
 | [Smart Notifications](FEATURES.md#smart-notifications) | Yes | One toast and one sound-synthesis request verified for a repeated event ID. Output was muted; no external vendor push was sent. | Pending |
 | [Remote Screen & Control](FEATURES.md#remote-screen--control) | Yes | Real control UI, approval and revocation, with a demo Workspace image and inert input adapter. No owner desktop pixels or OS input are captured. | Pending |
 | [Camera & Audio](FEATURES.md#camera--audio) | Yes | Real WebRTC UI and packet flow with generated video/audio. No physical camera, private microphone recording or audible-quality claim. | Pending |
 | [Developer Tools](FEATURES.md#developer-tools) | Yes | Real scratch files, PTY output, Git status and graph. No private project or external development port is exposed. | Pending |
 | [Computer Management](FEATURES.md#computer-management) | Yes | Existing controls and health interface; platform-dependent readings stay available or unavailable as reported. No power action is executed. | Pending |
-| [Connected & Self-hosted](FEATURES.md#connected--self-hosted) | Yes | Local/Remote share-address UI using an isolated tunnel fixture. No login QR, credential or real public tunnel is captured. | Pending |
+| [Connected & Self-hosted](FEATURES.md#connected--self-hosted) | Yes | Local/Remote share-address QR, then QR pairing between two disposable servers: guided code entry, the ownership question and Approve as my computer. No login QR, credential or real public tunnel is captured. | Pending |
 | [Simple Setup & Help](FEATURES.md#simple-setup--help) | Yes | Actual graphical setup and existing contextual help. No installer, system permission dialog or password change is executed. | Pending |
 
 ## Not yet certified on specific devices

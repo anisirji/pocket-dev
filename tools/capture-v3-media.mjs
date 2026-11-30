@@ -30,10 +30,13 @@ const shell = write('demo-shell', '#!/bin/sh\nexport PS1="demo-app \\$ "\nexec /
 const hostRecord = path.join(scratch, 'camera-host-url');
 const fake = write('demo-agent.mjs', fs.readFileSync(path.join(repo, 'test/helpers/fake-claude.mjs'),'utf8').replaceAll("model: 'fake'","model: 'demo'").replace('Done. The app now has a dark mode toggle and all 12 tests still pass. Want me to remember the choice between visits?', 'Demo response: the proposed theme toggle is shown above. Review the changes before applying them.').replace('Tests: 12 passed','Scripted demo command output'));
 const manifestFile = path.join(out, 'capture-manifest.json');
-let manifest = fs.existsSync(manifestFile) ? JSON.parse(fs.readFileSync(manifestFile)) : { version: '3.0.0', assets: [] };
-async function cleanPage(page, servers) {
+const version = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'))).version;
+let manifest = fs.existsSync(manifestFile) ? JSON.parse(fs.readFileSync(manifestFile)) : { version, assets: [] };
+// Every demo server runs on this Mac and so shares its real hostname; `name` is what that hostname reads as on this page.
+const computerName = os.hostname(), shortName = computerName.replace(/\.local$/i, '');
+async function cleanPage(page, servers, name = 'Demo Mac') {
   const replacements = servers.flatMap(s => [[fs.realpathSync(s.home), '~/demo'], [s.home, '~/demo'], [fs.realpathSync(s.root), '/tmp/pocket-demo'], [s.root, '/tmp/pocket-demo']]).sort((a,b)=>b[0].length-a[0].length);
-  replacements.push([os.hostname(), 'Demo Mac'], [os.homedir(), '~']);
+  replacements.push([computerName, name], [shortName, name], [os.homedir(), '~']);
   await page.addInitScript((pairs) => {
     localStorage.setItem('pd-welcome-shown', '1');
     const scrub = () => {
@@ -44,22 +47,26 @@ async function cleanPage(page, servers) {
     document.addEventListener('DOMContentLoaded', () => { scrub(); new MutationObserver(scrub).observe(document.body, { childList:true, subtree:true, characterData:true }); });
   }, replacements);
 }
-async function pageFor(server, { width = 1280, height = 800, workspace = false } = {}, servers = [server]) {
+async function pageFor(server, { width = 1280, height = 800, workspace = false, name } = {}, servers = [server]) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: 'dark', permissions: ['microphone'] });
   const login = await server.login(); const eq=login.cookie.indexOf('=');
   await context.addCookies([{ name:login.cookie.slice(0,eq),value:login.cookie.slice(eq+1),url:server.base }]);
-  const page=await context.newPage(); await cleanPage(page,servers);
+  const page=await context.newPage(); await cleanPage(page,servers,name);
   if (workspace) await page.addInitScript(root => localStorage.setItem('pd.workspace', JSON.stringify({root})), server.demo);
   await page.goto(server.base + (workspace ? '/workspace.html' : '/'));
   page.setDefaultTimeout(12000);
   return {page,context,cookie:login.cookie};
 }
 async function frame(page, id, index) {
+  // The capture Mac's own low-disk warning is not part of any demonstration; close it with its own Dismiss button.
+  const storage = page.locator('.ms-banner:visible', { hasText: 'storage is low' }).getByRole('button', { name: 'Dismiss', exact: true });
   await page.evaluate(() => document.fonts.ready); await pause(350);
+  if (await storage.count()) { await storage.click({ timeout: 2000 }).catch(() => {}); await pause(150); }
   for (const child of page.frames()) {
     const found = await child.evaluate(() => ({ text:document.body?.innerText||'', loginQr:[...document.querySelectorAll('[aria-label="One-time Pocket Dev login QR"]')].some(n=>n.getClientRects().length&&n.querySelector('svg')), fields:[...document.querySelectorAll('input,textarea')].filter(e=>e.type!=='password').map(e=>e.value).join('\n') })).catch(()=>({text:'',fields:''}));
     const hay=found.text+'\n'+found.fields;
     assert.ok(!hay.includes(os.homedir()),'owner path excluded');
+    assert.ok(!hay.toLowerCase().includes(shortName.toLowerCase()),'owner computer name excluded');
     assert.ok(!/\b(?:ghp_|github_pat_|sk-ant-|sk-proj-)[A-Za-z0-9_-]+/.test(hay),'credentials excluded');
     assert.ok(!/[?&](?:k|h|token)=[a-f0-9]{32,}/i.test(hay),'connection credentials excluded');
     assert.ok(!found.loginQr,'never capture a usable login QR');
@@ -72,8 +79,8 @@ function finish(id, frames, checks, note, primary=frames.length-1, extras=[]) {
   const gif=path.join(out,id+'.gif');
   execFileSync(process.env.FFMPEG_PATH||'ffmpeg',['-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',concat,'-filter_complex','fps=5,scale=960:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=96:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3','-loop','0',gif],{stdio:'pipe'});
   const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
-  const asset={id,version:'3.0.0',source:'Actual Pocket Dev UI on disposable local servers',data:'Sanitized sample project and scripted provider responses; no owner files or conversations',note,checks,files:[png,gif,...extras].map(p=>({path:path.relative(repo,p),bytes:fs.statSync(p).size,sha256:hash(p)})),manualStability:'pending'};
-  manifest.assets=manifest.assets.filter(a=>a.id!==id).concat(asset);manifest.assets.sort((a,b)=>a.id.localeCompare(b.id));fs.writeFileSync(manifestFile,JSON.stringify(manifest,null,2)+'\n');
+  const asset={id,version,source:'Actual Pocket Dev UI on disposable local servers',data:'Sanitized sample project and scripted provider responses; no owner files or conversations',note,checks,files:[png,gif,...extras].map(p=>({path:path.relative(repo,p),bytes:fs.statSync(p).size,sha256:hash(p)})),manualStability:'pending'};
+  manifest.version=version;manifest.assets=manifest.assets.filter(a=>a.id!==id).concat(asset);manifest.assets.sort((a,b)=>a.id.localeCompare(b.id));fs.writeFileSync(manifestFile,JSON.stringify(manifest,null,2)+'\n');
   console.log('CAPTURED '+id+' '+asset.files.map(f=>Math.round(f.bytes/1024)+' KB').join(' / '));
 }
 async function settings(page, key) { await page.locator('#settingsBtn').click(); await page.locator(`[data-category="${key}"]`).click(); }
@@ -111,14 +118,21 @@ try {
   if(want('ai-sharing')) {
     const b=await startServer(t,{env:{POCKET_DEV_CLAUDE:fake,POCKET_DEV_ROOM_PING_MS:'200'}});b.demo=b.home;
     const bCookie=(await b.login()).cookie;const bc=(method,url,body)=>b.request(method,url,{cookie:bCookie,body});
-    const aId=(await call('GET','/api/room')).data.deviceId;const bId=(await bc('GET','/api/room')).data.deviceId;
+    const aId=(await call('GET','/api/room')).data.deviceId;
     const invite=(await call('POST','/api/connections/invite',{})).data;
     assert.equal((await bc('POST','/api/connections/join',{host:a.base,code:invite.code,name:'Demo workspace',addresses:[b.base]})).status,200);
-    await call('PATCH',`/api/connections/${bId}`,{ai:['claude']});await call('PATCH','/api/connections/providers/claude',{enabled:true});
-    await until(async()=> (await bc('GET','/api/connections')).data.computers.some(c=>c.deviceId===aId),15000);
+    await until(async()=> (await bc('GET','/api/connections')).data.computers.some(c=>c.deviceId===aId&&c.online),15000);
+    // The provider is shared through the AI Tools switch itself, not an API shortcut.
+    const A=await pageFor(a,{},[a,b]);await settings(A.page,'tools');const share=A.page.getByRole('switch',{name:'Share Claude with Demo workspace',exact:true});await share.waitFor();
+    assert.equal(await A.page.locator('.sx-sharing [role="switch"]').count(),4);assert.equal(await share.isChecked(),false);await A.page.getByText('Share with Demo workspace',{exact:true}).waitFor();
+    const frames=[await frame(A.page,'ai-sharing',0)];
+    await share.check();await A.page.locator('.sx-tool',{hasText:'Claude'}).getByText('On · Available to use',{exact:true}).waitFor();frames.push(await frame(A.page,'ai-sharing',1));
+    await until(async()=> (await bc('GET','/api/connections')).data.shared.some(p=>p.type==='claude'&&p.deviceId===aId),15000);
+    const {page,context}=await pageFor(b,{},[a,b]);await settings(page,'tools');const use=page.locator('.sx-provider',{hasText:'Claude from Demo Mac'});await use.waitFor();frames.push(await frame(page,'ai-sharing',2));
+    await use.click();const chosen=page.locator('.chat-seg-btn.on');await chosen.waitFor();assert.match(await chosen.innerText(),/Claude · Demo Mac/);frames.push(await frame(page,'ai-sharing',3));
     const remote=(await bc('POST','/api/chat',{tool:`claude@${aId}`,cwd:b.home,title:'Demo: authorized AI source'})).data;assert.ok(remote.id);
-    const {page,context}=await pageFor(b,{},[a,b]);await settings(page,'computers');await page.locator('.cc-computer').first().waitFor();const frames=[await frame(page,'ai-sharing',0)];await page.locator('.st-close').click();await page.goto(b.base+'/#chat='+remote.id);await page.locator('.chat-provider-chip').waitFor();await page.locator('.chat-provider-chip').click();await page.locator('.chat-switch-item').first().waitFor();frames.push(await frame(page,'ai-sharing',1));
-    assert.equal((await bc('GET',`/m/${aId}/api/performance`)).status,403);finish('ai-sharing',frames,['Two isolated servers paired through the real connection APIs','Provider grant applied and shared provider selected','AI-only grant refused computer performance access'],'Both demo computers run on this Mac. This does not represent a physical Windows/Linux connection or transfer subscription entitlement.',0);await context.close();
+    await page.goto(b.base+'/#chat='+remote.id);await page.locator('.chat-provider-chip').waitFor();await page.locator('.chat-provider-chip').click();await page.locator('.chat-switch-item').first().waitFor();frames.push(await frame(page,'ai-sharing',4));
+    assert.equal((await bc('GET',`/m/${aId}/api/performance`)).status,403);finish('ai-sharing',frames,['Two isolated servers paired through the real connection APIs','AI Tools lists Claude, Codex, Antigravity and Copilot with one sharing switch each and the recipient above them','Claude shared by turning its switch on in the UI','Shared Claude opened New chat with that source preselected on the receiving computer','AI-only grant refused computer performance access'],'Both demo computers run on this Mac, and only Claude can be shared in this isolated setup; the other switches show their actual status there. This does not represent a physical Windows/Linux connection or transfer subscription entitlement.',1);await A.context.close();await context.close();
   }
   if(want('notifications')) {
     const {page,context}=await pageFor(a);await settings(page,'service');const panel=page.locator('.pd-notification-preferences');await panel.waitFor();const frames=[await frame(page,'notifications',0)];
@@ -131,7 +145,22 @@ try {
     const {page,context}=await pageFor(a);await settings(page,'controls');const frames=[await frame(page,'computer-management',0)];await page.locator('[data-act="health"]').click();await page.locator('.health-group').first().waitFor();frames.push(await frame(page,'computer-management',1));finish('computer-management',frames,['Computer controls and Device health opened','No power or application-management action executed'],'Available readings come from the isolated server; unavailable platform sensors remain unavailable.');await context.close();
   }
   if(want('connectivity')) {
-    assert.equal((await a.local('PUT','/api/network',{wifi:true,internet:{kind:'domain',hostname:HOSTNAME}})).status,200);await a.tunnelStatus('connected');const {page,context}=await pageFor(a);await page.goto(a.admin+'/#sharing');await page.locator('#shareQrBtn:enabled').click();const share=page.locator('#shareQr');await share.locator('svg').waitFor();await share.scrollIntoViewIfNeeded();const frames=[await frame(page,'connectivity',0)];await share.getByRole('tab',{name:'Remote connection',exact:true}).click();await share.locator('svg').waitFor();frames.push(await frame(page,'connectivity',1));finish('connectivity',frames,['Local and Remote selector rendered with Local as default','Only share-address codes captured; no login code minted'],'Remote connectivity uses a local tunnel fixture and reserved example hostname, not a real public tunnel.');await context.close();await a.local('PUT','/api/network',{internet:{kind:'off'}});
+    assert.equal((await a.local('PUT','/api/network',{wifi:true,internet:{kind:'domain',hostname:HOSTNAME}})).status,200);await a.tunnelStatus('connected');const {page,context}=await pageFor(a);await page.goto(a.admin+'/#sharing');await page.locator('#shareQrBtn:enabled').click();const share=page.locator('#shareQr');await share.locator('svg').waitFor();await share.scrollIntoViewIfNeeded();const frames=[await frame(page,'connectivity',0)];await share.getByRole('tab',{name:'Remote connection',exact:true}).click();await share.locator('svg').waitFor();frames.push(await frame(page,'connectivity',1));
+    // QR pairing between two fresh servers: the QR computer is named Demo Mac and the joiner Demo workspace, because both run on this Mac under one hostname.
+    const p=await startServer(t,{env:{POCKET_DEV_ROOM_PING_MS:'200'}}),q=await startServer(t,{env:{POCKET_DEV_ROOM_PING_MS:'200'}});
+    assert.equal((await p.request('POST','/api/room/create',{cookie:(await p.login()).cookie,body:{name:'Demo Mac'}})).status,200);
+    const P=await pageFor(p,{},[p,q]);await settings(P.page,'computers');await P.page.getByRole('button',{name:'Connect another computer',exact:true}).click();await P.page.getByRole('button',{name:'Show QR',exact:true}).click();await P.page.locator('.cc-pair-qr svg').waitFor();
+    const line=(await P.page.locator('.rs-line').textContent()).trim();assert.ok(line.startsWith('127.0.0.1:'+p.port+' '),'pairing QR names only the disposable loopback server');frames.push(await frame(P.page,'connectivity',2));
+    const Q=await pageFor(q,{name:'Demo workspace'},[p,q]);await Q.page.route('**/api/connections/join',r=>r.continue({postData:JSON.stringify({...r.request().postDataJSON(),name:'Demo workspace'})}));
+    await settings(Q.page,'computers');await Q.page.getByRole('button',{name:'Connect another computer',exact:true}).click();await Q.page.locator('summary',{hasText:'Enter connection details instead'}).click();
+    const entry=Q.page.locator('.cc-entry'),code=entry.getByLabel('Join code, 8 characters',{exact:true});await code.evaluate((n,text)=>{const d=new DataTransfer();d.setData('text/plain',text);n.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}));},line);
+    assert.match(await code.inputValue(),/^[A-Z2-9]{4} [A-Z2-9]{4}$/);assert.equal(await entry.getByLabel('Computer address',{exact:true}).inputValue(),'127.0.0.1');assert.equal(await entry.getByLabel('Port',{exact:true}).inputValue(),String(p.port));
+    await entry.getByLabel('Port',{exact:true}).blur();frames.push(await frame(Q.page,'connectivity',3));
+    await Q.page.getByRole('button',{name:'Connect',exact:true}).click();await Q.page.getByText('Waiting for Demo Mac to confirm…',{exact:true}).waitFor();frames.push(await frame(Q.page,'connectivity',4));
+    await P.page.getByRole('heading',{name:'Demo workspace joined. Is this your computer?',exact:true}).waitFor({timeout:15000});frames.push(await frame(P.page,'connectivity',5));
+    await P.page.getByRole('button',{name:'Yes, it’s mine',exact:true}).click();await Q.page.getByRole('button',{name:'Approve as my computer',exact:true}).waitFor({timeout:20000});frames.push(await frame(Q.page,'connectivity',6));
+    await P.context.close();await Q.context.close();
+    finish('connectivity',frames,['Local and Remote selector rendered with Local as default','Only share-address codes captured; no login code minted','Pairing QR shown in Connected computers; its one-time code was spent by the demo join','Pasting the connection line filled the boxed code, address and separate port fields','Joined computer waited while the QR computer asked whether it is the owner\'s computer','After Yes, the joined computer offered Approve as my computer'],'Remote connectivity uses a local tunnel fixture and reserved example hostname, not a real public tunnel. Pairing runs between two disposable servers on this Mac over loopback; the joining computer is given the display name Demo workspace. Camera scanning and the HTTP photo fallback are not shown.',5);await context.close();await a.local('PUT','/api/network',{internet:{kind:'off'}});
   }
   if(want('setup')) {
     const server=await startServer(t);const context=await browser.newContext({viewport:{width:1280,height:800}});const page=await context.newPage();await cleanPage(page,[server]);await page.goto(server.admin);await page.locator('#setup').waitFor({state:'visible'});const frames=[await frame(page,'setup',0)];await page.locator('#setup').getByRole('button',{name:'Continue',exact:true}).click();await page.getByText('Tools on this computer',{exact:true}).waitFor();frames.push(await frame(page,'setup',1));await page.locator('#setup').getByRole('button',{name:'Pause setup',exact:true}).click();await page.evaluate(()=>PocketGuides.open('setup'));await page.locator('dialog.pd-guide').waitFor();frames.push(await frame(page,'setup',2));finish('setup',frames,['Graphical setup welcome and tool inspection opened without installing tools','Existing contextual Help dialog opened'],'No installer, permission dialog, password change or login QR was invoked.',1);await context.close();

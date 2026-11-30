@@ -6,7 +6,9 @@ No owner project, conversation, camera, desktop capture, password, connection to
 
 Screen control uses a captured demo Workspace image and an inert input adapter. Camera/audio use generated browser tracks through the actual WebRTC pipeline. Those assets demonstrate the UI and stated assertions without recording private hardware. Notifications count a real sound-synthesis request with browser output muted; GIFs have no audio.
 
-The [capture manifest](capture-manifest.json) records the exact checks, source qualifications, byte sizes and SHA-256 hashes. Final manual stability remains pending for every feature. See the [verification matrix](../../FEATURE_VERIFICATION.md).
+The [capture manifest](capture-manifest.json) records the exact checks, source qualifications, byte sizes and SHA-256 hashes for version 3.0.3. The owner manually tested and approved the 3.0.3 release on 30 November 2026. The device-specific checks listed under `manualChecks` in the [feature catalogue](../../feature-catalog.json) remain uncertified. Each asset's `manualStability: "pending"` field means that the capture alone is not manual certification of that feature. See the [verification matrix](../../FEATURE_VERIFICATION.md).
+
+The 3.0.3 captures add the single-page AI Tools sharing switches and a shared provider opened in New chat to AI Sharing. They add QR pairing between two disposable servers to Connected & Self-hosted: the pairing QR, guided entry of a pasted connection line, the ownership question and Approve as my computer. Each pairing code is spent by the demo join. The joining server is given the display name Demo workspace, because both servers run on one Mac under one hostname. Live camera scanning and the HTTP photo fallback are not captured.
 
 ## Reproduce
 

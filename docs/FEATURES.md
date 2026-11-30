@@ -39,7 +39,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 [Short demonstration](media/v3/ai-sharing.gif)
 
-*Two disposable servers on one Mac exercise pairing, provider grants and AI-only access boundaries. Physical cross-computer use and provider account permissions need manual testing.*
+*Two disposable servers on one Mac. The capture turns on Claude’s switch in the single-page AI Tools list, then opens New chat on the other computer with that shared source selected, and checks the AI-only access boundary. Physical cross-computer use and provider account permissions need manual testing.*
 
 - Bidirectional provider grants
 - Separate workspace and AI source
@@ -215,7 +215,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 [Short demonstration](media/v3/connectivity.gif)
 
-*Local/Remote share-address UI using an isolated tunnel fixture. No login QR, credential or real public tunnel is captured.*
+*Local/Remote share-address QR, then QR pairing between two disposable servers: guided code entry, the ownership question and Approve as my computer. No login QR, credential or real public tunnel is captured.*
 
 - Local and Remote QR selector
 - Optional Cloudflare tunnel
