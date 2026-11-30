@@ -69,7 +69,7 @@ const camera = browserCapture
     return platform.openUrl(url, options);
   }, enabled: () => config.read().cameraView !== false || config.read().microphoneView !== false,
     videoEnabled: () => config.read().cameraView !== false, audioEnabled: () => config.read().microphoneView !== false,
-    authorized: (id) => id === 'local-camera-setup' || (id.startsWith('room-') ? connections.connected(id.slice(5)) && connections.grant(id.slice(5)).computerAccess === true : auth.isActiveDevice(id)),
+    authorized: (id) => id === 'local-camera-setup' || (id.startsWith('room-') ? connections.trusted(id.slice(5)) : auth.isActiveDevice(id)),
     verifiedAt: () => config.read().cameraSetup?.origin === `http://127.0.0.1:${PORT}` ? config.read().cameraSetup?.verifiedAt : 0,
     onVerified: (verifiedAt) => config.update({ cameraSetup: { ...config.read().cameraSetup, verifiedAt, origin: `http://127.0.0.1:${PORT}` } }),
     microphoneVerifiedAt: () => config.read().cameraSetup?.origin === `http://127.0.0.1:${PORT}` ? config.read().cameraSetup?.microphoneVerifiedAt : 0,
@@ -1072,7 +1072,7 @@ screenControl = createScreenControl({ adapter: createScreenInputAdapter(), enabl
     grant: () => config.update({ screenControlApproved: true }),
     revoke: () => config.update({ screenControlApproved: false }),
   },
-  authorized: (id) => id.startsWith('room-') ? connections.connected(id.slice(5)) && connections.grant(id.slice(5)).computerAccess === true : auth.isActiveDevice(id) });
+  authorized: (id) => id.startsWith('room-') ? connections.trusted(id.slice(5)) : auth.isActiveDevice(id) });
 const features = createFeatures({ browser: browserAutomationStatus, screen: screenSupport, 'screen-control': screenControl.support,
     camera: async () => browserCapture ? { state: config.read().cameraView === false ? 'permission-required' : 'ready', available: config.read().cameraView !== false, captureMethod: 'browser', setup: camera.setupStatus(), message: 'Camera and audio use the computer browser with separate permissions.' } : cameraSupport.status(),
   terminals: () => ({ state: ptyStatus.available ? 'ready' : 'setup-required', ...ptyStatus }) });

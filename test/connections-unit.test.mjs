@@ -35,6 +35,7 @@ function fixture(t, { installed = () => ({ claude: true, codex: true }), support
   return { stateDir, room, connections, call, publicKey, resolver: (id) => resolver(id), pin: (id) => keyResolver(id),
     add: (deviceId) => members.push({ deviceId, name: deviceId, status: 'offline', publicKey }),
     refresh: () => listeners.forEach((fn) => fn()),
+    peerSays: (access) => { members[1].access = { aaaa: access }; listeners.forEach((fn) => fn()); },
     advertised: () => advertised, pair: () => pair.forEach((fn) => fn({ deviceId: 'bbbb' })),
     remove: () => { members = members.slice(0, 1); listeners.forEach((fn) => fn()); }, leave: () => { members = []; } };
 }
@@ -168,8 +169,31 @@ test('only the target owner can grant computer access, with explicit ownership c
   assert.equal((await f.call('PATCH', '/api/connections/bbbb', { computerAccess: true })).status, 400);
   assert.equal((await f.call('PATCH', '/api/connections/bbbb', { computerAccess: true, confirmOwnership: true }, { origin: 'bbbb' })).status, 403);
   assert.equal((await f.call('PATCH', '/api/connections/bbbb', { computerAccess: true, confirmOwnership: true })).status, 200);
-  assert.equal(f.resolver('bbbb').computerAccess, true);
-  assert.equal(f.advertised().bbbb.computerAccess, true);
+  assert.equal(f.advertised().bbbb.computerAccess, true, 'this side announces its own answer');
+  assert.equal(f.resolver('bbbb').computerAccess, false, 'one yes is not enough');
+  f.peerSays({ computerAccess: true, trustedAt: 1 });
+  assert.equal(f.resolver('bbbb').computerAccess, true, 'both yes is full access');
+  assert.equal(f.connections.trusted('bbbb'), true);
+  await f.call('PATCH', '/api/connections/bbbb', { computerAccess: false });
+  assert.equal(f.resolver('bbbb').computerAccess, false, 'the other side cannot keep access after this side says no');
+});
+
+test('an announced yes alone never grants access, and terminal access needs its own confirmed switch', async (t) => {
+  const f = fixture(t);
+  f.peerSays({ computerAccess: true, trustedAt: 5 });
+  assert.equal(f.resolver('bbbb').computerAccess, false);
+  assert.equal(f.connections.terminal('bbbb'), false);
+  const asked = (await f.connections.summary()).computers.find((c) => c.deviceId === 'bbbb');
+  assert.equal(asked.trust, 'asked'); assert.equal(asked.canOpen, false); assert.equal(asked.terminal, false);
+  assert.equal((await f.call('PATCH', '/api/connections/bbbb', { terminal: true })).status, 400, 'turning terminal on needs confirmation');
+  assert.equal((await f.call('PATCH', '/api/connections/bbbb', { terminal: 'yes', confirmTerminal: true })).status, 400);
+  assert.equal((await f.call('PATCH', '/api/connections/bbbb', { terminal: true, confirmTerminal: true }, { origin: 'bbbb' })).status, 403);
+  assert.equal((await f.call('PATCH', '/api/connections/bbbb', { terminal: true, confirmTerminal: true })).status, 200);
+  assert.equal(f.connections.terminal('bbbb'), true);
+  assert.equal(f.resolver('bbbb').computerAccess, false, 'terminal access is not computer access');
+  await f.call('DELETE', '/api/connections/bbbb');
+  assert.equal(f.connections.terminal('bbbb'), false);
+  assert.equal((await f.call('PATCH', '/api/connections/bbbb', { terminal: true, confirmTerminal: true })).status, 409, 'a disconnected computer cannot be given terminal access');
 });
 
 test('disconnect revokes access and provider sessions; reconnect restores no previous permissions', async (t) => {
@@ -197,7 +221,7 @@ test('a fresh pairing pins the peer identity and grants no computer access', (t)
   assert.equal(f.resolver('bbbb').computerAccess, false);
   assert.equal(f.pin('bbbb'), f.publicKey);
   assert.equal(f.advertised().bbbb.computerAccess, false);
-  assert.equal(f.advertised().bbbb.ownershipPending, undefined, 'no question without a recorded join');
+  assert.equal(f.advertised().bbbb.trustedAt, undefined, 'no request without a yes');
 });
 
 function identities() {

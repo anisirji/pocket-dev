@@ -8,7 +8,7 @@ import { encodeInvitation, parseInvite } from '../../public/room-invite.js';
 
 export const PROVIDERS = ['claude', 'codex', 'antigravity', 'copilot'];
 const fail = (status, message, code) => { throw Object.assign(new Error(message), { status, ...(code && { code }) }); };
-const none = () => ({ computerAccess: false, ai: [] });
+const none = () => ({ computerAccess: false, ai: [], terminal: false });
 // How a new computer reaches this one, for each invitation route. `routes()` (from the server) says what is up:
 // { wifi: { ok, address }, quick: { ok, configured, url, status, error }, domain: { ok, configured, hostname, url } }.
 // The link opens on this computer's address for the route; the host addresses inside it put the same kind first.
@@ -35,8 +35,8 @@ export function createConnections({ room, profile = { current: () => ({ name: os
     // Legacy room access was implicitly granted to all members. Require fresh approval instead of trusting
     // identities that never had a public key. Existing collaborator project copies and history stay on disk.
   }
-  // Host side: computers that joined through this computer's QR or code and whose owner has not said whether they are theirs.
-  // Keyed by deviceId with the member's joinedAt, so an answer never applies to a later join of the same device.
+  // Both computers of a join ask their owner whether the other computer is theirs. Keyed by deviceId with the time of that
+  // join (the later of the two joinedAt values), so an answer never applies to a later join of the same device.
   data.ownershipQuestions ??= {};
   // This is an explicit opt-in for current and future paired computers. Older
   // provider-wide gates must not silently broaden individually approved grants.
@@ -47,8 +47,23 @@ export function createConnections({ room, profile = { current: () => ({ name: os
   const persist = () => { fs.writeFileSync(`${file}.tmp`, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 }); fs.renameSync(`${file}.tmp`, file); };
   const connected = (id) => !!member(id) && data.grants[id]?.disconnected !== true;
   const grant = (id) => connected(id) ? data.grants[id] || none() : none();
-  const asking = (id) => { const at = member(id)?.joinedAt; return typeof at === 'number' && data.ownershipQuestions[id] === at; };
-  const allowed = (id, type) => Boolean(member(id) && supported().includes(type) && installed()[type] && data.providers[type] === true && grant(id).ai.includes(type));
+  const pairedAt = (id) => { const at = member(id)?.joinedAt, mine = members().find((m) => m.deviceId === room.deviceId())?.joinedAt;
+    return typeof at === 'number' ? Math.max(at, typeof mine === 'number' ? mine : 0) : null; };
+  const asking = (id) => { const at = pairedAt(id); return at !== null && data.ownershipQuestions[id] === at; };
+  // What the other computer announced about this one. It can only narrow access: nothing here grants without this side's own yes.
+  const theirs = (id) => member(id)?.access?.[room.deviceId()] || {};
+  // "My computer" holds only while both owners said yes for each other. Trust never passes through a third computer.
+  const trusted = (id) => connected(id) && grant(id).computerAccess === true && theirs(id).computerAccess === true;
+  const terminal = (id) => trusted(id) || (connected(id) && !!member(id)?.publicKey && grant(id).terminal === true);
+  function trustOf(id) {
+    if (trusted(id)) return 'mine';
+    if (grant(id).computerAccess) return 'waiting';
+    const request = theirs(id);
+    if (request.computerAccess === true && connected(id) && data.grants[id]?.declined !== (request.trustedAt ?? 0)) return 'asked';
+    return asking(id) ? 'ask' : 'external';
+  }
+  const allowed = (id, type) => Boolean(member(id) && supported().includes(type) && installed()[type]
+    && (trusted(id) || (data.providers[type] === true && grant(id).ai.includes(type))));
   const defaultAi = () => PROVIDERS.filter((type) => data.sharingDefaults[type] === true && data.providers[type] === true && installed()[type] && supported().includes(type));
   function grantNewPeers() {
     const ai = defaultAi();
@@ -63,15 +78,16 @@ export function createConnections({ room, profile = { current: () => ({ name: os
   }
   function announce() {
     room.setLocalAccess(Object.fromEntries(members().filter((m) => m.deviceId !== room.deviceId()).map((m) => [m.deviceId, {
-      computerAccess: grant(m.deviceId).computerAccess, ai: PROVIDERS.filter((type) => allowed(m.deviceId, type)), ...(asking(m.deviceId) && { ownershipPending: true }),
+      computerAccess: grant(m.deviceId).computerAccess, ...(grant(m.deviceId).computerAccess && { trustedAt: grant(m.deviceId).trustedAt ?? 0 }),
+      ai: PROVIDERS.filter((type) => allowed(m.deviceId, type)),
     }])));
   }
   const changed = () => { persist(); announce(); for (const fn of changes) fn(); };
-  room.setAccessResolver(grant, (id) => data.grants[id]?.publicKey);
+  room.setAccessResolver((id) => ({ ...grant(id), computerAccess: trusted(id) }), (id) => data.grants[id]?.publicKey);
   room.onPair(({ deviceId }) => {
     const peer = member(deviceId);
     if (peer?.publicKey) data.grants[deviceId] = { ...none(), ai: defaultAi(), publicKey: peer.publicKey };
-    if (typeof peer?.joinedAt === 'number') data.ownershipQuestions[deviceId] = peer.joinedAt;
+    if (pairedAt(deviceId) !== null) data.ownershipQuestions[deviceId] = pairedAt(deviceId);
     changed();
   });
   room.onChange(() => {
@@ -109,14 +125,11 @@ export function createConnections({ room, profile = { current: () => ({ name: os
         isHost: network.hostId === room.deviceId(), memberCount: members().length } : null,
       routes: routes(),
       computers: (members().length ? members() : [{ deviceId: room.deviceId(), ...profile.current(), status: 'online', addresses: [] }]).map((m) => {
-      const self = m.deviceId === room.deviceId(), local = grant(m.deviceId);
-      const remote = m.access?.[room.deviceId()], ask = asking(m.deviceId);
+      const self = m.deviceId === room.deviceId(), local = grant(m.deviceId), trust = self ? 'mine' : trustOf(m.deviceId);
       return { deviceId: m.deviceId, name: m.name, device: m.device || null, self, online: m.status === 'online', transport: m.addresses?.some((a) => a.startsWith('https:')) ? 'internet' : 'wifi',
-        connectionType: self || local.computerAccess || remote?.computerAccess ? 'personal' : 'external',
+        trust, connectionType: trust === 'mine' ? 'personal' : 'external', terminal: !self && terminal(m.deviceId),
         computerAccess: local.computerAccess, disconnected: data.grants[m.deviceId]?.disconnected === true,
-        ownership: ask ? 'ask' : connected(m.deviceId) && remote?.ownershipPending === true ? 'waiting' : null, joinedAt: m.joinedAt,
-        needsApproval: !self && connected(m.deviceId) && !local.computerAccess && !ask,
-        canOpen: self || (connected(m.deviceId) && remote?.computerAccess === true),
+        pairedAt: self ? null : pairedAt(m.deviceId), canOpen: trust === 'mine',
         sharing: local.ai, receiving: shared.filter((p) => p.deviceId === m.deviceId).map((p) => p.type) };
     }), providers: Object.fromEntries(PROVIDERS.map((type) => [type, { installed: !!installed()[type], enabled: data.providers[type] === true, sharingAll: data.providers[type] === true && data.sharingDefaults[type] === true, supported: supported().includes(type) }])), shared };
   }
@@ -150,6 +163,7 @@ export function createConnections({ room, profile = { current: () => ({ name: os
         const result = await room.join(invitation ? { ...body, code: invitation.code, host: invitation.hosts ?? invitation.host } : body, req);
         const peer = member(result.pairing.deviceId);
         if (peer?.publicKey) data.grants[peer.deviceId] = { ...none(), ai: defaultAi(), publicKey: peer.publicKey };
+        if (peer && pairedAt(peer.deviceId) !== null) data.ownershipQuestions[peer.deviceId] = pairedAt(peer.deviceId);
         changed();
         return sendJson(res, 200, result);
       }
@@ -211,16 +225,23 @@ export function createConnections({ room, profile = { current: () => ({ name: os
       if (req.method === 'PATCH' && id && !action) {
         if (!member(id)) fail(404, 'That computer is no longer connected.');
         const body = await readJson(req), peer = member(id), prev = grant(id);
-        if (body.joinedAt !== undefined && body.joinedAt !== peer.joinedAt) fail(409, 'That computer connected again since this question. Review it again.');
+        if (body.pairedAt !== undefined && body.pairedAt !== pairedAt(id)) fail(409, 'That computer connected again since this question. Review it again.');
         if (body.computerAccess !== undefined && typeof body.computerAccess !== 'boolean') fail(400, 'Invalid computer access.');
         if (body.computerAccess === true && body.confirmOwnership !== true) fail(400, 'Confirm that you own this computer before approving access.');
+        if (body.terminal !== undefined && typeof body.terminal !== 'boolean') fail(400, 'Choose whether AI terminal access is on.');
+        if (body.terminal === true && body.confirmTerminal !== true) fail(400, 'Confirm AI terminal access before turning it on.');
         if (body.ai !== undefined && (!Array.isArray(body.ai) || body.ai.some((type) => !PROVIDERS.includes(type)))) fail(400, 'Choose installed AI providers.');
         if (!peer.publicKey) fail(409, 'Reconnect this computer to verify its identity before granting access.');
+        if (body.terminal === true && !connected(id)) fail(409, 'Reconnect this computer before allowing AI terminal access.');
         if (body.ai !== undefined) for (const type of PROVIDERS) if (body.ai.includes(type) !== prev.ai.includes(type)) data.sharingDefaults[type] = false;
-        data.grants[id] = { computerAccess: body.computerAccess ?? prev.computerAccess, ai: [...new Set(body.ai ?? prev.ai)], publicKey: prev.publicKey || peer.publicKey };
+        const next = { ...prev, ai: [...new Set(body.ai ?? prev.ai)], terminal: body.terminal ?? prev.terminal === true, publicKey: prev.publicKey || peer.publicKey };
+        // Each Yes is a fresh request, so the other computer asks its owner again. A No also answers the other computer's current request.
+        if (body.computerAccess === true) Object.assign(next, { computerAccess: true, trustedAt: Date.now() });
+        if (body.computerAccess === false) { Object.assign(next, { computerAccess: false, declined: theirs(id).trustedAt ?? 0 }); delete next.trustedAt; }
+        data.grants[id] = next;
         if (body.computerAccess !== undefined) delete data.ownershipQuestions[id];
         changed();
-        return sendJson(res, 200, { ...data.grants[id], publicKey: undefined });
+        return sendJson(res, 200, { computerAccess: next.computerAccess, ai: next.ai, terminal: next.terminal, trust: trustOf(id) });
       }
       if (req.method === 'DELETE' && member(id)) {
         data.grants[id] = { ...none(), disconnected: true, publicKey: data.grants[id]?.publicKey || member(id).publicKey };
@@ -230,5 +251,6 @@ export function createConnections({ room, profile = { current: () => ({ name: os
       return sendJson(res, 404, { error: 'Not found' });
     } catch (err) { return sendJson(res, err.status || 400, { error: err.message, ...(err.status && typeof err.code === 'string' && { code: err.code }) }); }
   }
-  return { grant, connected, allowed, directory, available, summary, handleApi, announce, onChange: (fn) => changes.add(fn) };
+  return { grant, connected, trusted, terminal, allowed, directory, available, summary, handleApi, announce,
+    onChange: (fn) => { changes.add(fn); return () => changes.delete(fn); } };
 }

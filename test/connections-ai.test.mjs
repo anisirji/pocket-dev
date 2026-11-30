@@ -41,11 +41,16 @@ test('membership gives neither computer access nor provider access; only target 
   }
   assert.equal((await a.call('PATCH', `/api/connections/${b.id}`, { computerAccess: true })).status, 400);
   assert.equal((await a.call('PATCH', `/api/connections/${b.id}`, { computerAccess: true, confirmOwnership: true })).status, 200);
-  assert.equal((await b.to(a, 'GET', '/api/files/places')).status, 200);
-  assert.equal((await a.to(b, 'GET', '/api/files/places')).status, 403, 'the opposite grant is independent');
+  await until(async () => (await b.call('GET', '/api/connections')).data.computers.find((c) => c.deviceId === a.id).trust === 'asked');
+  assert.equal((await b.to(a, 'GET', '/api/files/places')).status, 403, 'one owner saying yes gives no access');
+  assert.equal((await a.to(b, 'GET', '/api/files/places')).status, 403);
   assert.equal((await b.to(a, 'PATCH', `/api/connections/${b.id}`, { computerAccess: true, confirmOwnership: true })).status, 403);
+  assert.equal((await b.call('PATCH', `/api/connections/${a.id}`, { computerAccess: true, confirmOwnership: true })).status, 200);
+  await until(async () => (await b.to(a, 'GET', '/api/files/places')).status === 200);
+  assert.equal((await a.to(b, 'GET', '/api/files/places')).status, 200, 'both yes opens both directions');
   await a.call('PATCH', `/api/connections/${b.id}`, { computerAccess: false });
   assert.equal((await b.to(a, 'GET', '/api/files/places')).status, 403);
+  await until(async () => (await a.to(b, 'GET', '/api/files/places')).status === 403);
 });
 
 test('ownership approved on each computer grants only the paired computers; later members do not inherit access', async (t) => {

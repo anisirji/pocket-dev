@@ -595,7 +595,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
     if (!data.room) return { deviceId: data.deviceId, devices: [{ deviceId: data.deviceId, ...profile.current(), self: true, rank: 'owner', online: true, path: 'direct' }] };
     if (fresh) await live();
     return { deviceId: data.deviceId, devices: publicMembers().map((m) => ({ deviceId: m.deviceId, name: m.name, ...(m.device && { device: m.device }), role: m.role, online: m.status === 'online',
-      self: m.deviceId === data.deviceId, rank: m.deviceId === data.deviceId ? 'owner' : accessResolver ? (m.access?.[data.deviceId]?.computerAccess ? 'admin' : 'external') : m.level, ...(m.level === 'collaborator' && m.deviceId !== data.deviceId && { folders: m.folders }),
+      self: m.deviceId === data.deviceId, rank: m.deviceId === data.deviceId ? 'owner' : accessResolver ? (accessResolver(m.deviceId).computerAccess ? 'admin' : 'external') : m.level, ...(m.level === 'collaborator' && m.deviceId !== data.deviceId && { folders: m.folders }),
       path: m.deviceId === data.deviceId || isHost() || m.role === 'host' ? 'direct' : 'host' })) };
   }
 

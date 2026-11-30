@@ -133,8 +133,10 @@ test('a member reaches another member through the host, with role access on at t
     const me = (await s.request('GET', '/api/settings', { cookie: s.cookie })).data.currentDeviceId;
     assert.equal((await s.local('POST', '/api/collaborators/enable', { adminDeviceIds: [me] })).status, 200);
   }
-  // B, whose owner shares only one folder, works on A (admin level) through the host.
-  assert.equal((await b.to(a, 'GET', '/api/sessions')).status, 200, 'A gave admin level to every member');
+  // A's yes alone is not enough: B's owner also marks A as theirs, then B works on A through the host.
+  assert.equal((await b.to(a, 'GET', '/api/sessions')).status, 403, 'one-sided trust opens nothing');
+  assert.equal((await b.request('PATCH', `/api/connections/${a.id}`, { cookie: b.cookie, body: { computerAccess: true, confirmOwnership: true } })).status, 200);
+  await until(async () => (await b.to(a, 'GET', '/api/sessions')).status === 200);
   assert.equal((await listing(b, a, a.home)).status, 200);
   const made = await b.to(a, 'POST', '/api/sessions', { cwd: a.home });
   assert.equal(made.status, 201, JSON.stringify(made.data));
@@ -148,9 +150,11 @@ test('a member reaches another member through the host, with role access on at t
   t.after(() => ws.terminate());
   assert.equal((await b.to(a, 'POST', `/api/chat/${chat.data.id}/message`, { text: 'hi' })).status, 202);
   await until(() => JSON.stringify(ws.messages).includes('first answer'), 8000);
-  // The other way: A (admin level on its own device, collaborator rank on B) reaches B and is limited by B.
-  assert.equal((await listing(a, b, repo)).status, 403);
+  // Mutual trust opens the other way too, and either owner closes both ways.
+  assert.equal((await a.to(b, 'GET', '/api/sessions')).status, 200);
+  assert.equal((await b.request('PATCH', `/api/connections/${a.id}`, { cookie: b.cookie, body: { computerAccess: false } })).status, 200);
   assert.equal((await a.to(b, 'GET', '/api/sessions')).status, 403);
+  await until(async () => (await b.to(a, 'GET', '/api/sessions')).status === 403);
   // A phone that role access left waiting is not a front door.
   const waiting = (await b.login()).cookie;
   assert.equal((await b.request('GET', `/m/${a.id}/api/sessions`, { cookie: waiting })).status, 401);
