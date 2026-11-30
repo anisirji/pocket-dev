@@ -232,7 +232,8 @@ export function createConnections({ room, profile = { current: () => ({ name: os
         if (body.terminal === true && body.confirmTerminal !== true) fail(400, 'Confirm AI terminal access before turning it on.');
         if (body.ai !== undefined && (!Array.isArray(body.ai) || body.ai.some((type) => !PROVIDERS.includes(type)))) fail(400, 'Choose installed AI providers.');
         if (!peer.publicKey) fail(409, 'Reconnect this computer to verify its identity before granting access.');
-        if (body.terminal === true && !connected(id)) fail(409, 'Reconnect this computer before allowing AI terminal access.');
+        // A change here must never quietly undo a disconnect; Reconnect does that, without the old access.
+        if (!connected(id)) fail(409, 'Reconnect this computer before changing its access.');
         if (body.ai !== undefined) for (const type of PROVIDERS) if (body.ai.includes(type) !== prev.ai.includes(type)) data.sharingDefaults[type] = false;
         const next = { ...prev, ai: [...new Set(body.ai ?? prev.ai)], terminal: body.terminal ?? prev.terminal === true, publicKey: prev.publicKey || peer.publicKey };
         // Each Yes is a fresh request, so the other computer asks its owner again. A No also answers the other computer's current request.

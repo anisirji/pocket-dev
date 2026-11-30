@@ -194,6 +194,8 @@ test('an announced yes alone never grants access, and terminal access needs its 
   await f.call('DELETE', '/api/connections/bbbb');
   assert.equal(f.connections.terminal('bbbb'), false);
   assert.equal((await f.call('PATCH', '/api/connections/bbbb', { terminal: true, confirmTerminal: true })).status, 409, 'a disconnected computer cannot be given terminal access');
+  assert.equal((await f.call('PATCH', '/api/connections/bbbb', { computerAccess: true, confirmOwnership: true })).status, 409);
+  assert.equal(f.connections.connected('bbbb'), false, 'a change never quietly undoes a disconnect');
 });
 
 test('disconnect revokes access and provider sessions; reconnect restores no previous permissions', async (t) => {
