@@ -43,6 +43,8 @@ export async function trio(t, { env: extra } = {}) {
   for (const [target, peer] of [[h, a], [a, h], [a, b], [h, b]]) {
     assert.equal((await target.request('PATCH', `/api/connections/${peer.id}`, { cookie: target.cookie, body: { computerAccess: true, confirmOwnership: true } })).status, 200);
   }
+  // Full access needs both answers, so both computers must have heard the other's yes.
   await until(async () => (await a.api('GET', '/devices')).data.devices.find((d) => d.deviceId === h.id)?.rank === 'admin');
+  await until(async () => (await h.api('GET', '/devices')).data.devices.find((d) => d.deviceId === a.id)?.rank === 'admin');
   return { h, a, b, repo };
 }
