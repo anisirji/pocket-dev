@@ -291,7 +291,8 @@ async function api(method, url, body, { signal } = {}) {
     location.replace('/login.html');
     throw new Error(data?.error || 'Not logged in');
   }
-  if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+  // The status and body ride along so a caller can tell one refusal from another (for example a wrong Mac password).
+  if (!res.ok) throw Object.assign(new Error(data?.error || `HTTP ${res.status}`), { status: res.status, data });
   return data;
 }
 

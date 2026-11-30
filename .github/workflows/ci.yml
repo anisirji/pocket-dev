@@ -63,6 +63,7 @@ jobs:
           node test/browser/check-settings.mjs
           node test/browser/check-navigation-refresh.mjs
           node test/browser/check-power-actions.mjs
+          node test/browser/check-power-password.mjs
       - name: Check personal browser consent and notifications
         run: |
           node test/browser/check-codex-browser.mjs

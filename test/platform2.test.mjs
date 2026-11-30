@@ -74,6 +74,42 @@ test('Mac privileged power uses fixed native authorization, protects the lid and
   await assert.rejects(cancelled.p.forceShutDown(), (error) => error.cancelled && error.status === 409);
 });
 
+test('a Mac password from another device goes to sudo on standard input and runs the same four fixed commands', async () => {
+  const native = fake({ os: 'darwin', answer: OUT('SleepDisabled 1\n"AppleClamshellState" = No') });
+  await native.p.setLidSleepDisabled(true); await native.p.setLidSleepDisabled(false); await native.p.prepareSleep(); await native.p.forceShutDown();
+  const fixed = native.calls.filter((call) => call.args.at(-1)?.includes('with administrator privileges'))
+    .map((call) => JSON.parse(call.args.at(-1).slice('do shell script '.length, -' with administrator privileges'.length)));
+  const password = "s3cret 'quoted\" pass";
+  const sudo = fake({ os: 'darwin', env: { POCKET_DEV_SUDO: '/fake/sudo' }, answer: (cmd) => (cmd === '/fake/sudo' ? { code: 0, stdout: '', stderr: 'pocket-dev-authorized\n' } : OUT('SleepDisabled 1\n"AppleClamshellState" = No')()) });
+  assert.equal(await sudo.p.setLidSleepDisabled(true, { password }), true);
+  assert.equal(await sudo.p.setLidSleepDisabled(false, { password }), true);
+  assert.equal(await sudo.p.prepareSleep({ password }), true);
+  assert.equal(await sudo.p.forceShutDown({ password }), true);
+  const runs = sudo.calls.filter((call) => call.cmd === '/fake/sudo');
+  assert.equal(runs.length, 4);
+  for (const [index, call] of runs.entries()) {
+    assert.deepEqual(call.args, ['-S', '-k', '-p', '', '/bin/sh', '-c', `/bin/echo pocket-dev-authorized >&2; ${fixed[index]}`]);
+    assert.equal(call.o.input, `${password}\n`);
+    assert.equal(JSON.stringify(call.args).includes('s3cret'), false); assert.equal(JSON.stringify(call.o.env ?? {}).includes('s3cret'), false);
+  }
+  assert.equal(sudo.calls.some((call) => call.args.at(-1)?.includes('with administrator privileges')), false, 'no prompt on the Mac');
+});
+
+test('sudo refusals: wrong password, not an administrator, a guard after approval, a timeout, and a bad password string', async () => {
+  const withSudo = (result) => fake({ os: 'darwin', env: { POCKET_DEV_SUDO: '/fake/sudo' }, answer: (cmd) => (cmd === '/fake/sudo' ? { stdout: '', ...result }
+    : cmd === '/usr/sbin/scutil' ? OUT("Ani's MacBook\n")() : OUT('"AppleClamshellState" = No')()) }).p;
+  const lid = (p, password = 'pw') => p.setLidSleepDisabled(true, { password });
+  await assert.rejects(lid(withSudo({ code: 1, stderr: 'Sorry, try again.\nsudo: no password was provided\nsudo: 1 incorrect password attempt\n' })),
+    (e) => e.passwordRejected && e.status === 403 && e.message === "That password didn't work. Nothing was changed.");
+  await assert.rejects(lid(withSudo({ code: 1, stderr: 'a is not in the sudoers file.\n' })), (e) => e.notAdmin && !e.passwordRejected && /a is not an administrator on Ani's MacBook,/.test(e.message));
+  await assert.rejects(lid(withSudo({ code: 1, stderr: 'pocket-dev-authorized\nOpen the laptop lid before changing lid sleep.\n' })),
+    (e) => !e.passwordRejected && e.status === 503 && e.message === 'Open the laptop lid before changing lid sleep.');
+  await assert.rejects(lid(withSudo({ code: null, signal: 'SIGTERM', stderr: '' })), (e) => !e.passwordRejected && e.status === 503);
+  const unused = fake({ os: 'darwin', env: { POCKET_DEV_SUDO: '/fake/sudo' }, answer: OUT('"AppleClamshellState" = No') });
+  for (const bad of ['', 'a\nb', 'a\rb', 'a\0b', 'x'.repeat(1025), 42]) await assert.rejects(lid(unused.p, bad), (e) => e.passwordRequired && e.status === 400);
+  assert.equal(unused.calls.some((call) => call.cmd === '/fake/sudo'), false);
+});
+
 test('Windows and Linux force shutdown use their native commands; lid changes stay unsupported', async () => {
   for (const os of ['win32', 'linux']) {
     const { p, calls } = fake({ os, files: ['systemctl'] });

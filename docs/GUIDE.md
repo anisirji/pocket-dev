@@ -310,7 +310,7 @@ Environment variables: `PORT`, `POCKET_DEV_CONFIG`, `POCKET_DEV_PASSWORD` (overr
 
 ### Permissions it needs
 
-Pocket Dev runs as your user. Privileged Mac power actions use the native macOS administrator prompt after an in-app confirmation; the server does not collect or store your administrator password.
+Pocket Dev runs as your user. Privileged Mac power actions ask after an in-app confirmation. In a browser on the Mac itself, macOS asks in its own administrator prompt. From a phone or another computer nobody is at the Mac, so the confirm box asks for the Mac account password instead. The password goes with that one request to `sudo` for one fixed power command, and Pocket Dev never stores or logs it. On a Wi-Fi (HTTP) link the box warns that the password crosses the network unencrypted; the internet link is encrypted. Five wrong passwords lock password entry for 5 minutes.
 
 | Permission | Needed for |
 | --- | --- |
@@ -320,7 +320,7 @@ Pocket Dev runs as your user. Privileged Mac power actions use the native macOS 
 | macOS Screen Recording | Screen view (without it the picture shows only the wallpaper). |
 | macOS Full Disk Access (maybe) | Files, for protected folders. |
 | Your `claude`, `codex`, and `gh` logins | Chat, terminals, Git. |
-| macOS administrator approval in the native system prompt | Lid-closed sleep changes, sleep while lid sleep is disabled, and force shutdown. Confirm inside Pocket Dev first; these controls keep you on the current page. |
+| macOS administrator approval: the native prompt on the Mac, or the Mac password typed on the phone | Lid-closed sleep changes, sleep while lid sleep is disabled, and force shutdown. Confirm inside Pocket Dev first; these controls keep you on the current page. The account must be an administrator. |
 
 The Admin page has a **Permissions** panel that shows each of these. Details: [docs/REFERENCE.md](REFERENCE.md#permissions-it-needs).
 

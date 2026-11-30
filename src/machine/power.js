@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { PACKAGE_ROOT } from '../core/paths.js';
 import { platform } from '../core/platform.js';
+import { encryptedLink, fromThisComputer } from '../network/transport.js';
 
 export { parseBatteryC, parseThermal } from '../core/platform.js';
 
@@ -23,6 +24,13 @@ let sleepRequestedAt = null;
 // null, or { state: 'pending' | 'blocked' | 'error', at, apps?, error? }
 let shutdown = null;
 let privilegedAction = null;
+
+// Wrong Mac passwords typed on another device: after PASSWORD_TRIES in a row, every password is refused for
+// PASSWORD_LOCK_MS, so the power routes cannot be used to guess the account password. Kept in memory only.
+const PASSWORD_TRIES = 5;
+const PASSWORD_LOCK_MS = 5 * 60_000;
+let passwordFailures = 0;
+let passwordLockedUntil = 0;
 
 // caffeinate is held off from a sleep request until the Mac is back, so it cannot block the sleep.
 const wantedMode = () => (sleepRequestedAt ? 'off' : mode);
@@ -196,6 +204,20 @@ function watchShutdown(at) {
   }, SHUTDOWN_BLOCKED_MS).unref();
 }
 
+// How an administrator power action is approved for this request. On a Mac, its own browser gets macOS's native
+// prompt; any other device (phone, tunnel, a computer passing the request on) types the Mac account password, because
+// nobody is at the Mac to answer a prompt. `encrypted` is this request's own hop; the page adds its own.
+async function adminAuthFor(req) {
+  if (platform.platform !== 'darwin') return { method: 'none' };
+  if (fromThisComputer(req)) return { method: 'native' };
+  return { method: 'password', user: platform.user, computer: await platform.computerName(), encrypted: encryptedLink(req) };
+}
+
+const statusFor = async (req) => ({ ...await powerStatus(), adminAuth: await adminAuthFor(req) });
+
+const minutes = (ms) => Math.max(1, Math.ceil(ms / 60_000));
+const lockedText = (ms) => `Too many wrong passwords. Try again in ${minutes(ms)} minute${minutes(ms) === 1 ? '' : 's'}. Nothing was changed.`;
+
 // `action` is the path segment after /power: undefined, 'sleep', or 'shutdown'.
 export async function handlePowerApi(req, res, action, { readJson, sendJson, wss, sessions }) {
   restoreAfterSleep();
@@ -211,25 +233,49 @@ export async function handlePowerApi(req, res, action, { readJson, sendJson, wss
     const body = await readJson(req);
     if (body.confirmed !== true) return sendJson(res, 400, { error: 'Confirm this power action before continuing.' });
     if (route === 'POST lid' && typeof body.disabled !== 'boolean') return sendJson(res, 400, { error: 'disabled must be true or false.' });
+    // The password is taken off the body at once and lives only in `elevate` until sudo has it.
+    let password = body.password;
+    delete body.password;
+    const adminAuth = await adminAuthFor(req);
+    if (adminAuth.method !== 'password') password = undefined;
+    else {
+      const lockLeft = passwordLockedUntil - Date.now();
+      if (lockLeft > 0) return sendJson(res, 429, { error: lockedText(lockLeft), locked: true, retryAfterSeconds: Math.ceil(lockLeft / 1000) });
+      if (typeof password !== 'string' || !password) return sendJson(res, 400, { error: `Enter the password for ${adminAuth.user} on ${adminAuth.computer}.`, passwordRequired: true });
+    }
     if (privilegedAction) return sendJson(res, 409, { error: 'Another power action is awaiting approval. Finish or cancel it first.' });
     privilegedAction = action;
+    const elevate = async (work) => {
+      const given = password;
+      password = null;
+      if (await work({ password: given }) === true) passwordFailures = 0;
+    };
     try {
       if (route === 'POST lid') {
-        await platform.setLidSleepDisabled(body.disabled);
-        const status = await powerStatus();
+        await elevate((options) => platform.setLidSleepDisabled(body.disabled, options));
+        const status = await statusFor(req);
         if (status.lidSleepDisabled !== body.disabled) return sendJson(res, 503, { error: 'The lid setting did not change. Check administrator approval and try again.' });
         return sendJson(res, 200, { ...status, authorizationPending: null });
       }
       if (route === 'POST shutdown-force') {
-        await platform.forceShutDown();
+        await elevate((options) => platform.forceShutDown(options));
         shutdown = { state: 'pending', at: Date.now() };
         watchShutdown(shutdown.at);
         return sendJson(res, 202, { shutdown });
       }
-      await platform.prepareSleep();
+      await elevate((options) => platform.prepareSleep(options));
       if (await platform.updateInProgress()) return sendJson(res, 409, { error: updateRefusal('Sleeping'), updateInProgress: true });
     } catch (error) {
-      return sendJson(res, error.status || 503, { error: error.message, ...(error.cancelled && { cancelled: true }) });
+      let message = error.message, locked = false;
+      if (error.passwordRejected && ++passwordFailures >= PASSWORD_TRIES) {
+        passwordFailures = 0;
+        passwordLockedUntil = Date.now() + PASSWORD_LOCK_MS;
+        message = `${message} ${lockedText(PASSWORD_LOCK_MS).replace(' Nothing was changed.', '')}`;
+        locked = true;
+      }
+      return sendJson(res, error.status || 503, { error: message, ...(error.cancelled && { cancelled: true }),
+        ...(error.passwordRejected && { passwordRejected: true }), ...(error.notAdmin && { notAdmin: true }),
+        ...(error.passwordRequired && { passwordRequired: true }), ...(locked && { locked: true }) });
     } finally { privilegedAction = null; }
   }
   // A native prompt may have opened while an update/lid check above was awaiting the OS.
@@ -248,11 +294,11 @@ export async function handlePowerApi(req, res, action, { readJson, sendJson, wss
   }
   if (action === 'vitals' && req.method === 'GET') return sendJson(res, 200, await vitals());
   if (action !== undefined) return sendJson(res, 404, { error: 'Not found' });
-  if (req.method === 'GET') return sendJson(res, 200, await powerStatus());
+  if (req.method === 'GET') return sendJson(res, 200, await statusFor(req));
   if (req.method !== 'PUT') return sendJson(res, 405, { error: 'Use GET or PUT' });
   const { awake } = await readJson(req);
   if (privilegedAction) return sendJson(res, 409, { error: 'Another power action is awaiting approval. Finish or cancel it first.' });
   if (!AWAKE_MODES.includes(awake)) return sendJson(res, 400, { error: `awake must be one of: ${AWAKE_MODES.join(', ')}` });
   setAwake(awake);
-  return sendJson(res, 200, await powerStatus());
+  return sendJson(res, 200, await statusFor(req));
 }
