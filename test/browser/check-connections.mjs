@@ -171,6 +171,7 @@ try {
   console.log('PASS Workspace provider selection, revocation, embedded chat and shared AI tool launcher');
   assert.equal((await call(b, 'GET', `/m/${aId}/api/performance`)).status, 403, 'AI-only access cannot request performance');
   await call(a, 'PATCH', `/api/connections/${bId}`, { computerAccess: true, confirmOwnership: true });
+  await call(b, 'PATCH', `/api/connections/${aId}`, { computerAccess: true, confirmOwnership: true });
   await until(async () => (await call(b, 'GET', '/api/connections')).data.computers.some((computer) => computer.deviceId === aId && computer.canOpen));
   const selected = await browser.newContext({ viewport: { width: 1280, height: 844 } });
   const [name, value] = logins[1].cookie.split('='); await selected.addCookies([{ name, value, url: b.base }]);

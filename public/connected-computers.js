@@ -7,9 +7,9 @@ const names = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', co
 const both = (items) => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0] || '';
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const LAPTOP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 18.5h19"/></svg>';
-const FULL_ACCESS = ['Native AI tools', 'Terminal', 'Files & workspace', 'Computer access'];
 // Screens that show server state; the 10 s refresh redraws them only when that state changed.
-const LIVE = new Set(['list', 'computer', 'more', 'network', 'transfer', 'invite', 'quick', 'domain']);
+const LIVE = new Set(['list', 'computer', 'trust', 'more', 'network', 'transfer', 'invite', 'quick', 'domain']);
+const TRUST_TEXT = (name) => `${name} has marked this as a personal computer. Both computers will have access to each other’s supported AI tools, terminals, files and computer controls.`;
 // Screens about the invitation this computer is sharing. When the new computer arrives they give way to the list.
 const SHARING = new Set(['ready', 'share', 'qr', 'waiting']);
 // How a new computer can reach this one. The text for the Invite screen (06) and the Ready screen (07, 10, 13).
@@ -100,12 +100,12 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
     try {
       const fresh = await api('GET', '/api/connections');
       if (screen !== root || ticket !== generation) return;
-      const waited = state?.computers.filter((m) => m.ownership === 'waiting').map((m) => m.deviceId) || [];
+      const waited = state?.computers.filter((m) => m.trust === 'waiting').map((m) => m.deviceId) || [];
       // Re-rendering an unchanged screen would move keyboard and screen-reader focus on every poll.
       const same = JSON.stringify(fresh) === JSON.stringify(state);
       state = fresh;
-      for (const computer of state.computers.filter((m) => waited.includes(m.deviceId) && !m.ownership)) {
-        message.textContent = computer.canOpen ? `${computer.name} gave this computer full access.` : `${computer.name} chose AI sharing only.`;
+      for (const computer of state.computers.filter((m) => waited.includes(m.deviceId) && m.trust === 'mine')) {
+        if (view !== 'trust') message.textContent = `${computer.name} approved. Full trusted access is on.`;
       }
       window.dispatchEvent(new CustomEvent('pd-computers-changed', { detail: state.computers }));
       if (view === 'computer' && !state.computers.some((m) => m.deviceId === selected)) home();
@@ -125,7 +125,7 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
   let ownerTimer, waitingSince = 0;
   function watchOwner() {
     clearTimeout(ownerTimer);
-    if (!state?.computers.some((m) => m.ownership === 'waiting')) { waitingSince = 0; return; }
+    if (!state?.computers.some((m) => m.trust === 'waiting')) { waitingSince = 0; return; }
     waitingSince ||= Date.now();
     if (!document.hidden && Date.now() - waitingSince < 120_000) ownerTimer = setTimeout(refresh, 1500);
   }
@@ -143,7 +143,9 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
     if (item.self) return 'This computer';
     if (item.disconnected) return 'Disconnected';
     if (!item.online) return 'Offline';
-    if (item.canOpen) return 'Full access';
+    if (item.trust === 'mine') return 'Full access';
+    if (item.trust === 'waiting') return 'Waiting for approval';
+    if (item.trust === 'asked') return 'Asks to be trusted';
     const ai = [...new Set([...item.receiving, ...sharingWith(state, item)])].map((type) => names[type]);
     return ai.length ? `${both(ai)} shared` : 'Connected';
   }
@@ -204,37 +206,66 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
     else { close(); window.pocketDevSettings?.open('tools'); }
   }
 
-  // Only the computer that showed the QR is asked; the joiner waits and its own owner answers the other direction.
+  // Both computers of a join are asked. Full access needs both answers; until then each side stays restricted.
   const answer = (item, yes) => run(async () => {
     // A stale question (the computer left or joined again) is refused; show the current state with the error.
-    await api('PATCH', `/api/connections/${item.deviceId}`, { computerAccess: yes, confirmOwnership: yes, joinedAt: item.joinedAt }).catch(async (err) => { await refresh(); throw err; });
-    await refresh(); current();
-    message.textContent = yes ? `${item.name} can now use this computer.` : `${item.name} can use only the AI you share.`;
+    await api('PATCH', `/api/connections/${item.deviceId}`, { computerAccess: yes, confirmOwnership: yes, pairedAt: item.pairedAt }).catch(async (err) => { await refresh(); throw err; });
+    await refresh();
+    if (yes || item.trust === 'ask') return trustScreen(item);
+    current(); message.textContent = `${item.name} stays restricted.`;
   });
+  // "Mark as my computer" also asks again: the other computer is shown "Trust this computer?".
   const markMine = (item) => run(async () => {
-    if (!await ask({ title: `Mark ${item.name} as your computer?`, text: `Only do this if you own ${item.name}. It will be able to use this computer’s files, terminal and chats.`, action: 'Mark as mine' })) return;
+    if (!await ask({ title: `Mark ${item.name} as your computer?`, text: `Only do this if you own ${item.name}. Once ${item.name} says yes too, both computers get full access to each other.`, action: 'Mark as mine' })) return;
     await api('PATCH', `/api/connections/${item.deviceId}`, { computerAccess: true, confirmOwnership: true });
-    await refresh(); current();
+    await refresh(); trustScreen(item);
   });
+  const trustScreen = (item) => enter('computer-trust', item.name, () => showTrust(item.deviceId), item.deviceId);
+  // 24 and 26: the question, in the list and on the computer's details.
   function ownershipCard(item, inList = true) {
     const box = el('section', 'cc-ask'); box.setAttribute('aria-label', `${item.name} ownership`);
-    if (item.ownership === 'ask') {
-      const choice = (text, explain, yes, cls) => { const c = el('div', 'cc-ask-choice'); c.append(button(text, () => answer(item, yes), cls), el('small', null, explain)); return c; };
-      const choices = el('div', 'cc-ask-choices');
+    const choice = (text, explain, yes) => { const c = el('div', 'cc-ask-choice'); c.append(button(text, () => answer(item, yes)), el('small', null, explain)); return c; };
+    const choices = el('div', 'cc-ask-choices');
+    if (item.trust === 'ask') {
       // Neither answer is highlighted: full access should be a deliberate choice, never the default-looking one.
-      choices.append(choice('Yes, it’s mine', 'It can use this computer’s files, terminal and chats.', true, 'st-btn'),
-        choice('Someone else’s', 'It can use only the AI you choose to share.', false, 'st-btn'));
+      choices.append(choice('Yes, it’s mine', `Full access starts when ${item.name} says yes too.`, true),
+        choice('Someone else’s', 'It can use only the AI you choose to share.', false));
       box.append(el('h3', 'cc-ask-title', 'Is this your computer?'));
       if (inList) box.append(el('p', 'cc-ask-who', line(item.name, item.device?.osLabel, 'just joined')));
       box.append(choices);
       return box;
     }
-    if (item.ownership === 'waiting') { box.append(el('p', 'cc-ask-wait', `Waiting for ${item.name} to confirm`)); return box; }
-    if (inList && item.canOpen && item.needsApproval) {
-      box.append(el('p', null, `${item.name} gave you full access. Mark it as your computer to give it the same.`), button('Mark as my computer', () => markMine(item)));
+    if (item.trust === 'asked') {
+      choices.append(choice('Yes, it’s mine', 'Both computers get full access to each other.', true),
+        choice('Keep restricted', 'It can use only the AI you choose to share.', false));
+      box.append(el('h3', 'cc-ask-title', 'Trust this computer?'), el('p', null, TRUST_TEXT(item.name)), choices);
       return box;
     }
+    if (item.trust === 'waiting' && !inList) { box.append(el('p', 'cc-ask-wait', `Waiting for ${item.name} to approve. Until then both computers keep restricted access.`)); return box; }
     return null;
+  }
+  // 25, 27 and 28: what an answer led to. While the other computer decides, this screen follows its answer.
+  function showTrust(id) {
+    const item = computer(id);
+    if (!item) return home();
+    setView('trust', item.name);
+    const done = button('Done', () => home(), 'st-primary');
+    if (item.trust === 'ask' || item.trust === 'asked') { body.replaceChildren(ownershipCard(item, false)); return; }
+    if (item.trust === 'waiting') {
+      const me = thisComputer();
+      body.replaceChildren(title3('Waiting for approval'), lede(`${item.name} needs to confirm too. Until then both computers keep restricted access.`),
+        group(row({ lead: icon(me), label: me.name, sub: 'This computer', value: 'Approved' }), row({ lead: icon(item), label: item.name, sub: item.device?.osLabel, value: 'Waiting' })),
+        actions(button('Continue with restricted access', () => home(), 'st-primary')));
+      watchOwner();
+      return;
+    }
+    const connected = (badge, text) => { const top = hero(item, 'You’re connected', badge); top.append(el('p', 'cc-hero-note', text)); return top; };
+    if (item.trust === 'mine') {
+      body.replaceChildren(connected('My computer', 'Full trusted access enabled.'), actions(done));
+      return;
+    }
+    body.replaceChildren(connected('Connected member', 'Choose which AI resources you want to share.'),
+      actions(button('Manage sharing', () => { home(); enter('computer-detail', item.name, () => details(id), id); }, 'st-primary'), button('Not now', () => home())));
   }
 
   function networkLine() {
@@ -273,16 +304,16 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
         actions(button('Reconnect', () => run(async () => { await api('POST', `/api/connections/${id}/reconnect`); await refresh(); current(); }), 'st-primary')));
       return;
     }
-    const mine = item.connectionType === 'personal';
+    const mine = item.trust === 'mine';
     const online = item.online ? 'Online' : 'Offline';
     body.replaceChildren(hero(item, line(item.device?.osLabel, online), mine ? 'My computer' : 'Connected member'));
     const card = ownershipCard(item, false); if (card) body.append(card);
     if (mine) mineDetails(item); else memberDetails(item);
     body.append(group(connectionRow(item)));
     body.append(actions(
-      !mine && item.needsApproval && button('Mark as my computer', () => markMine(item)),
-      mine && item.computerAccess && button('Change to restricted access', () => run(async () => {
-        if (!await ask({ title: 'Change to restricted access?', text: 'This will remove full computer access and stop privileged shared AI sessions. You can still share Claude and Codex individually.', action: 'Change' })) return;
+      ['external', 'waiting'].includes(item.trust) && button(item.trust === 'waiting' ? 'Ask again' : 'Mark as my computer', () => markMine(item)),
+      item.computerAccess && button('Change to restricted access', () => run(async () => {
+        if (!await ask({ title: 'Change to restricted access?', text: `Both computers lose full access to each other. ${item.name}’s shared AI can no longer run commands here unless AI terminal access is on. You can still share Claude and Codex individually.`, action: 'Change' })) return;
         await api('PATCH', `/api/connections/${id}`, { computerAccess: false }); await refresh(); current();
       })),
       button('Disconnect', () => run(async () => {
@@ -290,32 +321,44 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
         await api('DELETE', `/api/connections/${id}`); await refresh(); current();
       }), 'st-btn st-danger')));
   }
+  // 29: what a mutually trusted computer can do now. The provider's own tools inside a session come later (Phase 7).
   function mineDetails(item) {
-    if (item.canOpen) {
-      body.append(...heading('Full access', info('Full access', 'You can open this computer from here and use it as if you were sitting at it.')),
-        group(...[...FULL_ACCESS, ...item.receiving.map((type) => names[type])].map((label) => row({ label, value: '✓' }))),
-        actions(button('Open computer', () => { localStorage.setItem('pd.machine', item.deviceId); location.replace(location.pathname); }, 'st-primary')));
-    } else body.append(note(`${item.name} has not given this computer full access yet.`));
-    if (item.needsApproval && item.canOpen) body.append(note(`${item.name} gave you full access. Mark it as yours to give it the same.`));
-    if (item.needsApproval) body.append(actions(button('Mark as my computer', () => markMine(item))));
+    const ai = item.receiving.map((type) => names[type]);
+    body.append(...heading('Full access', info('Full access', 'You can open this computer from here and use it as if you were sitting at it. The same holds the other way.')),
+      group(
+        row({ label: 'Shared AI', value: ai.length ? both(ai) : 'None installed', about: info('Shared AI', `Every supported AI installed on ${item.name}, with no sharing switches. Its requests use the account on ${item.name}.`) }),
+        row({ label: 'Terminal', value: 'Included', about: info('Terminal', `You can open ${item.name}’s terminals. Its shared AI can run commands on this computer, following each chat’s permission mode.`) }),
+        row({ label: 'Files & workspace', value: 'Included' }), row({ label: 'Computer access', value: 'Included' })),
+      actions(button('Open computer', () => { localStorage.setItem('pd.machine', item.deviceId); location.replace(location.pathname); }, 'st-primary')));
   }
   function memberDetails(item) {
     const shareable = Object.keys(state.providers).filter((type) => state.providers[type].installed && state.providers[type].supported);
     const shared = sharingWith(state, item);
-    const switches = shareable.map((type) => {
-      const toggle = el('input', 'cc-switch'); toggle.type = 'checkbox'; toggle.setAttribute('role', 'switch'); toggle.id = `cc-share-${type}`;
-      toggle.checked = shared.includes(type); toggle.setAttribute('aria-label', `Share ${names[type]} with ${item.name}`);
+    const switchRow = ({ id, label, sub, checked, aria, about, change }) => {
+      const toggle = el('input', 'cc-switch'); toggle.type = 'checkbox'; toggle.setAttribute('role', 'switch'); toggle.id = id;
+      toggle.checked = checked; toggle.setAttribute('aria-label', aria);
       toggle.onchange = () => run(async () => {
         const on = toggle.checked;
-        try { await api('PATCH', `/api/connections/${item.deviceId}/ai/${type}`, { enabled: on }); } catch (err) { toggle.checked = !on; throw err; }
+        try { await change(on); } catch (err) { toggle.checked = !on; throw err; }
         await refresh();
       });
-      const [node, panel] = row({ label: names[type], trail: toggle, about: info(`Sharing ${names[type]}`, `${item.name} can use your ${names[type]}. Its requests use your account on this computer.`) });
-      node.querySelector('.cc-row-label').replaceWith(Object.assign(el('label', 'cc-row-label', names[type]), { htmlFor: toggle.id }));
+      const [node, panel] = row({ label, sub, trail: toggle, about });
+      node.querySelector('.cc-row-label').replaceWith(Object.assign(el('label', 'cc-row-label', label), { htmlFor: toggle.id }));
       return [node, panel];
-    });
+    };
+    const switches = shareable.map((type) => switchRow({ id: `cc-share-${type}`, label: names[type], checked: shared.includes(type), aria: `Share ${names[type]} with ${item.name}`,
+      about: info(`Sharing ${names[type]}`, `${item.name} can use your ${names[type]}. Its requests use your account on this computer.`),
+      change: (on) => api('PATCH', `/api/connections/${item.deviceId}/ai/${type}`, { enabled: on }) }));
+    // 31: turning it on is confirmed every time; turning it off stops running commands at once.
+    const terminal = switchRow({ id: 'cc-terminal', label: 'AI terminal access', sub: `Allow ${item.name}’s shared AI to run commands on your computer.`, checked: item.terminal,
+      aria: `Allow ${item.name}’s shared AI to run commands on this computer`,
+      about: info('AI terminal access', 'Commands run in the chat’s project folder as your user account, with network access. You approve each command in the chat, even in Bypass. Turning this off stops running commands.'),
+      change: async (on) => {
+        if (on && !await ask({ title: 'Allow AI terminal access?', text: `Shared AI from ${item.name} will be able to request commands on this computer, including installing packages, running applications and modifying files. Commands use your local user permissions and may access files outside the selected project.`, action: 'Allow with approval' })) throw Object.assign(new Error(''), { cancelled: true });
+        await api('PATCH', `/api/connections/${item.deviceId}`, on ? { terminal: true, confirmTerminal: true } : { terminal: false });
+      } });
     body.append(...heading(`Share with ${item.name}`),
-      shareable.length ? group(...switches) : group(row({ label: 'Manage AI Tools', sub: 'No AI on this computer can be shared yet', onClick: manageAiTools })));
+      group(...(shareable.length ? switches : [row({ label: 'Manage AI Tools', sub: 'No AI on this computer can be shared yet', onClick: manageAiTools })]), terminal));
     const usable = Object.keys(state.providers).filter((type) => state.providers[type].supported);
     body.append(...heading('Shared with you', info('Shared with you', `AI that ${item.name} lets you use. Your requests use the account on ${item.name}.`)),
       group(...usable.map((type) => item.receiving.includes(type)
@@ -415,8 +458,9 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
   function showHelp() {
     setView('help', 'Help & Permissions');
     const topics = [
-      ['My computer', 'Choose this only for computers you own. A computer marked as yours can open this one: its files, terminal, chats and settings.'],
+      ['My computer', 'Choose this only for computers you own. It takes effect when both computers have said yes for each other. Then each can open the other: files, terminals, chats and settings, and every supported AI.'],
       ['Someone else’s', 'The computer stays connected but cannot open this one. You decide which AI it may use.'],
+      ['AI terminal access', 'Off by default. When on, shared AI from that computer can ask to run commands here. Each command needs your approval, runs as your user account with network access, and can change files outside the project. Turning it off stops running commands.'],
       ['AI sharing', 'Sharing Claude or Codex lets another computer use that AI with your account. When you use AI shared with you, the project content it needs goes to that computer and its AI service. Turn a switch off to stop at once.'],
       ['What goes over the network', 'Computers share their names, device details and whether they are online. Beyond that, only what you use travels: files you open, terminal output, chats and AI requests. Wi-Fi connections stay on your local network. Internet connections use a secure link.'],
       ['Names are labels', 'Anyone can choose any name. A name never proves who owns a computer. Check with the person before you mark a computer as yours.'],

@@ -178,14 +178,14 @@ try {
   await capture(studio, '23-connecting');
   await studio.getByText('Computer connected.', { exact: true }).waitFor({ timeout: 15000 });
   await studio.unroute('**/api/connections/join');
-  await studio.getByText('Waiting for Ani to confirm', { exact: true }).waitFor();
+  await studio.locator('.cc-ask-title').filter({ hasText: 'Is this your computer?' }).waitFor();
   await host.getByText('Computer connected.', { exact: true }).waitFor({ timeout: 15000 });
   assert.equal(await host.locator('.cc-ask-title').innerText(), 'Is this your computer?', 'the host gets the ownership question');
   assert.match(await host.locator('.cc-ask-who').innerText(), /^Studio · /);
   await capture(host, '24-host-ownership-question');
-  await capture(studio, '25-joiner-waiting');
+  await capture(studio, '24-joiner-ownership-question');
   assert.ok((await summary(a)).computers.some((m) => m.deviceId === bId));
-  console.log('PASS paste, Join computer, connecting, joined, host ownership question');
+  console.log('PASS paste, Join computer, connecting, joined, ownership question on both computers');
 
   await join(studio, link);
   await tap(studio, 'Accept invitation');

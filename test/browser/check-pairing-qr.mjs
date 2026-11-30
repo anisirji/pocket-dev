@@ -71,14 +71,13 @@ try {
     await until(async () => await host.locator('.cc-computer').count() === 2);
     assert.equal(await guest.locator('.cc-message').innerText(), 'Computer connected.');
     assert.equal(await host.locator('.cc-message').innerText(), 'Computer connected.');
-    // Only the computer that showed the QR is asked; the joiner waits.
+    // Both computers are asked.
     const yes = host.getByRole('button', { name: 'Yes, it’s mine', exact: true });
     await yes.waitFor();
     assert.equal(await host.locator('.cc-ask-title').innerText(), 'Is this your computer?');
     assert.match(await host.locator('.cc-ask-who').innerText(), / just joined$/);
-    await guest.getByText(/^Waiting for .+ to confirm$/).waitFor();
-    assert.equal(await guest.locator('.cc-ask-title').count(), 0, 'the joiner is never asked');
-    assert.equal(await guest.getByRole('button', { name: 'Yes, it’s mine' }).count(), 0);
+    await guest.locator('.cc-ask-title').filter({ hasText: 'Is this your computer?' }).waitFor();
+    assert.match(await guest.locator('.cc-ask-who').innerText(), / just joined$/, 'the joiner is asked too');
     await guest.getByRole('button', { name: 'Invite a computer', exact: true }).focus();
     await guest.waitForTimeout(2000);
     assert.equal(await guest.evaluate(() => document.activeElement?.textContent), 'Invite a computer', 'polling while waiting keeps focus');
@@ -95,18 +94,22 @@ try {
     }
     if (width === 320) {
       await host.getByRole('button', { name: 'Someone else’s', exact: true }).click();
-      await guest.getByText(/chose AI sharing only\.$/).waitFor();
+      await host.getByText('Choose which AI resources you want to share.', { exact: true }).waitFor();
       assert.equal(await access(a, bId), false);
+      await host.getByRole('button', { name: 'Not now', exact: true }).click();
       assert.equal(await host.locator('.cc-ask').count(), 0);
     } else {
       await yes.click();
-      await host.getByText(/can now use this computer\./).waitFor();
+      await host.getByRole('heading', { name: 'Waiting for approval', exact: true }).waitFor();
       assert.equal(await access(a, bId), true);
-      assert.equal(await access(b, aId), false, 'Yes on the host never grants the host access to the joiner');
-      await guest.getByText(/gave you full access\. Mark it as your computer to give it the same\.$/).waitFor();
-      await guest.getByRole('button', { name: 'Mark as my computer', exact: true }).click();
-      await guest.locator('dialog.cc-confirm').getByRole('button', { name: 'Mark as mine', exact: true }).click();
+      assert.equal(await access(b, aId), false, 'Yes on the host never answers for the joiner');
+      await guest.locator('.cc-ask-title').filter({ hasText: 'Trust this computer?' }).waitFor();
+      await guest.getByRole('button', { name: 'Yes, it’s mine', exact: true }).click();
+      await guest.getByText('Full trusted access enabled.', { exact: true }).waitFor();
       await until(async () => await access(b, aId));
+      await host.getByText('Full trusted access enabled.', { exact: true }).waitFor();
+      await host.getByRole('button', { name: 'Done', exact: true }).click();
+      await guest.getByRole('button', { name: 'Done', exact: true }).click();
       await until(async () => await guest.locator('.cc-ask').count() === 0);
     }
     await noOverflow(host); await noOverflow(guest);
@@ -129,7 +132,7 @@ try {
     await guest.screenshot({ path: `/tmp/pocket-pairing-${width}.png` });
     assert.deepEqual(errors, []);
     await context.close();
-    console.log(`PASS ${width === 1280 ? 'pasted link' : width === 390 ? 'camera' : 'QR photo'} pairing, Admin, phone Settings, host-only ownership prompt${width === 390 ? ' after reload' : ''}, ${width === 320 ? 'No and invitation expiry' : 'Yes and reverse approval'}, camera cleanup, errors and layout at ${width}px`);
+    console.log(`PASS ${width === 1280 ? 'pasted link' : width === 390 ? 'camera' : 'QR photo'} pairing, Admin, phone Settings, ownership prompt on both computers${width === 390 ? ' after reload' : ''}, ${width === 320 ? 'No and invitation expiry' : 'Yes on both'}, camera cleanup, errors and layout at ${width}px`);
   }
 } finally {
   await browser?.close();

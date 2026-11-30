@@ -61,6 +61,7 @@ button.cc-row:hover, label.cc-row:hover { background: var(--panel-2); }
 .cc-hero { display: grid; justify-items: center; gap: 4px; padding: 12px 0 4px; text-align: center; overflow-wrap: anywhere; }
 .cc-hero h3 { margin: 10px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
 .cc-hero p { margin: 0; color: var(--muted); }
+.cc-hero .cc-hero-note { margin-top: 10px; color: var(--text); }
 .cc-badge { margin-top: 6px; padding: 3px 10px; border-radius: 999px; background: var(--panel); color: var(--muted); font-size: 12px; }
 .cc-lede { margin: 4px 4px 12px; color: var(--muted); overflow-wrap: anywhere; }
 .cc-use { flex: none; min-height: 36px; padding: 6px 14px; border: 0; border-radius: 18px; background: var(--panel-2); color: var(--text); font: 600 14px/1 system-ui, sans-serif; cursor: pointer; }
