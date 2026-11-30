@@ -55,6 +55,30 @@ test("someone else's computer: every command needs a card even in Bypass, and on
   await assert.rejects(f.tools.execute('run_command', { command: 'printf one > one.txt' }), /read only/, 'Plan refuses even an allowed command');
 });
 
+test('an allowed exact command needs a card again once its permission is given again or comes from another level', posix, async (t) => {
+  const f = fixture(t, { terminal: true });
+  const allow = async (command) => {
+    const running = f.tools.execute('run_command', { command });
+    await until(() => f.card()); f.chat.answer(f.card().requestId, { decision: 'allow-chat' });
+    return running;
+  };
+  await allow('printf again');
+  await f.tools.execute('run_command', { command: 'printf again' });
+  assert.equal(f.card(), undefined);
+  f.access.set({ epoch: 1 });
+  const after = f.tools.execute('run_command', { command: 'printf again' });
+  await until(() => f.card());
+  assert.ok(f.card(), 'turning the switch on again starts with no allowed commands');
+  f.chat.answer(f.card().requestId, { decision: 'deny' }); await assert.rejects(after, /denied/);
+  f.access.set({ trusted: true, epoch: 0 }); f.chat.settings.mode = 'default';
+  await allow('printf mine');
+  f.access.set({ trusted: false });
+  const lowered = f.tools.execute('run_command', { command: 'printf mine' });
+  await until(() => f.card());
+  assert.ok(f.card(), 'an allowance given on my computer does not carry over once it is restricted');
+  f.chat.answer(f.card().requestId, { decision: 'deny' }); await assert.rejects(lowered, /denied/);
+});
+
 test('my computer: Bypass runs commands without a card, other modes still ask', posix, async (t) => {
   const f = fixture(t, { trusted: true });
   assert.match(await f.tools.execute('run_command', { command: 'printf mine' }), /^mine\nExit code: 0$/);
@@ -113,6 +137,16 @@ test('turning terminal access off kills the running command and all of its desce
   await assert.rejects(running, /AI terminal access to Studio is off\. .* The command was stopped\./);
   await until(() => pids.every((pid) => !alive(pid)), 3000);
   assert.equal(f.access.listeners(), 0, 'the command stopped watching the permission');
+});
+
+test('lowering trust stops a command that ran without a card, even with the terminal switch on', posix, async (t) => {
+  const f = fixture(t, { trusted: true, terminal: true });
+  const running = f.tools.execute('run_command', { command: tree });
+  const pids = await started(f);
+  assert.equal(f.card(), undefined, 'Bypass on my computer');
+  f.access.set({ trusted: false });
+  await assert.rejects(running, /Full access between Studio and Laptop ended, so its commands need your approval again\. The command was stopped\./);
+  await until(() => pids.every((pid) => !alive(pid)), 3000);
 });
 
 test('lowering trust stops a command that ran on my-computer access, and closing the session stops the next', posix, async (t) => {

@@ -200,7 +200,7 @@ export function createChatApi({ sendJson, readJson, config, wss, engines: ENGINE
   function remoteAccess(chat) {
     const id = chat.provider.deviceId, self = connections.self();
     const provider = room.members().find((m) => m.deviceId === id)?.name || chat.provider.name || 'the AI source computer';
-    return { terminal: () => connections.terminal(id), trusted: () => connections.trusted(id), onChange: connections.onChange,
+    return { terminal: () => connections.terminal(id), trusted: () => connections.trusted(id), scope: () => `${id}:${connections.terminalScope(id)}`, onChange: connections.onChange,
       here: { name: self.name, osLabel: self.device?.osLabel || process.platform }, provider, source: `${ENGINES[chat.tool]?.label || chat.tool} on ${provider}` };
   }
 
@@ -442,7 +442,7 @@ export function createChatApi({ sendJson, readJson, config, wss, engines: ENGINE
   function permissions(chat) {
     const engine = ENGINES[chat.tool];
     return {
-      chat: chat.grants.map((rule) => ({ rule, label: isRemote(chat) && rule.startsWith('remote:') ? rule.replace(/^remote:write_file:/, 'Write ').replace(/^remote:create_directory:/, 'Create folder ').replace(/^remote:run_command:/, 'Command: ') : engine.grantLabel(rule) })),
+      chat: chat.grants.map((rule) => ({ rule, label: isRemote(chat) && rule.startsWith('remote:') ? rule.replace(/^remote:write_file:/, 'Write ').replace(/^remote:create_directory:/, 'Create folder ').replace(/^remote:terminal:[^:]+:[^:]+:/, 'Command: ') : engine.grantLabel(rule) })),
       project: isRemote(chat) ? [] : engine.projectRules(chat.cwd),
     };
   }

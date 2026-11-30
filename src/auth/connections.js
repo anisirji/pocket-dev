@@ -55,6 +55,9 @@ export function createConnections({ room, profile = { current: () => ({ name: os
   // "My computer" holds only while both owners said yes for each other. Trust never passes through a third computer.
   const trusted = (id) => connected(id) && grant(id).computerAccess === true && theirs(id).computerAccess === true;
   const terminal = (id) => trusted(id) || (connected(id) && !!member(id)?.publicKey && grant(id).terminal === true);
+  // Names the permission a command runs under. It changes when trust is given again or the switch is turned on again,
+  // so "Allow this exact command in this chat" never outlives the permission it was given under.
+  const terminalScope = (id) => trusted(id) ? `mine-${grant(id).trustedAt ?? 0}` : terminal(id) ? `switch-${grant(id).terminalAt ?? 0}` : null;
   function trustOf(id) {
     if (trusted(id)) return 'mine';
     if (grant(id).computerAccess) return 'waiting';
@@ -236,6 +239,7 @@ export function createConnections({ room, profile = { current: () => ({ name: os
         if (!connected(id)) fail(409, 'Reconnect this computer before changing its access.');
         if (body.ai !== undefined) for (const type of PROVIDERS) if (body.ai.includes(type) !== prev.ai.includes(type)) data.sharingDefaults[type] = false;
         const next = { ...prev, ai: [...new Set(body.ai ?? prev.ai)], terminal: body.terminal ?? prev.terminal === true, publicKey: prev.publicKey || peer.publicKey };
+        if (next.terminal && prev.terminal !== true) next.terminalAt = Date.now();
         // Each Yes is a fresh request, so the other computer asks its owner again. A No also answers the other computer's current request.
         if (body.computerAccess === true) Object.assign(next, { computerAccess: true, trustedAt: Date.now() });
         if (body.computerAccess === false) { Object.assign(next, { computerAccess: false, declined: theirs(id).trustedAt ?? 0 }); delete next.trustedAt; }
@@ -252,6 +256,6 @@ export function createConnections({ room, profile = { current: () => ({ name: os
       return sendJson(res, 404, { error: 'Not found' });
     } catch (err) { return sendJson(res, err.status || 400, { error: err.message, ...(err.status && typeof err.code === 'string' && { code: err.code }) }); }
   }
-  return { grant, connected, trusted, terminal, allowed, directory, available, summary, handleApi, announce, self: () => profile.current(),
+  return { grant, connected, trusted, terminal, terminalScope, allowed, directory, available, summary, handleApi, announce, self: () => profile.current(),
     onChange: (fn) => { changes.add(fn); return () => changes.delete(fn); } };
 }

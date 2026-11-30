@@ -28,7 +28,7 @@ export function commandEnv(parent = engineEnv(), platform = process.platform) {
   return { ...env, TERM: 'dumb' };
 }
 
-const NO_ACCESS = { terminal: () => false, trusted: () => false, onChange: () => () => {}, here: { name: os.hostname(), osLabel: process.platform }, source: 'shared AI', provider: 'the AI source computer' };
+const NO_ACCESS = { terminal: () => false, trusted: () => false, scope: () => 'none', onChange: () => () => {}, here: { name: os.hostname(), osLabel: process.platform }, source: 'shared AI', provider: 'the AI source computer' };
 
 // Workspace tools execute only here, never on the AI source. Commands run as this computer's user with its real
 // environment and network. `access` is read on every call: the AI source computer's trust and terminal switch can change
@@ -55,7 +55,7 @@ export function createWorkspaceTools(chat, { platform = process.platform, spawnI
   async function approve(name, args, signal) {
     if (chat.settings.mode === 'plan' || chat.settings.sandbox === 'read-only') bad('This conversation is read only.');
     const command = name === 'run_command', strict = command && !access.trusted();
-    const key = command ? `remote:terminal:${args.command}` : `remote:${name}:${args.path}`;
+    const key = command ? `remote:terminal:${access.scope()}:${args.command}` : `remote:${name}:${args.path}`;
     if (chat.grants.includes(key)) return;
     if (!strict && (chat.settings.mode === 'bypassPermissions' || (chat.settings.approvalPolicy === 'never' && chat.settings.sandbox !== 'read-only') || (chat.settings.mode === 'acceptEdits' && !command))) return;
     if (chat.settings.mode === 'dontAsk' || chat.settings.approvalPolicy === 'never') bad('This operation has not been approved and this conversation is set to never ask.');
@@ -95,18 +95,20 @@ export function createWorkspaceTools(chat, { platform = process.platform, spawnI
   async function runCommand(args, signal, id) {
     if (!access.terminal()) bad(off());
     if (typeof args.command !== 'string' || !args.command.trim() || args.command.length > 16000 || args.command.includes('\0')) bad('Invalid command.');
+    // A command that ran without a card because the computer was mine stops when that trust ends, even with the switch on.
+    const mine = access.trusted(), still = () => access.terminal() && (!mine || access.trusted());
     const revoke = new AbortController();
-    const unsubscribe = access.onChange(() => { if (!access.terminal()) revoke.abort(); });
+    const unsubscribe = access.onChange(() => { if (!still()) revoke.abort(); });
     const both = AbortSignal.any([signal, revoke.signal]);
     try {
       await approve('run_command', args, both); assert(both);
-      if (!access.terminal()) bad(off());
+      if (!still()) bad(off());
       const result = await command(args.command, both, (output) => chat.update(id, { output }));
       assert(both);
       return result;
     } catch (err) {
       // The session itself may end first when trust is lowered, so the permission decides the message.
-      if (revoke.signal.aborted || !access.terminal()) bad(`${off()} The command was stopped.`);
+      if (revoke.signal.aborted || !still()) bad(`${access.terminal() ? `Full access between ${access.here.name} and ${access.provider} ended, so its commands need your approval again.` : off()} The command was stopped.`);
       throw err;
     } finally { unsubscribe(); }
   }

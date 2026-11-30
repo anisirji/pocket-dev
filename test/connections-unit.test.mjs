@@ -191,6 +191,14 @@ test('an announced yes alone never grants access, and terminal access needs its 
   assert.equal((await f.call('PATCH', '/api/connections/bbbb', { terminal: true, confirmTerminal: true })).status, 200);
   assert.equal(f.connections.terminal('bbbb'), true);
   assert.equal(f.resolver('bbbb').computerAccess, false, 'terminal access is not computer access');
+  const first = f.connections.terminalScope('bbbb');
+  await f.call('PATCH', '/api/connections/bbbb', { terminal: true, confirmTerminal: true });
+  assert.equal(f.connections.terminalScope('bbbb'), first, 'on stays the same permission');
+  await f.call('PATCH', '/api/connections/bbbb', { terminal: false });
+  assert.equal(f.connections.terminalScope('bbbb'), null);
+  await new Promise((resolve) => setTimeout(resolve, 2));
+  await f.call('PATCH', '/api/connections/bbbb', { terminal: true, confirmTerminal: true });
+  assert.notEqual(f.connections.terminalScope('bbbb'), first, 'on again is a new permission');
   await f.call('DELETE', '/api/connections/bbbb');
   assert.equal(f.connections.terminal('bbbb'), false);
   assert.equal((await f.call('PATCH', '/api/connections/bbbb', { terminal: true, confirmTerminal: true })).status, 409, 'a disconnected computer cannot be given terminal access');
