@@ -105,7 +105,8 @@ export function createWorkspaceTools(chat, { platform = process.platform, spawnI
       assert(both);
       return result;
     } catch (err) {
-      if (revoke.signal.aborted) bad(`${off()} The command was stopped.`);
+      // The session itself may end first when trust is lowered, so the permission decides the message.
+      if (revoke.signal.aborted || !access.terminal()) bad(`${off()} The command was stopped.`);
       throw err;
     } finally { unsubscribe(); }
   }

@@ -23,11 +23,12 @@ async function device(t, env = {}) {
   s.id = (await s.call('GET', '/api/room')).data.deviceId;
   return s;
 }
-// A shares Claude with B. B's project is its home folder.
-async function setup(t) {
+// A shares Claude with B. B's project is its home folder. A hosts the network unless the workspace B does.
+async function setup(t, { workspaceHosts = false } = {}) {
   const a = await device(t, { POCKET_DEV_CLAUDE: remoteFake }), b = await device(t);
-  const invite = (await a.call('POST', '/api/connections/invite', {})).data;
-  assert.equal((await b.call('POST', '/api/connections/join', { invitation: invite.link, addresses: [b.base] })).status, 200);
+  const [host, joiner] = workspaceHosts ? [b, a] : [a, b];
+  const invite = (await host.call('POST', '/api/connections/invite', {})).data;
+  assert.equal((await joiner.call('POST', '/api/connections/join', { invitation: invite.link, addresses: [joiner.base] })).status, 200);
   assert.equal((await a.call('PATCH', `/api/connections/${b.id}/ai/claude`, { enabled: true })).status, 200);
   await until(async () => (await b.call('GET', '/api/chat/options')).data.tools[`claude@${a.id}`]);
   const created = await b.call('POST', '/api/chat', { tool: `claude@${a.id}`, cwd: b.home, settings: { mode: 'bypassPermissions' }, confirmBypass: true });
@@ -125,6 +126,22 @@ test('my computer: all tools are offered without switches and Bypass runs a comm
   assert.equal((await b.call('PATCH', `/api/connections/${a.id}`, { computerAccess: false })).status, 200, 'change to restricted');
   chat = await b.say('list-tools');
   assert.doesNotMatch(lastReply(chat), /run_command/, 'restricted again: no terminal without the switch');
+});
+
+test('the AI source changing to restricted stops a command on my computer, also when the workspace hosts the network', posix, async (t) => {
+  for (const workspaceHosts of [false, true]) {
+    const { a, b } = await setup(t, { workspaceHosts });
+    for (const [x, y] of [[a, b], [b, a]]) assert.equal((await x.call('PATCH', `/api/connections/${y.id}`, { computerAccess: true, confirmOwnership: true })).status, 200);
+    await until(async () => (await b.call('GET', '/api/connections')).data.computers.find((c) => c.deviceId === a.id).trust === 'mine');
+    assert.equal((await b.call('POST', `/api/chat/${b.chatId}/message`, { text: `run-command<<<${tree}>>>` })).status, 202);
+    const pids = await treePids(b);
+    assert.equal((await b.chatState()).pending, false, 'Bypass on my computer runs it without a card');
+    assert.equal((await a.call('PATCH', `/api/connections/${b.id}`, { computerAccess: false })).status, 200);
+    await until(() => pids.every((pid) => !alive(pid)), 5000);
+    let run;
+    await until(async () => { run = (await b.chatState()).events.findLast((e) => e.type === 'tool-run'); return run.status === 'error'; });
+    assert.match(run.output, /AI terminal access to Test user is off\. .* The command was stopped\./);
+  }
 });
 
 // A provider that ignores the tool list it was given and asks for run_command anyway.

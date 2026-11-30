@@ -50,6 +50,21 @@ test('a member that leaves closes the terminal it had open through the front dev
   await within(ws.closed, 3000, 'the front socket closing');
 });
 
+test('a terminal open on my computer closes when either computer changes to restricted', async (t) => {
+  const { h, a } = await trio(t);
+  for (const [lowering, other] of [[a, h], [h, a]]) {
+    const made = await a.to(h, 'POST', '/api/sessions', { cwd: h.home });
+    assert.equal(made.status, 201, JSON.stringify(made.data));
+    const ws = await open(`${wsBase(a)}/m/${h.id}/ws/${made.data.id}`, { cookie: a.cookie, origin: a.base });
+    t.after(() => ws.terminate());
+    assert.equal((await lowering.request('PATCH', `/api/connections/${other.id}`, { cookie: lowering.cookie, body: { computerAccess: false } })).status, 200);
+    await within(ws.closed, 3000, `the terminal closing when ${lowering === a ? 'the user' : 'the target'} lowers trust`);
+    assert.equal((await a.to(h, 'GET', '/api/sessions')).status, 403);
+    await authorize(lowering, other);
+    await until(async () => (await a.to(h, 'GET', '/api/sessions')).status === 200);
+  }
+});
+
 test('a kick closes sockets the member holds on the host and, through the host, on another member', async (t) => {
   const { h, a, b } = await trio(t);
   const made = await h.request('POST', '/api/sessions', { cookie: h.cookie, body: { cwd: h.home } });

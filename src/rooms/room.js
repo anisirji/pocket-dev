@@ -474,7 +474,8 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
         if (!isLinkToken(body.token)) fail(400, 'Bad invitation.');
         delete data.invitations[secretKey(body.token)]; persist(); return { ok: true };
       }
-      if (body.type === 'access') { member.access = body.access; persist(); announce(member.deviceId); return { ok: true }; }
+      // Another computer's answer can end full access here, so the sockets it holds are checked again (changed).
+      if (body.type === 'access') { member.access = body.access; persist(); announce(member.deviceId); changed(); return { ok: true }; }
       if (body.type === 'address') {
         member.addresses = addresses(body.addresses);
         persist();
