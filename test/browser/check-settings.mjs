@@ -77,8 +77,8 @@ try {
     await sheet.getByRole('button', { name: 'Join using an invite', exact: true }).click();
     await sheet.getByRole('button', { name: 'Choose QR photo', exact: true }).waitFor();
     await fits(); await page.goBack();
-    await sheet.getByRole('button', { name: 'Join using an invite', exact: true }).click();
-    await sheet.getByRole('button', { name: 'Show QR', exact: true }).waitFor();
+    await sheet.getByRole('button', { name: 'Invite a computer', exact: true }).click();
+    await sheet.getByRole('button', { name: 'Create invite', exact: true }).waitFor();
     assert.equal(await sheet.locator('.cc input[type=checkbox]').count(), 0, 'pairing asks no ownership question up front');
     await page.goBack(); await sheet.locator('.cc-computer').first().waitFor();
     await choose('controls'); await sheet.locator('.pw').waitFor();

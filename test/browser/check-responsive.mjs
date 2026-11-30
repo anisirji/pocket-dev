@@ -215,15 +215,12 @@ try {
   await inViewport('.st-sheet');
   await page.getByRole('button', { name: /Connected computers/ }).click();
   await page.getByRole('button', { name: 'Join using an invite', exact: true }).click();
-  await page.getByText('Enter connection details instead', { exact: true }).click();
-  await page.getByRole('textbox', { name: 'Join code, 8 characters' }).fill('ABCD-EFGH');
-  await page.getByRole('textbox', { name: 'Computer address', exact: true }).fill('192.168.1.20');
-  await page.getByRole('textbox', { name: 'Port', exact: true }).fill('7777');
+  await page.getByRole('textbox', { name: 'Invitation link', exact: true }).fill('http://192.168.1.20:7777/join#i=eyJ2IjoxfQ');
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => setTestViewport({}));
-    await page.getByRole('button', { name: 'Connect', exact: true }).scrollIntoViewIfNeeded();
-    await inViewport('.cc-manual .st-primary');
+    await page.getByRole('button', { name: 'Continue', exact: true }).scrollIntoViewIfNeeded();
+    await inViewport('.cc-form .st-primary');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
   await page.setViewportSize({ width: 393, height: 852 });

@@ -1,5 +1,4 @@
-import { parseInvite, inviteLine, isCode, joinError } from './room-invite.js';
-import { connectionEntry } from './code-boxes.js';
+import { parseInvite, joinError } from './room-invite.js';
 import { cameraSupport, cameraError, startCamera, decodePhoto } from './room-scan.js';
 import { sharingWith, useSharedAi } from './ai-sharing.js';
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -10,9 +9,23 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const LAPTOP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 18.5h19"/></svg>';
 const FULL_ACCESS = ['Native AI tools', 'Terminal', 'Files & workspace', 'Computer access'];
 // Screens that show server state; the 10 s refresh redraws them only when that state changed.
-const LIVE = new Set(['list', 'computer', 'more', 'network', 'transfer']);
+const LIVE = new Set(['list', 'computer', 'more', 'network', 'transfer', 'invite', 'quick', 'domain']);
+// Screens about the invitation this computer is sharing. When the new computer arrives they give way to the list.
+const SHARING = new Set(['ready', 'share', 'qr', 'waiting']);
+// How a new computer can reach this one. The text for the Invite screen (06) and the Ready screen (07, 10, 13).
+const ROUTES = {
+  wifi: { label: 'Same Wi-Fi', sub: 'For a computer on this Wi-Fi network', ready: 'Send this link to someone on the same Wi-Fi.',
+    about: 'The other computer connects over your local network. Nothing goes over the internet.' },
+  quick: { label: 'Quick Link', sub: 'For a computer anywhere, through a temporary link', ready: 'Send this link to anyone. It works from any network while Quick Link is on.',
+    about: 'Quick Link gives this computer a temporary internet address through Cloudflare. Only this computer can turn it on, from Admin.' },
+  domain: { label: 'Custom domain', sub: 'For a computer anywhere, through your own domain', ready: 'Send this link to anyone. It works from any network through your domain.',
+    about: 'Uses the internet address you set up with your own Cloudflare tunnel in Admin.' },
+};
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const hostPart = (address) => { try { return new URL(address).host; } catch { return address; } };
 let screen;
-export function openConnectedComputers({ request = window.api } = {}) {
+// `join` is an invitation payload the Admin page was opened with (#join=…): the screen starts on Join computer (17).
+export function openConnectedComputers({ request = window.api, join } = {}) {
   if (screen) return;
   const api = request;
   const previousFocus = document.activeElement;
@@ -22,10 +35,16 @@ export function openConnectedComputers({ request = window.api } = {}) {
   const body = el('div', 'rs-body'), error = el('p', 'st-err'); error.setAttribute('role', 'alert');
   const message = el('p', 'cc-message'); message.setAttribute('role', 'status');
   let state, view = 'list', selected, working = false, generation = 0, handoverTo;
-  let pairingGeneration = 0, scanner, cameraRequest;
+  // `flow` invalidates the answer of a step the person left (a join, a scan, starting Quick Link).
+  let flow = 0, scanner, cameraRequest;
   const pairingTimers = new Set(), openInfo = new Set();
   const later = (fn, ms) => { const id = setTimeout(() => { pairingTimers.delete(id); fn(); }, ms); pairingTimers.add(id); return id; };
-  const stopScanner = () => { pairingGeneration++; cameraRequest?.abort(); cameraRequest = null; scanner?.stop(); scanner = null; for (const id of pairingTimers) clearTimeout(id); pairingTimers.clear(); };
+  const stopCamera = () => { flow++; cameraRequest?.abort(); cameraRequest = null; scanner?.stop(); scanner = null; };
+  const stopScanner = () => { stopCamera(); for (const id of pairingTimers) clearTimeout(id); pairingTimers.clear(); };
+  // Admin is the computer itself: only there can Quick Link be turned on (Decision 9).
+  const atComputer = !window.pocketDevSettings;
+  // The invitation this computer is sharing: { link, expiresAt, route, svg, known: ids of the computers before it }.
+  let sharing = null, route = 'wifi';
   const draft = {};
   const back = button('←', () => goBack(), 'rs-back'); back.setAttribute('aria-label', 'Back');
   head.append(back, title); root.append(head, error, message, body); document.body.append(root);
@@ -237,8 +256,8 @@ export function openConnectedComputers({ request = window.api } = {}) {
     const cards = others().map((item) => ownershipCard(item)).filter(Boolean);
     body.replaceChildren(top, ...cards, ...heading('My computers'), group(...mine.map(computerRow)));
     if (rest.length) body.append(...heading('Other computers'), group(...rest.map(computerRow)));
-    body.append(actions(button('Invite a computer', () => enter('computer-invite', 'Invite a computer', () => exchange('show')), 'st-primary'),
-      button('Join using an invite', () => enter('computer-join', 'Join using an invite', () => exchange('scan')))));
+    body.append(actions(button('Invite a computer', () => enter('computer-invite', 'Invite a computer', showInvite), 'st-primary'),
+      button('Join using an invite', () => enter('computer-join', 'Join using an invite', showJoin))));
     if (others().some((m) => !m.computerAccess && state.migration?.legacyDeviceIds?.includes(m.deviceId))) body.append(note('Computers connected before this update need to be marked again.'));
     watchOwner();
   }
@@ -407,130 +426,323 @@ export function openConnectedComputers({ request = window.api } = {}) {
     body.replaceChildren(page);
   }
 
-  // Invite and join: the existing QR and code exchange until invitation links replace it.
-  function exchange(initialMode = '', label = initialMode === 'scan' ? 'Join using an invite' : 'Invite a computer') {
-    stopScanner(); generation++;
-    message.textContent = '';
-    setView('connect', label);
-    const room = network(); const needsLeave = !!room && room.memberCount > 1;
-    const methods = el('div', 'cc-seg'); methods.setAttribute('role', 'group'); methods.setAttribute('aria-label', 'Invite or join');
-    const panel = el('div', 'cc-pair-panel');
-    const status = note('Show a QR here, or scan the one on the other computer.'); status.setAttribute('role', 'status');
-    let invitationTimer;
-    const valid = () => screen === root && view === 'connect' && panel.isConnected;
-    const clear = () => { stopScanner(); clearTimeout(invitationTimer); panel.replaceChildren(); error.textContent = ''; };
-    async function connect({ code, host }) {
-      const result = await api('POST', '/api/connections/join', { code, host }).catch((err) => { throw new Error(joinError(err.message, { host })); });
-      if (!valid()) return;
-      clear(); await refresh();
-      if (result.callback?.ok === false) {
-        panel.append(note('Connected, but the other computer cannot reach this one yet. Check Wi-Fi and firewall access.'));
-        status.textContent = 'Connection needs attention';
-      } else { home(); message.textContent = 'Computer connected.'; }
+  // Invitations. One invitation is a link with the host's addresses and a single-use secret; a QR shows the same link.
+  const thisComputer = () => state.computers.find((m) => m.self) || { name: 'This computer', device: null, online: true };
+  const title3 = (text) => el('h3', 'cc-title', text);
+  const busy = (text) => el('h3', 'cc-title cc-busy', text);
+  const lede = (text) => el('p', 'cc-lede', text);
+  const minutesLeft = () => Math.max(1, Math.ceil((sharing.expiresAt - Date.now()) / 60_000));
+  const expiry = () => `Expires in ${plural(minutesLeft(), 'minute')} · Single use`;
+
+  // 06: choose how the other computer reaches this one.
+  function showInvite() {
+    setView('invite', 'Invite a computer');
+    const routes = state.routes;
+    const status = { wifi: routes.wifi.ok ? 'Ready' : 'Not on Wi-Fi', quick: routes.quick.ok ? 'On' : 'Off',
+      domain: routes.domain.configured ? (routes.domain.ok ? 'Online' : 'Offline') : 'Not set up' };
+    const list = el('fieldset', 'cc-group cc-radios'); list.append(el('legend', null, 'How they reach this computer'));
+    for (const [key, text] of Object.entries(ROUTES)) {
+      const choice = el('div', 'cc-row cc-choice'), radio = el('input'), label = el('label', 'cc-row-text');
+      Object.assign(radio, { type: 'radio', name: 'cc-route', id: `cc-route-${key}`, value: key, checked: key === route });
+      radio.onchange = () => { route = key; };
+      label.htmlFor = radio.id; label.append(el('span', 'cc-row-label', text.label), el('small', null, text.sub));
+      const about = info(text.label, text.about);
+      choice.append(radio, label, el('span', 'cc-row-value', status[key]), about.toggle); list.append(choice, about.panel);
     }
-    const scanned = (text) => {
-      const invite = parseInvite(text);
-      if (!isCode(invite.code) || !invite.host) throw new Error('Scan a Pocket Dev invite QR, or paste its connection details.');
-      return connect(invite);
-    };
-    async function showQr() {
-      clear(); show.setAttribute('aria-pressed', 'true'); scan.setAttribute('aria-pressed', 'false');
-      const ticket = pairingGeneration;
-      const known = new Set(state.computers.map((item) => item.deviceId));
-      status.textContent = 'Creating invite…';
-      try {
-        const result = await api('POST', '/api/connections/invite', {});
-        if (!valid() || ticket !== pairingGeneration) return;
-        if (typeof result.svg !== 'string') throw new Error('Restart Pocket Dev on this computer to use the updated QR pairing.');
-        const qr = el('div', 'rs-qr cc-pair-qr'); qr.setAttribute('role', 'img'); qr.setAttribute('aria-label', 'One-time invite QR'); qr.innerHTML = result.svg;
-        const expires = Date.now() + result.expiresInSeconds * 1000;
-        const expiry = note(`One use · Expires at ${new Date(expires).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
-        const text = el('code', 'rs-line', result.invite || inviteLine(result.address, result.code));
-        text.hidden = true;
-        panel.append(qr, expiry, actions(button('Copy invite', async () => {
-          try {
-            const ok = window.copyText ? await window.copyText(text.textContent) : await navigator.clipboard.writeText(text.textContent).then(() => true);
-            if (!ok) throw new Error(); status.textContent = 'Invite copied.';
-          } catch { text.hidden = false; status.textContent = 'Select the invite below and copy it.'; }
-        }), button('New QR', () => run(showQr))), text);
-        status.textContent = 'On the other computer, choose Join using an invite and scan this QR.';
-        invitationTimer = later(() => {
-          if (!valid() || ticket !== pairingGeneration) return;
-          qr.replaceChildren(); expiry.textContent = 'QR expired. Choose New QR.';
-        }, result.expiresInSeconds * 1000);
-        // Poll only while this QR is visible, so pairing finishes on both screens.
-        const watch = async () => {
-          if (!valid() || document.hidden || ticket !== pairingGeneration || Date.now() >= expires) return;
-          try {
-            const fresh = await api('GET', '/api/connections');
-            if (!valid() || ticket !== pairingGeneration) return;
-            if (fresh.computers.some((item) => !known.has(item.deviceId))) { state = fresh; home(); message.textContent = 'Computer connected.'; return; }
-          } catch { /* A temporary connection failure is retried while the QR is visible. */ }
-          later(watch, 1500);
-        };
-        later(watch, 1500);
-      } catch (err) { if (valid() && ticket === pairingGeneration) { status.textContent = ''; throw err; } }
+    body.replaceChildren(title3('Connect with someone'), lede('Choose how they can reach your computer.'), list,
+      actions(button('Create invite', () => run(() => createInvite(route)), 'st-primary')));
+  }
+  async function createInvite(key) {
+    route = key;
+    if (key === 'quick' && !state.routes.quick.ok) return enter('computer-invite-quick', 'Quick Link', showQuick);
+    if (key === 'domain') return enter('computer-invite-domain', 'Custom domain', showDomain);
+    await mint(key);
+  }
+  async function mint(key) {
+    const known = new Set(state.computers.map((m) => m.deviceId));
+    const result = await api('POST', '/api/connections/invite', { route: key });
+    if (screen !== root) return;
+    sharing = { ...result, known };
+    watchInvitation(sharing);
+    enter('computer-invite-ready', 'Invite ready', showReady);
+  }
+  const useWifi = () => run(async () => {
+    if (!state.routes.wifi.ok) throw new Error('This computer is not on Wi-Fi either. Connect it to Wi-Fi and try again.');
+    await mint('wifi');
+  });
+
+  // 08 and 09 on Admin: Quick Link starts only from this explicit tap. A phone is told where to turn it on.
+  function showQuick() {
+    setView('quick', 'Quick Link');
+    const routes = state.routes;
+    if (routes.quick.ok) {
+      body.replaceChildren(title3('Quick Link is on'), lede(ROUTES.quick.ready), actions(button('Create invite', () => run(() => mint('quick')), 'st-primary')));
+    } else if (!atComputer) {
+      body.replaceChildren(title3('Quick Link is off'), lede(`Turn on Quick Link from Admin on ${thisComputer().name}. Only the computer itself can open it to the internet.`),
+        actions(button('Use Same Wi-Fi instead', useWifi, 'st-primary')));
+    } else if (routes.domain.configured) {
+      body.replaceChildren(title3('This computer uses a custom domain'), lede(`Its internet address is ${routes.domain.hostname}. Invite through the custom domain instead.`),
+        actions(button('Use Custom domain', () => enter('computer-invite-domain', 'Custom domain', showDomain), 'st-primary'), button('Use Same Wi-Fi instead', useWifi)));
+    } else {
+      body.replaceChildren(title3('Enable Quick Link'),
+        lede('Quick Link gives this computer a temporary internet address, so a computer on another network can reach it. It stays on until you turn it off in Admin.'),
+        actions(button('Enable Quick Link', startQuick, 'st-primary'), button('Use Same Wi-Fi instead', useWifi)));
     }
-    function scanQr() {
-      clear(); show.setAttribute('aria-pressed', 'false'); scan.setAttribute('aria-pressed', 'true');
-      if (needsLeave) {
-        status.textContent = 'This computer is already in a network. Leave it to join another one.';
-        panel.append(button('Leave network and continue', () => run(() => leaveNetwork(() => exchange('scan')))));
-        return;
+  }
+  async function startQuick() {
+    const step = ++flow, live = () => step === flow && screen === root && view === 'quick-starting';
+    setView('quick-starting', 'Quick Link');
+    body.replaceChildren(busy('Creating Quick Link…'), lede('This can take up to a minute.'),
+      actions(button('Cancel', () => { flow++; api('PUT', '/api/remote', { on: false }).catch(() => {}); refresh(); showQuick(); })));
+    try {
+      if (!state.routes.quick.configured) await api('PUT', '/api/network', { internet: { kind: 'quick' } });
+      await api('PUT', '/api/remote', { on: true });
+      for (;;) {
+        await wait(1000);
+        if (!live()) return;
+        state = await api('GET', '/api/connections');
+        const quick = state.routes.quick;
+        if (quick.ok) break;
+        if (quick.status !== 'starting') throw new Error(quick.error || 'Quick Link did not start.');
       }
-      const support = cameraSupport({ isSecureContext: window.isSecureContext, hasCamera: !!navigator.mediaDevices?.getUserMedia, port: location.port });
-      status.textContent = 'Scan the QR on the other computer, or choose a photo of it.';
-      const video = el('video', 'rs-video'); video.hidden = true; video.setAttribute('aria-label', 'Invite QR scanner');
-      const camera = button('Use camera', () => run(async () => {
-        stopScanner(); const ticket = pairingGeneration;
-        cameraRequest = new AbortController();
-        video.hidden = false;
-        try {
-          const active = await startCamera(video, (text) => {
-            const finish = () => { if (!valid() || ticket !== pairingGeneration) return; if (working) later(finish, 50); else run(() => scanned(text)); };
-            finish();
-          }, { signal: cameraRequest.signal });
-          if (!valid() || ticket !== pairingGeneration) { active.stop(); return; }
-          scanner = active;
-        } catch (err) { video.hidden = true; throw new Error(cameraError(err)); }
-      }), 'st-primary');
-      const captured = el('input'); captured.type = 'file'; captured.accept = 'image/*'; captured.setAttribute('capture', 'environment'); captured.hidden = true;
-      const photo = el('input'); photo.type = 'file'; photo.accept = 'image/*'; photo.hidden = true;
-      const readPhoto = (source) => run(async () => {
-        const file = source.files?.[0]; if (!file) return;
-        stopScanner(); video.hidden = true; const ticket = pairingGeneration;
-        const text = await decodePhoto(file);
-        if (!valid() || ticket !== pairingGeneration) return;
-        if (!text) throw new Error('No QR found. Choose a clear photo showing the whole QR.');
-        await scanned(text);
-      }).finally(() => { source.value = ''; });
-      photo.onchange = () => readPhoto(photo); captured.onchange = () => readPhoto(captured);
-      if (support.ok) panel.append(video, camera);
-      else {
-        panel.append(note(window.isSecureContext ? support.text : 'Live camera scanning is blocked on this HTTP address. Take a photo of the QR or choose a screenshot.'),
-          button('Take QR photo', () => captured.click(), 'st-primary'));
-      }
-      panel.append(button('Choose QR photo', () => photo.click()), photo, captured);
+      if (live()) await mint('quick');
+    } catch (err) {
+      if (!live()) return;
+      body.replaceChildren(title3('Couldn’t create Quick Link'), lede(err.message),
+        actions(button('Try again', startQuick, 'st-primary'), button('Use Same Wi-Fi instead', useWifi)));
     }
-    const show = button('Show QR', () => run(showQr));
-    show.disabled = state.pairing?.canShowQr === false;
-    if (show.disabled) status.textContent = `Only ${state.pairing.hostName || 'the host'} can invite computers to this network. Show the QR there.`;
-    const scan = button('Scan QR', scanQr);
-    methods.append(show, scan);
-    const entry = connectionEntry({ draft, onSubmit: () => go.click() });
-    const go = button('Connect', () => run(() => { const { problem, ...invite } = entry.read(); if (problem) throw new Error(problem); return connect(invite); }), 'st-primary');
-    const manual = el('details', 'cc-manual'); manual.append(el('summary', null, 'Enter connection details instead'), entry.element, go);
-    manual.ontoggle = () => { if (manual.open) entry.focus(); };
-    if (needsLeave) {
-      manual.prepend(note('Leave this network before joining another one.'));
-      go.onclick = () => run(() => leaveNetwork(() => exchange('scan')));
-      go.textContent = 'Leave network and continue';
-    }
-    body.replaceChildren(methods, status, panel, manual);
-    if (initialMode === 'show' && !show.disabled) run(showQr);
-    else if (initialMode === 'scan') scanQr();
   }
 
+  // 11 and 12: a custom domain is set up in Admin, never here.
+  function showDomain() {
+    setView('domain', 'Custom domain');
+    const domain = state.routes.domain;
+    const settings = () => {
+      if (!atComputer) { message.textContent = `Change it in Admin on ${thisComputer().name}, under Internet.`; return; }
+      close(); location.hash = 'internet';
+    };
+    if (domain.configured) {
+      body.replaceChildren(group(row({ label: domain.hostname, sub: `Configured · ${domain.ok ? 'Online' : 'Offline'}` })),
+        actions(button('Create invite', () => run(() => mint('domain')), 'st-primary'), button('Change domain settings', settings)));
+    } else {
+      body.replaceChildren(title3('No custom domain yet'),
+        lede(atComputer ? 'Set up your own domain in Admin, or use Quick Link.' : `A custom domain is set up in Admin on ${thisComputer().name}, under Internet. You can use Quick Link instead.`),
+        actions(atComputer && button('Set up domain', settings, 'st-primary'), button('Use Quick Link instead', () => run(() => createInvite('quick')), atComputer ? 'st-btn' : 'st-primary')));
+    }
+  }
+
+  // 07, 10 and 13: the link, ready to send.
+  function linkField() {
+    const field = el('input', 'cc-link-field');
+    Object.assign(field, { readOnly: true, value: sharing.link, spellcheck: false });
+    field.setAttribute('aria-label', 'Invitation link'); field.onfocus = () => field.select();
+    return field;
+  }
+  function showReady() {
+    if (!sharing) return home();
+    setView('ready', 'Invite ready');
+    const field = linkField();
+    body.replaceChildren(title3('Invite ready'), lede(ROUTES[sharing.route].ready), field, note(expiry()),
+      actions(button('Share link', () => shareLink(), 'st-primary'), button('Copy link', () => copyLink(field)),
+        button('Show QR', () => enter('computer-invite-qr', 'Invite QR', showQr))));
+  }
+  async function copyLink(field) {
+    try {
+      await navigator.clipboard.writeText(sharing.link);
+      message.textContent = 'Link copied.';
+      toWaiting();
+    } catch {
+      field.focus(); field.select();
+      message.textContent = 'Select and copy the link.';
+    }
+  }
+  const shareText = () => `${thisComputer().name} invited you to connect computers in Pocket Dev. The link works once, within ${plural(minutesLeft(), 'minute')}.`;
+  // 14: the system share sheet where there is one, otherwise the usual apps.
+  async function shareLink() {
+    if (!navigator.share) return enter('computer-invite-share', 'Share link', showShare);
+    try { await navigator.share({ title: 'Pocket Dev invitation', text: shareText(), url: sharing.link }); toWaiting(); }
+    catch (err) { if (err?.name !== 'AbortError') enter('computer-invite-share', 'Share link', showShare); }
+  }
+  function showShare() {
+    if (!sharing) return home();
+    setView('share', 'Share link');
+    const text = encodeURIComponent(shareText()), link = encodeURIComponent(sharing.link);
+    const app = (label, href) => {
+      const a = el('a', 'cc-row'); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.append(el('span', 'cc-row-label', label)); a.onclick = () => setTimeout(toWaiting);
+      return a;
+    };
+    const field = linkField();
+    body.replaceChildren(title3('Share link'), group(
+      app('WhatsApp', `https://wa.me/?text=${text}%20${link}`),
+      app('Telegram', `https://t.me/share/url?url=${link}&text=${text}`),
+      app('Email', `mailto:?subject=${encodeURIComponent('Pocket Dev invitation')}&body=${text}%0A%0A${link}`),
+      row({ label: 'Copy link', onClick: () => copyLink(field) })), field);
+  }
+  const toWaiting = () => { if (view !== 'waiting' && sharing) enter('computer-invite-waiting', 'Waiting', showWaiting); };
+  // 19: the QR holds the same link.
+  function showQr() {
+    if (!sharing) return home();
+    setView('qr', 'Invite QR');
+    const qr = el('div', 'rs-qr cc-pair-qr'); qr.setAttribute('role', 'img'); qr.setAttribute('aria-label', 'Invitation QR'); qr.innerHTML = sharing.svg;
+    const page = el('div', 'cc-qr-page');
+    page.append(qr, note(expiry()), note('On the other computer, open Connected Computers, choose Join using an invite and scan this QR.'));
+    body.replaceChildren(page);
+  }
+  // 15: the countdown runs until someone accepts, the invitation expires, or it is cancelled.
+  function showWaiting() {
+    if (!sharing) return home();
+    setView('waiting', 'Waiting');
+    const clock = el('p', 'cc-countdown'), mine = sharing;
+    const tick = () => {
+      if (view !== 'waiting' || sharing !== mine || screen !== root) return;
+      const left = Math.max(0, Math.ceil((mine.expiresAt - Date.now()) / 1000));
+      if (!left) {
+        body.replaceChildren(title3('Invitation expired'), lede('Nobody accepted it in time. Create a new one to try again.'),
+          actions(button('Create new invite', () => run(() => mint(mine.route)), 'st-primary')));
+        return;
+      }
+      clock.replaceChildren('Expires in ', el('b', null, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`));
+      later(tick, 1000);
+    };
+    body.replaceChildren(title3('Waiting for connection'), lede('You’ll be notified when someone accepts.'), clock,
+      actions(button('Share again', () => shareLink(), 'st-primary'), button('Cancel invitation', () => run(async () => {
+        await api('POST', '/api/connections/invite/cancel', { invitation: mine.link });
+        sharing = null; home(); message.textContent = 'Invitation cancelled.';
+      }), 'st-btn st-danger')));
+    tick();
+  }
+  // While this computer shares an invitation, it looks for the new computer. Then the list shows the ownership question.
+  function watchInvitation(mine) {
+    const look = async () => {
+      if (sharing !== mine || screen !== root || Date.now() >= mine.expiresAt) return;
+      if (!document.hidden) {
+        try {
+          const fresh = await api('GET', '/api/connections');
+          if (sharing !== mine || screen !== root) return;
+          if (fresh.computers.some((m) => !mine.known.has(m.deviceId))) {
+            state = fresh; sharing = null;
+            if (SHARING.has(view)) home(); else if (LIVE.has(view)) redraw();
+            message.textContent = 'Computer connected.';
+            return;
+          }
+        } catch { /* Retried while the invitation lasts. */ }
+      }
+      later(look, 1500);
+    };
+    later(look, 1500);
+  }
+
+  // 18: paste a link, scan its QR, or choose a photo of it. No address, port or code fields.
+  function photoPicker() {
+    const photo = el('input'); photo.type = 'file'; photo.accept = 'image/*'; photo.hidden = true;
+    photo.onchange = () => run(async () => {
+      const file = photo.files?.[0]; if (!file) return;
+      stopCamera(); const step = flow;
+      const text = await decodePhoto(file);
+      if (step !== flow || screen !== root) return;
+      if (!text) throw new Error('No QR found. Choose a clear photo showing the whole QR.');
+      found(text, 'scan');
+    }).finally(() => { photo.value = ''; });
+    return photo;
+  }
+  function found(text, via) {
+    const invitation = parseInvite(text);
+    if (!invitation.code || !invitation.host) throw new Error(via === 'scan' ? 'That QR is not a Pocket Dev invitation.' : 'That is not an invitation link. Paste the whole link you were sent.');
+    review({ ...invitation, text: String(text).trim() }, via);
+  }
+  function showJoin() {
+    stopCamera();
+    setView('join', 'Join using an invite');
+    const form = el('form', 'cc-form'), field = el('input'), go = el('button', 'st-primary', 'Continue');
+    Object.assign(field, { id: 'cc-invitation', type: 'text', autocomplete: 'off', spellcheck: false, placeholder: 'Paste the link here' });
+    field.setAttribute('autocapitalize', 'off');
+    const label = el('label', 'cc-field-label', 'Invitation link'); label.htmlFor = field.id;
+    go.type = 'submit';
+    form.onsubmit = (event) => { event.preventDefault(); run(async () => found(field.value, 'paste')); };
+    form.append(label, field, go);
+    const photo = photoPicker();
+    body.replaceChildren(form, el('p', 'cc-or', 'or'), actions(button('Scan QR code', () => enter('computer-join-scan', 'Scan QR code', showScan)), button('Choose QR photo', () => photo.click())), photo);
+  }
+  // 20 and 21: the camera where this page may use one, otherwise a photo or the pasted link.
+  function showScan() {
+    stopCamera();
+    setView('scan', 'Scan QR code');
+    const step = flow, photo = photoPicker();
+    const behalf = !atComputer && note(`Connecting on behalf of ${thisComputer().name}`);
+    const unavailable = (detail) => body.replaceChildren(title3('Camera unavailable'),
+      lede('Live scanning isn’t available on this connection. You can still use a QR photo or invitation link.'), ...[detail && note(detail), behalf].filter(Boolean),
+      actions(button('Choose QR photo', () => photo.click(), 'st-primary'), button('Paste invitation link', () => stepBack())), photo);
+    const support = cameraSupport({ isSecureContext: window.isSecureContext, hasCamera: !!navigator.mediaDevices?.getUserMedia, port: location.port });
+    if (!support.ok) return unavailable('');
+    const video = el('video', 'rs-video'); video.setAttribute('aria-label', 'Invitation QR scanner');
+    body.replaceChildren(video, ...[note('Point the camera at the QR on the other computer.'), behalf].filter(Boolean), actions(button('Choose QR photo', () => photo.click())), photo);
+    cameraRequest = new AbortController();
+    startCamera(video, (text) => {
+      if (step !== flow || screen !== root) return;
+      const finish = () => { if (working) later(finish, 50); else run(async () => found(text, 'scan')); };
+      finish();
+    }, { signal: cameraRequest.signal }).then((active) => {
+      if (step !== flow || screen !== root) active.stop(); else scanner = active;
+    }, (err) => { if (step === flow && screen === root) unavailable(cameraError(err)); });
+  }
+
+  // 17 (pasted or opened link) and 22 (scanned QR): who invites, and which computer joins.
+  function review(invitation, via) {
+    enter('computer-join-review', via === 'scan' ? 'Computer found' : 'Join computer', () => showReview(invitation, via));
+  }
+  function showReview(invitation, via) {
+    stopCamera();
+    setView('review', via === 'scan' ? 'Computer found' : 'Join computer');
+    if (invitation.expiresAt !== null && invitation.expiresAt !== undefined && invitation.expiresAt <= Date.now()) return outcome(invitation, { code: 'expired-code' });
+    const who = invitation.name || hostPart(invitation.host), me = thisComputer();
+    const cancel = button('Cancel', () => stepBack());
+    if (via === 'scan') {
+      const box = el('section', 'cc-hero'); box.setAttribute('aria-label', who);
+      box.append(el('p', 'cc-eyebrow', 'Computer found'), icon({ online: true }, true), el('h3', null, who), el('p', null, line(invitation.os, 'Valid invitation')));
+      body.replaceChildren(box, actions(button('Connect', () => connect(invitation), 'st-primary'), cancel));
+      return;
+    }
+    const inviter = row({ lead: icon({ online: true }), label: who, sub: line(invitation.os, 'Inviting computer'), value: hostPart(invitation.host) });
+    const joiner = row({ lead: icon(me), label: me.name, sub: line(me.device?.osLabel, 'Connecting from this computer') });
+    body.replaceChildren(title3(invitation.name ? `${invitation.name} invited you` : 'Join computer'), group(inviter, joiner),
+      actions(button('Accept invitation', () => connect(invitation), 'st-primary'), cancel));
+  }
+  // 23: joining always goes through the host's accept, then the existing ownership screens.
+  async function connect(invitation) {
+    const step = ++flow, who = invitation.name || hostPart(invitation.host);
+    setView('connecting', 'Connecting');
+    body.replaceChildren(busy('Connecting…'), lede(`Joining ${who}’s network.`), actions(button('Cancel', () => { flow++; stepBack(); })));
+    try {
+      const result = await api('POST', '/api/connections/join', { invitation: invitation.text });
+      if (step !== flow || screen !== root) return;
+      await refresh(); home();
+      message.textContent = result.callback?.ok === false ? 'Connected, but the other computer cannot reach this one yet. Check Wi-Fi and firewall access.' : 'Computer connected.';
+    } catch (err) {
+      if (step === flow && screen === root) outcome(invitation, { code: err.data?.code, text: err.message });
+    }
+  }
+  // 37, 38 and 39, or the plain error on the review screen.
+  function outcome(invitation, { code, text }) {
+    const who = invitation.name || 'the person who sent it';
+    const another = button('Use another invitation', () => stack.some((entry) => entry.name === 'computer-join') ? stepBack() : enter('computer-join', 'Join using an invite', showJoin), 'st-primary');
+    const spent = { 'used-code': ['Invitation already used', `Each invitation works once. Ask ${who} for a new one.`],
+      'expired-code': ['Invitation expired', `Invitations last 10 minutes. Ask ${who} for a new one.`],
+      'wrong-code': ['Invitation not valid', `It may have been cancelled. Ask ${who} for a new one.`] }[code];
+    setView('outcome', spent ? spent[0] : 'Join computer');
+    if (spent) return body.replaceChildren(title3(spent[0]), lede(spent[1]), actions(another));
+    if (code === 'unreachable' || code === 'host-unreachable') {
+      return body.replaceChildren(title3('Can’t connect'), lede('The other computer may be offline or on a different network.'),
+        actions(button('Try again', () => connect(invitation), 'st-primary'), button('Use another link', () => another.click())));
+    }
+    if (code === 'existing-connections') {
+      return body.replaceChildren(title3('You’re already connected'),
+        lede(`${thisComputer().name} is already connected to other computers. Leave that network to join ${invitation.name ? `${invitation.name}’s` : 'this one'}, or keep your current connections.`),
+        actions(button('Keep current connections', () => home(), 'st-primary'), button('Leave and continue', () => run(() => leaveNetwork(() => connect(invitation))), 'st-btn st-danger')));
+    }
+    showReview(invitation, 'paste');
+    error.textContent = joinError(text, { host: invitation.host });
+  }
   function onKey(event) {
     if (hosted || screen !== root || root.querySelector('dialog[open]')) return;
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); goBack(); }
@@ -542,13 +754,14 @@ export function openConnectedComputers({ request = window.api } = {}) {
     }
   }
   document.addEventListener('keydown', onKey);
-  function visibleAgain() { if (document.hidden) stopScanner(); else if (root.getClientRects().length) { if (LIVE.has(view)) refresh(); else if (view === 'connect') exchange('', title.textContent); } }
+  function visibleAgain() { if (document.hidden) stopCamera(); else if (root.getClientRects().length) { if (LIVE.has(view)) refresh(); else if (view === 'scan') current(); } }
   document.addEventListener('visibilitychange', visibleAgain);
   const timer = setInterval(() => { if (!working && !document.hidden && root.getClientRects().length && LIVE.has(view)) refresh(); }, 10000);
   if (hosted) {
     const resume = (name, label, render) => window.pocketDevSettings.registerRoute(name, (data) => { if (state) enter(name, label, () => render(data), data); });
     window.pocketDevSettings.registerRoute('computer-detail', (id) => { const item = state && computer(id); if (item) enter('computer-detail', item.name, () => details(id), id); });
-    for (const [name, label] of [['computer-invite', 'Invite a computer'], ['computer-join', 'Join using an invite']]) resume(name, label, () => exchange('', label));
+    resume('computer-invite', 'Invite a computer', showInvite);
+    resume('computer-join', 'Join using an invite', showJoin);
     resume('computer-more', 'More', showMore);
     resume('computer-name', 'Change name', showName);
     resume('computer-network', 'Manage network', showNetwork);
@@ -556,5 +769,6 @@ export function openConnectedComputers({ request = window.api } = {}) {
     resume('computer-help', 'Help & Permissions', showHelp);
   }
   showList(); const ready = refresh(); if (!hosted) back.focus();
+  if (join) ready.then(() => { if (screen === root && state) review({ ...parseInvite(join), text: join }, 'link'); });
   return ready;
 }

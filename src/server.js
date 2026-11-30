@@ -996,7 +996,7 @@ const PAGES = {
   '/connected-computers.js': 'connected-computers.js', '/connected-computers.css': 'connected-computers.css',
   '/ai-sharing.js': 'ai-sharing.js',
   '/setup-tools.css': 'setup-tools.css',
-  '/room-invite.js': 'room-invite.js', '/room.css': 'room.css', '/room-scan.js': 'room-scan.js', '/code-boxes.js': 'code-boxes.js',
+  '/room-invite.js': 'room-invite.js', '/room.css': 'room.css', '/room-scan.js': 'room-scan.js',
   '/connection-qr.js': 'connection-qr.js', '/connection-qr.css': 'connection-qr.css',
   '/vendor/qrcode/qrcode.js': 'vendor/qrcode/qrcode.js', '/vendor/jsqr/jsQR.js': 'vendor/jsqr/jsQR.js', '/terminals-off.js': 'terminals-off.js',
   '/invite': 'invite.html', '/invite.js': 'invite.js', '/join': 'join.html', '/join.js': 'join.js', '/join.css': 'join.css', '/guest.js': 'guest.js', '/guest.css': 'guest.css',

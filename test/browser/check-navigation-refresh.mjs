@@ -67,11 +67,9 @@ try {
     const computerName = await title.innerText();
     await reload(); assert.equal(await title.innerText(), computerName);
     await page.goBack(); await sheet.getByRole('button', { name: 'Join using an invite', exact: true }).click();
-    await sheet.getByText('Enter connection details instead', { exact: true }).click();
-    await sheet.getByRole('textbox', { name: 'Join code, 8 characters' }).fill('ABCD');
-    await reload(); await sheet.getByRole('button', { name: 'Show QR', exact: true }).waitFor();
-    await sheet.getByText('Enter connection details instead', { exact: true }).click();
-    assert.equal(await sheet.getByRole('textbox', { name: 'Join code, 8 characters' }).inputValue(), '');
+    await sheet.getByRole('textbox', { name: 'Invitation link', exact: true }).fill('http://192.168.1.20:7777/join#i=');
+    await reload(); await sheet.getByRole('button', { name: 'Scan QR code', exact: true }).waitFor();
+    assert.equal(await sheet.getByRole('textbox', { name: 'Invitation link', exact: true }).inputValue(), '', 'a pasted invitation is not kept across a reload');
     await page.goBack(); await sheet.getByRole('button', { name: 'Join using an invite', exact: true }).waitFor();
 
     await settings('controls'); await sheet.locator('[data-act="apps"]').click();

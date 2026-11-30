@@ -15,10 +15,6 @@ export function isLoopbackHost(hostname) {
   const h = String(hostname ?? '').trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
   return h === 'localhost' || h.endsWith('.localhost') || h === '::1' || h === '0.0.0.0' || h === '::' || /^127(\.\d{1,3}){3}$/.test(h) || /^::ffff:127\./.test(h);
 }
-export function isLoopbackAddress(address) {
-  try { return isLoopbackHost(new URL(address).hostname); } catch { return false; }
-}
-
 // "192.168.1.5:7681" and "laptop.example.com" are fine to type; the server needs a full http or https address.
 export function hostAddress(text) {
   const t = String(text || '').trim().replace(/\/+$/, '');
@@ -66,20 +62,6 @@ export function parseInvite(text) {
   const rest = (m ? raw.slice(0, m.index + m[1].length) : raw).trim().replace(/[\s/,|:=]+$/, '').replace(/\?(code|invite)$/i, '').trim();
   const first = rest.split(/\s+/)[0] || '';
   return { host: first ? hostAddress(first) : '', code };
-}
-
-export const SAME_DEVICE_TEXT = '127.0.0.1 means this device itself. Use the Wi-Fi address of the host, like 192.168.1.24:7777';
-
-// A plain sentence for the first thing wrong with what was entered, or '' when it can be sent.
-// `knownHost` is the host's real address when this device has learned it; `allowLoopback` is for test setups.
-export function inviteProblem({ host, code, knownHost = '', allowLoopback = false }) {
-  if (!code) return 'Type the 8-character code from the host, like ABCD-EFGH. Codes never contain 0, O, 1, I or L.';
-  if (!host) return 'Type the address of the host too, like 192.168.1.24:7777.';
-  let url;
-  try { url = new URL(host); } catch { return 'That address does not look right. Use something like 192.168.1.24:7777.'; }
-  if (!/^https?:$/.test(url.protocol)) return 'The address must start with http or https, or be just the host and port.';
-  if (isLoopbackHost(url.hostname) && !allowLoopback) return `${SAME_DEVICE_TEXT}${knownHost ? `. The host said it is ${shortAddress(knownHost)}.` : '.'}`;
-  return '';
 }
 
 // Words for something that went wrong while joining. `message` is what the server (or the network) said.

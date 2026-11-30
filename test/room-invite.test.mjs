@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CODE_ALPHABET, normalizeCode, isCode, formatCode, parseInvite, inviteProblem, inviteLine, isLoopbackHost, isLoopbackAddress, hostAddress, joinError, encodeInvitation, decodeInvitation } from '../public/room-invite.js';
+import { CODE_ALPHABET, normalizeCode, isCode, formatCode, parseInvite, inviteLine, isLoopbackHost, joinError, encodeInvitation, decodeInvitation } from '../public/room-invite.js';
 
 test('the code alphabet has nothing that looks like something else', () => {
   assert.equal(CODE_ALPHABET.length, 31);
@@ -38,19 +38,6 @@ test('the invite line drops http:// and shows the hyphenated code', () => {
 test('loopback names are recognised', () => {
   for (const h of ['127.0.0.1', '127.1.2.3', 'localhost', 'LOCALHOST.', '::1', '[::1]', '0.0.0.0']) assert.equal(isLoopbackHost(h), true, h);
   for (const h of ['192.168.1.24', '10.0.0.5', 'mac.local', 'example.com']) assert.equal(isLoopbackHost(h), false, h);
-  assert.equal(isLoopbackAddress(hostAddress('127.0.0.1:7777')), true);
-  assert.equal(isLoopbackAddress(hostAddress('localhost:7777')), true);
-});
-
-test('problems with the entered invite are explained before any request', () => {
-  assert.match(inviteProblem({ host: 'http://192.168.1.2:1', code: '' }), /8-character code/);
-  assert.match(inviteProblem({ host: '', code: 'ABCDEFGH' }), /address of the host/);
-  const loop = inviteProblem({ host: 'http://127.0.0.1:7777', code: 'ABCDEFGH', knownHost: 'http://192.168.1.24:7777' });
-  assert.match(loop, /127\.0\.0\.1 means this device itself\. Use the Wi-Fi address of the host, like 192\.168\.1\.24:7777/);
-  assert.match(loop, /host said it is 192\.168\.1\.24:7777/);
-  assert.match(inviteProblem({ host: 'http://localhost:7777', code: 'ABCDEFGH' }), /means this device itself/);
-  assert.equal(inviteProblem({ host: 'http://127.0.0.1:7777', code: 'ABCDEFGH', allowLoopback: true }), '');
-  assert.equal(inviteProblem({ host: 'http://192.168.1.24:7777', code: 'ABCDEFGH' }), '');
 });
 
 test('join errors name the address tried and the likely causes, and tell wrong, expired and used codes apart', () => {

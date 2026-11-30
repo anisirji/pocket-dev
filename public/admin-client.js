@@ -25,16 +25,27 @@ async function api(method, path, body) {
     body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
   });
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+  // The status and body ride along so a caller can tell one refusal from another (an expired invitation, say).
+  if (!res.ok) throw Object.assign(new Error(data?.error || `HTTP ${res.status}`), { status: res.status, data });
   return data;
 }
 
-$('connectedComputersBtn').addEventListener('click', async () => {
+async function openComputers(join) {
   try {
     const { openConnectedComputers } = await import('/connected-computers.js');
-    openConnectedComputers({ request: api });
+    openConnectedComputers({ request: api, join });
   } catch (err) { toast(err.message); }
-});
+}
+$('connectedComputersBtn').addEventListener('click', () => openComputers());
+// "Open Pocket Dev" on an invitation's /join page lands here with #join=<invitation>. The hash is cleared at once so a
+// reload or a bookmark does not offer the same invitation again.
+function takeInvitation() {
+  const join = /^#join=([A-Za-z0-9_-]+)$/.exec(location.hash)?.[1];
+  if (!join) return false;
+  history.replaceState(null, '', `${location.pathname}${location.search}#devices`);
+  openComputers(join);
+  return true;
+}
 
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
@@ -129,6 +140,7 @@ function showGroup({ group, section }, { scroll = true } = {}) {
 }
 
 function route() {
+  takeInvitation();
   showGroup(resolveHash(location.hash, storedGroup()));
 }
 

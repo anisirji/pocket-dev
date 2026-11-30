@@ -62,8 +62,8 @@ try {
   const summary = async (s) => (await s.local('GET', '/api/connections')).data;
   const [aId, bId, cId] = await Promise.all([a, b, c].map(async (s) => (await summary(s)).deviceId));
   for (const joiner of [b, c]) {
-    const { code } = (await a.local('POST', '/api/connections/invite', {})).data;
-    assert.equal((await joiner.local('POST', '/api/connections/join', { host: a.base, code })).status, 200);
+    const { link } = (await a.local('POST', '/api/connections/invite', {})).data;
+    assert.equal((await joiner.local('POST', '/api/connections/join', { invitation: link })).status, 200);
   }
   // Studio is the owner's own computer, answered on both sides. Sam is someone else's and shares Claude with Ani.
   assert.equal((await a.local('PATCH', `/api/connections/${bId}`, { computerAccess: true, confirmOwnership: true })).status, 200);
@@ -217,7 +217,7 @@ try {
   console.log('PASS this computer, change name with sync, More, Help, Manage network, end and leave confirmations, transfer list');
 
   await tap(page, 'Invite a computer');
-  await page.locator('.cc-pair-qr svg').waitFor();
+  await page.locator('.cc-choice').first().waitFor();
   await capture(page, '17-invite');
   await backTo(page, 'Connected Computers');
   await b.request('PUT', '/api/profile', { cookie: bLogin.cookie, body: { name: 'Aniket' } });
@@ -228,7 +228,7 @@ try {
   await page.keyboard.press('Escape');
   await b.request('PUT', '/api/profile', { cookie: bLogin.cookie, body: { name: 'Studio' } });
   await until(async () => (await on(a, bId)).name === 'Studio', 5000);
-  console.log('PASS invite QR and same-named computers in the machine switcher');
+  console.log('PASS invite screen and same-named computers in the machine switcher');
 
   await page.evaluate(() => window.pocketDev.overlays.closeAll());
   await openComputers(page);

@@ -107,42 +107,26 @@ button.cc-row:hover, label.cc-row:hover { background: var(--panel-2); }
   .cc dialog.cc-confirm { width: 100%; max-height: 90dvh; margin: auto 0 0; padding: 24px 16px calc(16px + env(safe-area-inset-bottom, 0px)); border-radius: 18px 18px 0 0; }
 }
 
-.cc-seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--panel); }
-.cc-seg button { flex: 1; min-height: 40px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: 600 14px/1 system-ui, sans-serif; cursor: pointer; }
-.cc-seg button[aria-pressed=true] { background: var(--panel-2); color: var(--text); }
-.cc-seg + .st-note { margin: 12px 4px; }
-.cc-pair-panel { display: grid; gap: 10px; min-width: 0; }
-.cc-pair-panel:empty { display: none; }
-.cc .cc-pair-qr svg { width: min(100%, 240px); padding: 12px; box-sizing: border-box; border-radius: 16px; background: #fff; }
-.cc-pair-panel > .cc-actions { grid-template-columns: 1fr 1fr; margin-top: 0; }
-.cc .rs-line { border-color: var(--line); }
-.cc-manual { margin-top: 20px; padding-top: 8px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
-.cc-manual summary { min-height: 44px; align-content: center; color: var(--muted); cursor: pointer; }
-.cc-manual[open] > :not(summary) { margin-top: 10px; }
+.cc .cc-pair-qr svg { display: block; width: min(100%, 260px); height: auto; margin: 8px auto 0; padding: 12px; box-sizing: border-box; border-radius: 16px; background: #fff; }
 
-.cc-entry { display: grid; gap: 14px; min-width: 0; }
-.cc-entry-field { display: grid; gap: 6px; min-width: 0; align-content: start; }
-.cc-entry-field[hidden] { display: none; }
-.cc-entry-label { color: var(--muted); font-size: 13px; }
-.cc-entry-hint { margin: 0; color: var(--danger); font-size: 13px; }
-.cc-entry-hint:empty { display: none; }
-/* Each cell is 1ch of glyph plus the letter-spacing; half the spacing as left padding centres every glyph in its
-   cell, and the fifth slot is the display-only space, so the two 4-cell layers leave a gap there. */
-.cc .cc-entry input.cc-entry-code {
-  --ls: 1.4ch; --cell: calc(1ch + var(--ls)); --gap: .35ch;
-  --cells: repeating-linear-gradient(90deg, var(--panel-2) 0 calc(var(--cell) - var(--gap)), transparent 0 var(--cell));
-  box-sizing: content-box; width: calc(9 * var(--cell) + var(--ls) / 2); min-width: 0; height: 48px; min-height: 44px; padding: 0 0 0 calc(var(--ls) / 2);
-  border: 0; border-radius: 6px; color: var(--text); caret-color: var(--accent);
-  font: 600 clamp(16px, 6vw, 24px)/1 var(--mono, ui-monospace, Menlo, monospace); letter-spacing: var(--ls);
-  background: var(--cells) calc(var(--gap) / 2) 0 / calc(4 * var(--cell)) 100% no-repeat, var(--cells) calc(5 * var(--cell) + var(--gap) / 2) 0 / calc(4 * var(--cell)) 100% no-repeat;
-}
-.cc .cc-entry input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.cc-entry-where { display: flex; gap: 10px; min-width: 0; }
-.cc-entry-where > :first-child { flex: 1 1 0; }
-.cc-entry-port { flex: 0 0 6.5em; }
-.cc .cc-entry-where input { height: 48px; font-size: 16px; font-family: var(--mono, ui-monospace, Menlo, monospace); }
-.cc .cc-entry-where input::placeholder { color: var(--muted); opacity: .6; }
-.cc .cc-entry-toggle { justify-self: start; min-height: 44px; padding: 0; font-size: 16px; border: 0; background: none; color: var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* Invitations */
+.cc-title { margin: 8px 4px 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.cc-title + .cc-lede { margin-top: 4px; }
+.cc-eyebrow { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.cc-choice { cursor: default; }
+.cc-choice label { cursor: pointer; }
+.cc .cc-radios .cc-choice input { accent-color: var(--text); }
+.cc .cc-link-field { min-height: 48px; margin-top: 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; text-overflow: ellipsis; }
+.cc-countdown { margin: 16px 4px 0; color: var(--muted); }
+.cc-countdown b { display: block; margin-top: 2px; color: var(--text); font: 600 34px/1.15 system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.cc-busy::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--muted); vertical-align: 2px; animation: cc-wait 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .cc-busy::before { animation: none; } }
+.cc-qr-page { display: grid; justify-items: center; text-align: center; }
+.cc-or { margin: 16px 0 -8px; color: var(--muted); text-align: center; font-size: 13px; }
+a.cc-row { color: var(--text); text-decoration: none; cursor: pointer; }
+a.cc-row:hover { background: var(--panel-2); }
+.cc a:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.cc .rs-video { margin-top: 4px; border-radius: 12px; }
 
 .cc .sx-providers { display: grid; gap: 1px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .cc .sx-provider { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 12px; border: 0; background: var(--panel); color: var(--text); text-align: left; cursor: pointer; }
