@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { svgQr, connectionQrOptions, qrConnectionAddress } from '../network/qr.js';
 import { createSecurityLog } from '../core/security-log.js';
 import { STATE_DIR } from '../core/paths.js';
-import { clientIp, cookieHost, fromConnector, secureCookie } from '../network/transport.js';
+import { PROXY_HEADERS, clientIp, cookieHost, fromConnector, secureCookie } from '../network/transport.js';
 import { ipv6Prefix, readNetwork } from '../network/network.js';
 import { platform } from '../core/platform.js';
 
@@ -33,7 +33,7 @@ const DEFAULT_MAX_DEVICES = 2;
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 32 };
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 // A tunnel or reverse proxy on the Mac connects from loopback too; these headers mean the request came from elsewhere.
-export const PROXY_HEADERS = ['x-forwarded-for', 'forwarded', 'x-real-ip', 'cf-connecting-ip'];
+export { PROXY_HEADERS };
 export const LOCAL_SECRET_HEADER = 'x-pocket-dev-secret';
 
 const scrypt = promisify(crypto.scrypt);

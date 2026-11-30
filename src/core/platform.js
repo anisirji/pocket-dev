@@ -68,9 +68,14 @@ try {
 
 export const NO_WINDOWS_ZIP = 'Zipping a folder needs tar.exe, which comes with Windows 10 and 11 in the System32 folder but was not found.';
 
-function collect(cmd, args, opts = {}) {
+// `input` is written to the program's standard input, which is otherwise closed.
+function collect(cmd, args, { input, ...opts } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], ...opts });
+    const child = spawn(cmd, args, { stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], ...opts });
+    if (input !== undefined) {
+      child.stdin.on('error', () => {});
+      child.stdin.end(input);
+    }
     let stdout = '', stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });
@@ -152,7 +157,7 @@ export function parseMemoryFree(text) {
 const readTextFile = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } };
 const listDirectory = (dir) => { try { return fs.readdirSync(dir); } catch { return []; } };
 
-// run(cmd, args, { env, timeout }) resolves { code, stdout, stderr, signal }; it rejects only when the program cannot
+// run(cmd, args, { env, timeout, input }) resolves { code, stdout, stderr, signal }; it rejects only when the program cannot
 // start. launch(cmd, args) starts a detached process. exists(path) says whether a file is there. readText(path) and
 // listDir(path) read /sys and /proc. All of these and the rest can be replaced in tests; POCKET_DEV_PLATFORM=linux
 // (or win32, darwin) makes a running server behave as that system.
@@ -425,9 +430,23 @@ Wait-Process -Id ${Number(pid)}`;
     return void await sh('systemctl', ['suspend']);
   }
 
-  // Only fixed power operations reach the native administrator prompt. Passwords never enter Pocket Dev.
+  // The Mac's own name as its owner set it ("Ani's MacBook Pro"), for asking the password of the right computer.
+  let computerNameCache = null;
+  async function computerName() {
+    if (!mac) return hostname();
+    computerNameCache ??= quiet(sh(tool('SCUTIL', '/usr/sbin/scutil'), ['--get', 'ComputerName'], { timeout: 5000 }), '')
+      .then((name) => name.trim() || hostname().replace(/\.local$/i, ''));
+    return computerNameCache;
+  }
+
+  // Only these four fixed power commands ever run with administrator rights. Asked from the Mac itself, macOS approves
+  // them in its own prompt there. Asked from another device (nobody is at the Mac), the account password typed on that
+  // device is written once to sudo's standard input: never argv, the environment, a log, an error, a file or a cache.
+  // JavaScript cannot wipe a string, so the references are dropped as soon as sudo has it.
   const shellQuote = (value) => `'${String(value).replaceAll("'", "'\\''")}'`;
-  async function macPowerAuthorization(action) {
+  // sudo prints this only after it accepted the password, telling a wrong password from a refused power command.
+  const AUTHORIZED = 'pocket-dev-authorized';
+  async function macPowerAuthorization(action, password) {
     const pmset = shellQuote(tool('PMSET', '/usr/bin/pmset'));
     const ioreg = shellQuote(tool('IOREG', '/usr/sbin/ioreg'));
     const lidGuard = `lidState=$(${ioreg} -r -k AppleClamshellState -d 4) || exit 1; if /usr/bin/printf '%s' "$lidState" | /usr/bin/grep -q '"AppleClamshellState" = Yes'; then /bin/echo 'Open the laptop lid before changing lid sleep.' >&2; exit 1; fi`;
@@ -440,6 +459,7 @@ Wait-Process -Id ${Number(pid)}`;
       'force-shutdown': `${updateGuard}; /sbin/shutdown -h now`,
     };
     if (!mac || !Object.hasOwn(commands, action)) throw new Error('Unsupported administrator power action.');
+    if (password !== undefined) return sudoAuthorization(commands[action], password);
     try {
       await sh(tool('OSASCRIPT', '/usr/bin/osascript'), ['-e', `do shell script ${JSON.stringify(commands[action])} with administrator privileges`], { timeout: 120_000 });
     } catch (error) {
@@ -450,20 +470,50 @@ Wait-Process -Id ${Number(pid)}`;
     }
   }
 
-  async function setLidSleepDisabled(disabled) {
+  // -S reads the password from standard input, -k neither uses nor saves a cached sudo login, and -p '' prints no prompt.
+  // Resolves true once sudo accepted the password and the command ran.
+  async function sudoAuthorization(command, password) {
+    if (typeof password !== 'string' || !password || password.length > 1024 || /[\0\r\n]/.test(password)) {
+      throw Object.assign(new Error('Enter the Mac password to continue.'), { status: 400, passwordRequired: true });
+    }
+    let input = `${password}\n`;
+    password = null;
+    let result;
+    try {
+      result = await run(tool('SUDO', '/usr/bin/sudo'), ['-S', '-k', '-p', '', '/bin/sh', '-c', `/bin/echo ${AUTHORIZED} >&2; ${command}`], { input, timeout: 60_000 });
+    } catch {
+      throw Object.assign(new Error('The power action could not start: sudo did not run.'), { status: 503 });
+    } finally { input = null; }
+    if (result.code === 0) return true;
+    const stderr = result.stderr ?? '';
+    const marker = stderr.indexOf(AUTHORIZED);
+    if (marker !== -1) {
+      const reason = stderr.slice(marker + AUTHORIZED.length).trim();
+      throw Object.assign(new Error(reason || 'The power action did not finish.'), { status: 503 });
+    }
+    if (result.signal) throw Object.assign(new Error('The Mac took too long to check the password. Nothing was changed.'), { status: 503 });
+    if (/not in the sudoers|not allowed to (run|execute)|may not run sudo/i.test(stderr)) {
+      throw Object.assign(new Error(`${user} is not an administrator on ${await computerName()}, so macOS will not let it change power settings. Nothing was changed.`), { status: 403, notAdmin: true });
+    }
+    throw Object.assign(new Error("That password didn't work. Nothing was changed."), { status: 403, passwordRejected: true });
+  }
+
+  // `password` (optional) is the Mac account password typed on another device; without it macOS asks on the Mac. These
+  // resolve true when that password was accepted.
+  async function setLidSleepDisabled(disabled, { password } = {}) {
     need('lidSleep');
     if (typeof disabled !== 'boolean') throw new Error('Lid sleep must be on or off.');
     if ((await lid()).closed) throw Object.assign(new Error('Open the laptop lid before changing lid sleep.'), { status: 409 });
-    await macPowerAuthorization(disabled ? 'lid-on' : 'lid-off');
+    return macPowerAuthorization(disabled ? 'lid-on' : 'lid-off', password);
   }
 
-  async function prepareSleep() {
-    if (mac && (await lid()).sleepDisabled) await macPowerAuthorization('prepare-sleep');
+  async function prepareSleep({ password } = {}) {
+    if (mac && (await lid()).sleepDisabled) return macPowerAuthorization('prepare-sleep', password);
   }
 
-  async function forceShutDown() {
+  async function forceShutDown({ password } = {}) {
     need('forceShutDown');
-    if (mac) await macPowerAuthorization('force-shutdown');
+    if (mac) return macPowerAuthorization('force-shutdown', password);
     else if (win) await sh('shutdown.exe', ['/s', '/f', '/t', '0']);
     else await sh('systemctl', ['poweroff', '--force']);
   }
@@ -984,7 +1034,7 @@ $src.Dispose()`;
     listApps, installedApps, launchApp, openInVSCode, quitApp, appWindows, processTable, systemApps, macScript, windowPermission, probeWindowAccess,
     screenshot, resizeImage,
     installService, serviceStatus, setAutostart, stopService, uninstallService, servicePlan: servicePlanFor,
-    lanIps, localName, hostname, shellArgs, portOwner,
+    lanIps, localName, hostname, computerName, user, shellArgs, portOwner,
   };
 }
 

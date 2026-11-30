@@ -1,6 +1,8 @@
 // Power settings section, the battery badges (Settings header, Settings button), and the full-screen sleep / shutdown state.
 // `api(method, url, body)` is index.html's fetch helper: resolves to parsed JSON, throws Error(message).
-// Power actions use the API after confirmation; macOS handles administrator passwords in its native prompt.
+// Power actions use the API after confirmation. Administrator rights on a Mac come from macOS's own prompt when this
+// page runs on the Mac itself, and from the Mac account password typed in the confirm box everywhere else (/api/power
+// says which in adminAuth). The password goes with that one request and is never kept.
 
 const MODES = [
   { id: 'off', label: 'Off', hint: 'Your Mac sleeps on its normal schedule.' },
@@ -68,9 +70,17 @@ const CSS = `
   .pw-confirm.danger { border-color: var(--danger, #ff7b72); background: #2c1414; }
   .pw-confirm[hidden] { display: none; }
   .pw-confirm p { margin: 0; color: var(--text, #d7dce5); }
+  .pw-confirm p.pw-err { color: var(--danger, #ff7b72); }
+  .pw-confirm p.pw-warn { color: #f0c674; }
   .pw-confirm ul { margin: 0; padding-left: 18px; }
   .pw-confirm-body { display: grid; gap: 6px; }
   .pw-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .pw-pass { display: grid; gap: 6px; }
+  .pw-pass label { color: var(--text, #d7dce5); font-weight: 500; overflow-wrap: anywhere; }
+  .pw-pass input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #8a6a2e; background: var(--bg, #0b0e14); color: var(--text, #d7dce5); font: inherit; font-size: 16px; }
+  .pw-pass input:focus { outline: 2px solid #f0c674; outline-offset: 1px; }
+  .pw-pass input:disabled { opacity: .6; }
+  .pw-confirm-actions button:disabled { opacity: .5; }
   .pw-confirm-actions button { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line, #252d3c); }
   .pw-confirm .pw-go { border: 0; background: #f0c674; color: #1a1406; font-weight: 600; }
   .pw-confirm.danger .pw-go { background: var(--danger, #ff7b72); color: #1e0806; }
@@ -118,24 +128,86 @@ function pollWhileMounted(node, ms, fn) {
   }, ms);
 }
 
-// An inline "are you sure" box. open(...content) fills and shows it; the confirm button runs onGo.
+// The Mac account password row of a confirm box, for an administrator action asked from another device. `auth` is
+// /api/power's adminAuth. The warning shows unless both this page and the server's hop are HTTPS.
+let passwordIds = 0;
+function passwordField(auth) {
+  const node = el('div', 'pw-pass');
+  const id = `pw-pass-${++passwordIds}`;
+  const label = el('label');
+  label.htmlFor = id;
+  label.textContent = `Enter the password for ${auth.user} on ${auth.computer}`;
+  const input = document.createElement('input');
+  Object.assign(input, { id, type: 'password', name: 'password', autocomplete: 'current-password', spellcheck: false });
+  input.setAttribute('autocapitalize', 'off');
+  input.setAttribute('autocorrect', 'off');
+  const problem = el('p', 'pw-err');
+  problem.setAttribute('role', 'alert');
+  node.append(label, input, problem);
+  if (!(location.protocol === 'https:' && auth.encrypted)) {
+    node.append(el('p', 'pw-warn pw-pass-warn', 'This link is not encrypted, so the password crosses this Wi-Fi unencrypted. On a shared network, use the encrypted internet link instead.'));
+  }
+  return {
+    node,
+    input,
+    take() { const value = input.value; input.value = ''; return value; },
+    problem(text) { problem.textContent = text; input.focus(); },
+    busy(on) { input.disabled = on; },
+  };
+}
+
+// A refusal that keeps the password box open for another try.
+const passwordRetry = (e) => Boolean(e?.data?.passwordRejected || e?.data?.passwordRequired || e?.data?.locked);
+
+// An inline "are you sure" box. open(...content) fills and shows it; the confirm button runs onGo. openFor(auth, ...)
+// adds the password row when auth asks for one: onGo(password) then runs with the box open, and a promise it rejects
+// with a password refusal keeps the box open with the message.
 function confirmBox(goLabel, onGo, { danger = false } = {}) {
   const node = el('div', `pw-confirm${danger ? ' danger' : ''}`);
   node.hidden = true;
   const body = el('div', 'pw-confirm-body');
-  const close = () => { node.hidden = true; };
+  let field = null;
+  const close = () => { node.hidden = true; field = null; body.replaceChildren(); };
   const actions = el('div', 'pw-confirm-actions');
-  actions.append(button(null, 'Cancel', close), button('pw-go', goLabel, () => { close(); onGo(); }));
+  const cancel = button(null, 'Cancel', close);
+  const go = button('pw-go', goLabel, async () => {
+    if (!field) { close(); return onGo(); }
+    const current = field;
+    const password = current.take();
+    if (!password) return current.problem('Enter the password to continue.');
+    go.disabled = cancel.disabled = true; current.busy(true); go.textContent = 'Checking…';
+    try {
+      await onGo(password);
+      close();
+    } catch (e) {
+      // onGo shows every other failure itself.
+      if (!passwordRetry(e)) return close();
+      current.busy(false);
+      current.problem(e.message);
+    } finally {
+      go.disabled = cancel.disabled = false; go.textContent = say(goLabel);
+      current.busy(false);
+    }
+  });
+  actions.append(cancel, go);
   node.append(body, actions);
-  return {
+  const box = {
     node,
     close,
-    open(...content) {
-      body.replaceChildren(...content);
+    open(...content) { box.openFor(null, ...content); },
+    openFor(auth, ...content) {
+      field = auth?.method === 'password' ? passwordField(auth) : null;
+      body.replaceChildren(...content, ...(field ? [field.node] : []));
+      if (field) field.input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); go.click(); } });
       node.hidden = false;
+      field?.input.focus();
     },
   };
+  return box;
 }
+
+// What a confirm box says about administrator approval for this request.
+const approvalText = (auth) => (auth?.method === 'password' ? null : 'macOS may ask for an administrator password on the Mac.');
 
 // "Battery 31 °C · Thermal: normal". Thermal is how hard macOS is throttling; anything above normal is worth a look.
 const THERMAL_TEXT = { nominal: 'normal', fair: 'warm, slightly slowed', serious: 'hot, slowed down', critical: 'very hot, heavily slowed' };
@@ -205,12 +277,14 @@ export function showPowerScreen(kind, api, { openApps, onBack } = {}) {
         render(el('h2', null, 'The Mac did not shut down.'), el('p', 'pw-warn', e.message), button('pw-btn', 'OK', dismiss));
       }
     }, { danger: true });
-    const force = confirmBox('Yes, force it', async () => {
+    const force = confirmBox('Yes, force it', async (password) => {
       retryButton.disabled = forceButton.disabled = true;
       try {
-        await api('POST', '/api/power/shutdown-force', { confirmed: true });
+        await api('POST', '/api/power/shutdown-force', { confirmed: true, ...(password && { password }) });
         waiting();
       } catch (error) {
+        retryButton.disabled = forceButton.disabled = false;
+        if (password && passwordRetry(error)) throw error;
         render(el('h2', null, 'The Mac did not shut down.'), el('p', 'pw-warn', error.message), button('pw-btn', 'OK', dismiss));
       }
     }, { danger: true });
@@ -222,9 +296,9 @@ export function showPowerScreen(kind, api, { openApps, onBack } = {}) {
     appsButton.hidden = !openApps;
     const forceButton = button('pw-btn danger', 'Force shut down…', () => {
       retry.close();
-      force.open(
+      force.openFor(s.adminAuth,
         el('p', null, 'Force shut down?'),
-        el('p', null, 'Every app quits without saving. Unsaved work in all apps is lost. Approve any administrator prompt on the computer.'),
+        el('p', null, `Every app quits without saving. Unsaved work in all apps is lost.${s.adminAuth?.method === 'password' ? '' : ' Approve any administrator prompt on the computer.'}`),
       );
     });
     retryButton.disabled = forceButton.disabled = s.updateInProgress;
@@ -290,25 +364,28 @@ export function renderPowerSection(container, api, { openApps, onBack } = {}) {
   const lidSwitch = button('pw-switch', null, () => {
     lidTarget = !shown.lidSleepDisabled;
     sleepConfirm.close(); shutdownConfirm.close();
-    lidConfirm.open(
+    const approval = approvalText(shown.adminAuth);
+    lidConfirm.openFor(shown.adminAuth,
       el('p', null, lidTarget ? 'Keep the Mac awake with the lid closed?' : 'Restore normal sleep when the lid closes?'),
       ...(lidTarget ? [el('p', null, 'Keep it on a desk and plugged in. Never put it in a bag while this is on.')] : []),
-      el('p', null, 'macOS may ask for an administrator password on the Mac.'),
+      ...(approval ? [el('p', null, approval)] : []),
     );
   });
   lidSwitch.setAttribute('role', 'switch');
   lidSwitch.setAttribute('aria-label', 'Stay awake with the lid closed');
   const lidSub = el('p', 'pw-sub');
-  const lidConfirm = confirmBox('Confirm', () => runLid(lidTarget));
+  const lidConfirm = confirmBox('Confirm', (password) => runLid(lidTarget, password));
   const lid = el('div', 'pw-row');
   lid.append(el('b', null, 'Lid closed'), lidVal, lidSwitch, lidSub, lidConfirm.node);
 
-  const sleepConfirm = confirmBox('Sleep', () => sleep());
+  const sleepConfirm = confirmBox('Sleep', (password) => sleep(password));
   const shutdownConfirm = confirmBox('Shut down', () => shutDown(), { danger: true });
   const sleepButton = button('pw-btn', 'Put Mac to sleep', () => {
     lidConfirm.close(); shutdownConfirm.close();
-    sleepConfirm.open(el('p', null, 'Put the Mac to sleep? Pocket Dev disconnects until you open the lid or press a key on the Mac.'),
-      ...(shown.lidSleepDisabled ? [el('p', null, 'Normal lid sleep will be restored. macOS may ask for an administrator password on the Mac.')] : []));
+    const approval = approvalText(shown.adminAuth);
+    sleepConfirm.openFor(shown.lidSleepDisabled ? shown.adminAuth : null,
+      el('p', null, 'Put the Mac to sleep? Pocket Dev disconnects until you open the lid or press a key on the Mac.'),
+      ...(shown.lidSleepDisabled ? [el('p', null, `Normal lid sleep will be restored.${approval ? ` ${approval}` : ''}`)] : []));
   });
   const shutdownButton = button('pw-btn danger', 'Shut down Mac', openShutdownConfirm);
   const updateWarn = el('p', 'pw-warn', UPDATE_TEXT);
@@ -336,10 +413,10 @@ export function renderPowerSection(container, api, { openApps, onBack } = {}) {
     lid.classList.toggle('locked', s.lidClosed);
     if (s.lidClosed) lidConfirm.close();
     if (s.lidClosed) lidSub.replaceChildren(LID_CLOSED_TEXT);
-    else if (busy || s.authorizationPending) lidSub.replaceChildren('Waiting for the power action. Approve any administrator prompt on the Mac.');
+    else if (busy || s.authorizationPending) lidSub.replaceChildren(s.adminAuth?.method === 'password' ? 'Waiting for the power action.' : 'Waiting for the power action. Approve any administrator prompt on the Mac.');
     else lidSub.replaceChildren(
       s.lidSleepDisabled ? 'Stays awake with the lid shut. ' : 'Sleeps when the lid shuts. ',
-      'Changing this asks for confirmation and may require administrator approval on the Mac.',
+      s.adminAuth?.method === 'password' ? 'Changing this asks for confirmation and the Mac password.' : 'Changing this asks for confirmation and may require administrator approval on the Mac.',
     );
   }
 
@@ -388,24 +465,27 @@ export function renderPowerSection(container, api, { openApps, onBack } = {}) {
     for (const b of buttons) b.disabled = false;
   }
 
-  async function action(work) {
+  // A password refusal goes back to the confirm box that holds the password row; anything else shows here.
+  async function action(work, password) {
     if (busy) return;
     busy = true; root.setAttribute('aria-busy', 'true'); err.textContent = ''; show(shown);
     try {
       await work();
     } catch (e) {
+      if (password && passwordRetry(e)) throw e;
       err.textContent = e.message;
     } finally {
       busy = false; root.removeAttribute('aria-busy'); show(shown);
     }
   }
 
-  const runLid = (disabled) => action(async () => show(await api('POST', '/api/power/lid', { disabled, confirmed: true })));
+  const withPassword = (body, password) => (password ? { ...body, password } : body);
+  const runLid = (disabled, password) => action(async () => show(await api('POST', '/api/power/lid', withPassword({ disabled, confirmed: true }, password))), password);
 
-  const sleep = () => action(async () => {
-    await api('POST', '/api/power/sleep', { confirmed: true });
+  const sleep = (password) => action(async () => {
+    await api('POST', '/api/power/sleep', withPassword({ confirmed: true }, password));
     showPowerScreen('mac-sleeping', api, screenOptions);
-  });
+  }, password);
 
   async function openShutdownConfirm() {
     lidConfirm.close(); sleepConfirm.close();

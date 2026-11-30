@@ -244,10 +244,20 @@ Settings → **Device camera** lists the computer's cameras. Choose one and tap 
 | --- | --- | --- |
 | Keep Mac awake | `off`, `plugged` (default, `caffeinate -s`), or `always` (`caffeinate -i -s`). caffeinate runs with `-w <server pid>`, so it ends with the server. | Change system settings. Keep the display on. |
 | Battery badge | `pmset -g batt` every 60 s. Red at 20% or less on battery. | |
-| Lid closed | Both directions ask for confirmation in Pocket Dev, then macOS authorizes the fixed `pmset -a disablesleep 1` or `0` command in its native administrator prompt. Refused while the lid is closed, with another check after approval. | Collect or store your administrator password. Open a terminal. Turn itself off. |
-| Sleep | `pmset sleepnow` after 2 s. With Lid closed on, native administrator approval first restores lid sleep. The confirmation remains in Pocket Dev. | Wake the Mac. |
-| Shut down | Ends Pocket Dev terminals, then `osascript` tells System Events to shut down. After 45 s the phone shows a blocked screen with **Try shut down again**, **See open apps**, **Force shut down…**, and **Keep the Mac on**. Force shutdown asks for confirmation, then native administrator approval on Mac; Windows uses its native forced-shutdown command. Canceling approval preserves running terminals. | Open a terminal or collect your administrator password. Skip the OS authorization policy. |
+| Lid closed | Both directions ask for confirmation in Pocket Dev, then administrator approval of the fixed `pmset -a disablesleep 1` or `0` command (see **Administrator approval** below). Refused while the lid is closed, with another check after approval. | Store or log your administrator password. Run any other command with it. Open a terminal. Turn itself off. |
+| Sleep | `pmset sleepnow` after 2 s. With Lid closed on, administrator approval first restores lid sleep. The confirmation remains in Pocket Dev. | Wake the Mac. |
+| Shut down | Ends Pocket Dev terminals, then `osascript` tells System Events to shut down. After 45 s the phone shows a blocked screen with **Try shut down again**, **See open apps**, **Force shut down…**, and **Keep the Mac on**. Force shutdown asks for confirmation, then administrator approval on a Mac; Windows uses its native forced-shutdown command. Canceling approval or a wrong password preserves running terminals. | Open a terminal or store your administrator password. Skip the OS authorization policy. |
 | Update guard | Refuses sleep and shutdown while a macOS update installs, or when the check fails. | Guard the lid switch. |
+
+### Administrator approval
+
+Lid sleep on/off, sleep while lid sleep is off, and force shutdown need administrator rights on a Mac. Only four fixed commands can run with them: lid sleep off, lid sleep on, restoring lid sleep before sleeping, and `shutdown -h now`. The lid and macOS-update guards run inside each command.
+
+- **In a browser on the Mac itself** (`localhost`), macOS shows its own administrator prompt and Pocket Dev never sees the password.
+- **From a phone, the internet link or another computer**, nobody is at the Mac to answer that prompt, so the confirm box asks: "Enter the password for *user* on *Mac name*". The password is sent with that one request only. The server writes it once to the standard input of `sudo -S -k -p '' /bin/sh -c <fixed command>`. It is never in the command line, the environment, a log, an error message, a file or a cache, and `-k` keeps sudo from saving a login for later commands.
+- On a plain HTTP (Wi-Fi) link the box warns that the password crosses the network unencrypted; on a shared network, use the encrypted internet link. HTTPS links show no warning. A request passed on to a connected computer counts as encrypted only when both hops are HTTPS.
+- A wrong password says "That password didn't work. Nothing was changed." and keeps the box open. An account that is not an administrator gets its own message. After five wrong passwords in a row, every password is refused for 5 minutes (the count is kept in memory and resets after a right password).
+- If Touch ID for `sudo` is turned on (`/etc/pam.d/sudo_local`), macOS may still show a Touch ID prompt on the Mac first.
 
 <a id="rooms-in-detail"></a>
 
@@ -367,7 +377,7 @@ Pocket Dev runs as your user, never as root, and never runs `sudo` itself.
 | Accessibility | Window names in Open apps. |
 | Full Disk Access (maybe) | Files, for TCC-protected folders. |
 | Your `claude`, `codex`, and `gh` logins | Chat, terminals, Git. |
-| Native macOS administrator approval, after confirming in Pocket Dev | Lid sleep changes, sleep with Lid closed on, force shutdown. Passwords stay in the system prompt. |
+| macOS administrator approval, after confirming in Pocket Dev | Lid sleep changes, sleep with Lid closed on, force shutdown. On the Mac itself, the native prompt; from a phone or another computer, the Mac account password typed in the confirm box (see **Administrator approval**). The account must be an administrator. |
 
 The Admin page has a **Permissions** panel that shows each of these as Allowed, Not allowed, Waiting for you, or Not needed, plus whether `claude`, `codex`, and `gh` are ready. The first time you open the Admin page, a setup walks through the missing ones one at a time and every step can be skipped. **Run setup** repeats it, and **Check again** re-checks (it also re-checks when you return to the tab from System Settings). Control System Events is the only one macOS can prompt for; for the others the button opens the right System Settings page. Checking Control System Events can make macOS show its pop-up on the Mac. The panel is on the Admin page only, never on the phone listener.
 
