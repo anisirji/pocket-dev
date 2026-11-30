@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { windowsWorkspaceCommand } from './windows-workspace-command.js';
+import { engineEnv } from './env.js';
 
 const LIMIT = 256 * 1024;
 const within = (root, file) => { const relative = path.relative(root, file); return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative)); };
@@ -15,22 +16,29 @@ export const WORKSPACE_TOOLS = [
   { name: 'write_file', description: 'Write a UTF-8 file in the workspace after approval.', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'] },
   { name: 'create_directory', description: 'Create a directory in the workspace after approval. Create parent directories first.', properties: { path: { type: 'string' } }, required: ['path'] },
   { name: 'ask_user', description: 'Ask the workspace owner a question and wait for their answer.', properties: { question: { type: 'string' }, choices: { type: 'array' } }, required: ['question'] },
-  { name: 'run_command', description: 'Run a shell command on the workspace computer after its permission checks. Use PowerShell on Windows and sh on macOS/Linux. Use for searches, Git and tests.', properties: { command: { type: 'string' } }, required: ['command'] },
+  { name: 'run_command', description: 'Run a shell command in the project folder on the workspace computer after its permission checks. Use PowerShell on Windows and sh on macOS/Linux. Use for searches, Git, installs, builds and tests.', properties: { command: { type: 'string' } }, required: ['command'] },
 ];
 
-export function commandSandbox(platform = process.platform) {
-  if (platform === 'win32') return 'windows-approved';
-  if (platform === 'darwin' && fs.existsSync('/usr/bin/sandbox-exec')) return 'seatbelt';
-  if (platform === 'linux' && spawnSync('bwrap', ['--version'], { timeout: 2000, stdio: 'ignore' }).status === 0) return 'bubblewrap';
-  return null;
+const COMMAND_MS = 20 * 60_000;
+// Pocket Dev's own settings and secrets stay out of a shared AI's commands. PORT would also make a dev server take Pocket Dev's port.
+const OWN = /^(POCKET_DEV_.*|PORT|LABEL)$/i;
+export function commandEnv(parent = engineEnv(), platform = process.platform) {
+  const env = Object.fromEntries(Object.entries(parent).filter(([key]) => !OWN.test(key)));
+  if (platform === 'win32' && env.PATH && env.Path) delete env.Path;
+  return { ...env, TERM: 'dumb' };
 }
 
-// Workspace tools execute only here, never on the AI source. Processes have a
-// private HOME and an OS sandbox where supported. Native Windows commands require a separate,
-// explicit approval for their account-level access, even in Bypass mode.
-export function createWorkspaceTools(chat, { platform = process.platform, sandbox = commandSandbox(platform), spawnImpl = spawn } = {}) {
+const NO_ACCESS = { terminal: () => false, trusted: () => false, onChange: () => () => {}, here: { name: os.hostname(), osLabel: process.platform }, source: 'shared AI', provider: 'the AI source computer' };
+
+// Workspace tools execute only here, never on the AI source. Commands run as this computer's user with its real
+// environment and network. `access` is read on every call: the AI source computer's trust and terminal switch can change
+// at any moment, and a running command is stopped when its permission goes away.
+export function createWorkspaceTools(chat, { platform = process.platform, spawnImpl = spawn, access = NO_ACCESS, env = commandEnv(undefined, platform) } = {}) {
   const root = fs.realpathSync(chat.cwd);
   const abort = new AbortController();
+  const shell = platform === 'win32' ? 'PowerShell' : 'sh';
+  const where = `${access.here.name} (${access.here.osLabel})`;
+  const off = () => `AI terminal access to ${access.here.name} is off. Turn it on in Connected Computers → ${access.provider}.`;
   let active = true;
   const assert = (signal) => { if (signal?.aborted || !active || chat.closed || !chat.turn || chat.turn.interrupted) bad('This workspace session is no longer active.'); };
   const safePath = (given, writing = false) => {
@@ -42,69 +50,69 @@ export function createWorkspaceTools(chat, { platform = process.platform, sandbo
     if (writing && fs.lstatSync(real, { throwIfNoEntry: false })?.isSymbolicLink()) bad('Writing through links is not allowed.');
     return real;
   };
+  // A command from a computer that is not mutually "mine" needs a card every time, even in Bypass, unless this exact
+  // command was allowed for this chat. Commands from my computer and file changes follow the chat's permission mode.
   async function approve(name, args, signal) {
     if (chat.settings.mode === 'plan' || chat.settings.sandbox === 'read-only') bad('This conversation is read only.');
-    const native = name === 'run_command' && sandbox === 'windows-approved';
-    const key = `remote:${native ? 'windows-native-command' : name}:${name !== 'run_command' ? args.path : args.command}`;
+    const command = name === 'run_command', strict = command && !access.trusted();
+    const key = command ? `remote:terminal:${args.command}` : `remote:${name}:${args.path}`;
     if (chat.grants.includes(key)) return;
-    if (!native && (chat.settings.mode === 'bypassPermissions' || (chat.settings.approvalPolicy === 'never' && chat.settings.sandbox !== 'read-only') || (chat.settings.mode === 'acceptEdits' && name !== 'run_command'))) return;
+    if (!strict && (chat.settings.mode === 'bypassPermissions' || (chat.settings.approvalPolicy === 'never' && chat.settings.sandbox !== 'read-only') || (chat.settings.mode === 'acceptEdits' && !command))) return;
     if (chat.settings.mode === 'dontAsk' || chat.settings.approvalPolicy === 'never') bad('This operation has not been approved and this conversation is set to never ask.');
-    const result = await chat.ask({ type: 'permission-request', kind: name === 'run_command' ? 'command' : 'file',
+    const result = await chat.ask({ type: 'permission-request', kind: command ? 'command' : 'file',
       title: name === 'write_file' ? `Write ${args.path}` : name === 'create_directory' ? `Create ${args.path}` : args.command,
-      detail: name === 'write_file' ? args.content : native ? `Computer: ${os.hostname()}\nWorkspace: ${root}\nShell: PowerShell\nThis command runs as your Windows account without a filesystem or network sandbox. It can access files outside this project.` : `Workspace: ${root}`,
-      options: [{ id: 'allow', label: 'Allow once' }, { id: 'allow-chat', label: native ? 'Allow this command in this chat' : 'Allow in this chat' }, { id: 'deny', label: 'Deny' }],
+      detail: command ? `Runs on ${where} · Workspace: ${root} · Shell: ${shell}\nRuns as your user account with network access. It can change files outside this project.\nAI: ${access.source}`
+        : `On ${where} · Workspace: ${root}\nAI: ${access.source}${name === 'write_file' ? `\n\n${args.content}` : ''}`,
+      options: [{ id: 'allow', label: 'Allow once' }, { id: 'allow-chat', label: command ? 'Allow this exact command in this chat' : 'Allow in this chat' }, { id: 'deny', label: 'Deny' }],
     }, signal);
     assert(signal);
     if (result.cancelled || !['allow', 'allow-chat'].includes(result.decision)) bad('The workspace owner denied this operation.');
     if (result.decision === 'allow-chat') chat.addGrant(key);
   }
-  async function command(command, signal) {
-    assert(signal);
-    if (!sandbox) bad('Remote commands require an OS sandbox: sandbox-exec on macOS or bubblewrap on Linux. This computer can still use the remote file tools.');
-    if (typeof command !== 'string' || !command.trim() || command.length > 16000 || command.includes('\0')) bad('Invalid command.');
-    const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-dev-workspace-')));
-    let env = { PATH: process.env.PATH || '/usr/bin:/bin', HOME: temp, TMPDIR: temp, LANG: 'en_US.UTF-8', TERM: 'dumb' };
-    // No provider credentials, login tokens, or parent process environment are inherited.
-    let bin, args;
-    if (sandbox === 'windows-approved') {
-      const windows = windowsWorkspaceCommand(command, temp);
-      ({ bin, args, env } = windows);
-      for (const folder of ['Roaming', 'Local']) fs.mkdirSync(path.join(temp, 'AppData', folder), { recursive: true });
-    } else if (sandbox === 'seatbelt') {
-      const literal = (v) => JSON.stringify(v);
-      const system = ['/System', '/usr', '/bin', '/sbin', '/Library/Apple', '/opt/homebrew', '/private/etc', '/private/var/db', '/dev', '/etc'];
-      const denied = ['.env', '.ssh', '.aws', '.pocket-dev', '.codex', '.claude'];
-      // The dynamic loader must open the filesystem root before starting a signed system shell.
-      const profile = `(version 1)(deny default)(allow process*)(allow sysctl-read)(allow mach-lookup)(allow file-read-metadata)(allow file-read* (literal "/") ${system.map((p) => `(subpath ${literal(p)})`).join(' ')} (subpath ${literal(root)}) (subpath ${literal(temp)}))(allow file-write* (subpath ${literal(root)}) (subpath ${literal(temp)}) (literal "/dev/null"))${denied.map((p) => `(deny file-read* file-write* (subpath ${literal(path.join(root, p))}))`).join('')}`;
-      bin = '/usr/bin/sandbox-exec'; args = ['-p', profile, '/bin/sh', '-c', command];
-    } else {
-      bin = 'bwrap';
-      args = ['--die-with-parent', '--unshare-all', '--new-session', '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp'];
-      for (const dir of ['/usr', '/bin', '/sbin', '/lib', '/lib64', '/etc/alternatives', '/etc/ld.so.cache']) if (fs.existsSync(dir)) args.push('--ro-bind', dir, dir);
-      args.push('--bind', root, root, '--bind', temp, temp, '--chdir', root);
-      for (const item of ['.env', '.ssh', '.aws', '.pocket-dev', '.codex', '.claude']) {
-        const file = path.join(root, item);
-        if (fs.existsSync(file)) args.push(fs.statSync(file).isDirectory() ? '--tmpfs' : '--ro-bind', ...(fs.statSync(file).isDirectory() ? [file] : ['/dev/null', file]));
-      }
-      args.push('/bin/sh', '-c', command);
-    }
+  // macOS and Linux: a shell in its own process group, so stopping kills every descendant. Windows: PowerShell inside a
+  // Job Object that ends its descendants when it exits. The tail of the output streams into the tool card while it runs.
+  function command(text, signal, progress) {
+    const spec = platform === 'win32' ? windowsWorkspaceCommand(text, env) : { bin: '/bin/sh', args: ['-c', text], env };
+    return new Promise((resolve, reject) => {
+      const child = spawnImpl(spec.bin, spec.args, { cwd: root, env: spec.env, windowsHide: true, detached: platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+      let output = '', dirty = false, ended = false, timedOut = false;
+      const kill = () => { if (platform === 'win32') { try { child.kill('SIGKILL'); } catch {} return; } try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch {} } };
+      const timer = setTimeout(() => { timedOut = true; kill(); }, COMMAND_MS);
+      const stream = setInterval(() => { if (dirty) { dirty = false; progress(output); } }, 500);
+      signal.addEventListener('abort', kill, { once: true });
+      const append = (chunk) => { output = (output + chunk.toString()).slice(-LIMIT); dirty = true; };
+      child.stdout.on('data', append); child.stderr.on('data', append);
+      // Background processes the command left behind end with it, and their copies of the output pipes close.
+      child.on('exit', () => { kill(); setTimeout(() => { child.stdout.destroy(); child.stderr.destroy(); }, 2000).unref?.(); });
+      const finish = (error, code, exitSignal) => {
+        if (ended) return; ended = true; clearTimeout(timer); clearInterval(stream); signal.removeEventListener('abort', kill); kill();
+        if (error) return reject(error);
+        resolve(`${output}${timedOut ? `\nStopped after ${COMMAND_MS / 60_000} minutes.` : ''}\n${exitSignal ? `Exit signal: ${exitSignal}` : `Exit code: ${code}`}`);
+      };
+      child.on('error', (err) => finish(err)); child.on('close', (code, exitSignal) => finish(null, code, exitSignal));
+    });
+  }
+  async function runCommand(args, signal, id) {
+    if (!access.terminal()) bad(off());
+    if (typeof args.command !== 'string' || !args.command.trim() || args.command.length > 16000 || args.command.includes('\0')) bad('Invalid command.');
+    const revoke = new AbortController();
+    const unsubscribe = access.onChange(() => { if (!access.terminal()) revoke.abort(); });
+    const both = AbortSignal.any([signal, revoke.signal]);
     try {
-      return await new Promise((resolve, reject) => {
-        const child = spawnImpl(bin, args, { cwd: root, env, windowsHide: true, detached: platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
-        let output = '', ended = false;
-        const kill = () => { if (platform === 'win32') { child.kill('SIGKILL'); return; } try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); } };
-        const timer = setTimeout(kill, 60_000);
-        const onAbort = () => kill(); signal.addEventListener('abort', onAbort, { once: true });
-        const append = (chunk) => { output = (output + chunk.toString()).slice(-LIMIT); };
-        child.stdout.on('data', append); child.stderr.on('data', append);
-        const finish = (error, code, exitSignal) => { if (ended) return; ended = true; clearTimeout(timer); signal.removeEventListener('abort', onAbort); kill(); if (error) reject(error); else resolve(`${output}\n${exitSignal ? `Exit signal: ${exitSignal}` : `Exit code: ${code}`}`); };
-        child.on('error', (err) => finish(err)); child.on('close', (code, exitSignal) => finish(null, code, exitSignal));
-      });
-    } finally { fs.rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+      await approve('run_command', args, both); assert(both);
+      if (!access.terminal()) bad(off());
+      const result = await command(args.command, both, (output) => chat.update(id, { output }));
+      assert(both);
+      return result;
+    } catch (err) {
+      if (revoke.signal.aborted) bad(`${off()} The command was stopped.`);
+      throw err;
+    } finally { unsubscribe(); }
   }
   return {
-    context: () => ({ computer: os.hostname(), platform, cwd: root, shell: platform === 'win32' ? 'PowerShell' : 'sh',
-      commands: sandbox === 'windows-approved' ? 'Native Windows commands require explicit owner approval, including in Bypass mode; no filesystem or network sandbox.' : sandbox ? 'Sandboxed commands with workspace permission checks; network is unavailable.' : 'Command execution is unavailable on this workspace computer; file tools are available.' }),
+    context: () => ({ computer: access.here.name, os: access.here.osLabel, platform, cwd: root, shell,
+      commands: !access.terminal() ? `Unavailable. ${off()} File tools are available.`
+        : `run_command runs on ${access.here.name} as its user, with its real environment and network access, ${access.trusted() ? "following this chat's permission mode" : 'after the owner approves each command'}.` }),
     async execute(name, args, { signal: requestedSignal } = {}) {
       const signal = requestedSignal ? AbortSignal.any([abort.signal, requestedSignal]) : abort.signal;
       assert(signal);
@@ -138,11 +146,7 @@ export function createWorkspaceTools(chat, { platform = process.platform, sandbo
           const response = await chat.ask({ type: 'question', questions: [{ id: 'answer', header: 'Question', question: args.question,
             options: (args.choices || []).map((label) => ({ label, description: '' })), multiSelect: false, allowOther: true }] }, signal);
           assert(signal); if (response.cancelled) bad('The question was cancelled.'); result = (response.answers?.answer || []).join(', ');
-        } else {
-          if (!sandbox) bad('Running commands with shared AI is not available on this computer. File tools are still available.');
-          if (typeof args.command !== 'string' || !args.command.trim() || args.command.length > 16000 || args.command.includes('\0')) bad('Invalid command.');
-          await approve(name, args, signal); assert(signal); result = await command(args.command, signal);
-        }
+        } else result = await runCommand(args, signal, id);
         assert(signal); chat.update(id, { status: 'ok', output: result }); return result;
       } catch (err) { chat.update(id, { status: 'error', output: err.message }); throw err; }
     },

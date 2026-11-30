@@ -15,7 +15,8 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     return;
   }
   if (msg.type === 'user') {
-    prompt = JSON.stringify(msg.message.content);
+    const content = msg.message.content;
+    prompt = typeof content === 'string' ? content : content.map((part) => part.text || '').join('');
     if (!process.argv.includes('--strict-mcp-config') || !process.argv.includes('--tools') || !process.argv.includes('--no-session-persistence')) { answer('UNSAFE OPTIONS'); finish(); return; }
     if (prompt.includes('hold-turn')) { answer('holding'); return; }
     stage = 'init';
@@ -25,8 +26,10 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   if (msg.type === 'control_response' && msg.response?.request_id?.startsWith('mcp-')) {
     if (stage === 'init') {
       stage = 'tool';
-      const write = prompt.includes('write-workspace');
-      request({ jsonrpc: '2.0', id: n + 1, method: 'tools/call', params: { name: write ? 'write_file' : 'read_file', arguments: write ? { path: 'result.txt', content: 'written by remote AI' } : { path: 'identity.txt' } } });
+      const write = prompt.includes('write-workspace'), command = /run-command<<<([\s\S]*?)>>>/.exec(prompt)?.[1];
+      if (prompt.includes('list-tools')) request({ jsonrpc: '2.0', id: n + 1, method: 'tools/list', params: {} });
+      else if (command !== undefined) request({ jsonrpc: '2.0', id: n + 1, method: 'tools/call', params: { name: 'run_command', arguments: { command } } });
+      else request({ jsonrpc: '2.0', id: n + 1, method: 'tools/call', params: { name: write ? 'write_file' : 'read_file', arguments: write ? { path: 'result.txt', content: 'written by remote AI' } : { path: 'identity.txt' } } });
     } else if (stage === 'tool') {
       answer(JSON.stringify(msg.response.response)); finish();
     }

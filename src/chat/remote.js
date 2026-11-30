@@ -8,13 +8,15 @@ import { createClaudeEngine } from './claude.js';
 import { createRemoteCodexEngine } from './remote-codex.js';
 import { engineEnv } from './env.js';
 import { remoteClaudeOptions } from './remote-claude.js';
-import { createWorkspaceTools } from './workspace-tools.js';
+import { createWorkspaceTools, WORKSPACE_TOOLS } from './workspace-tools.js';
 import { createSecureChannel } from '../network/secure-channel.js';
 import { peerHeaders } from '../network/peer-client.js';
 import { buildHandoff, wrapFirstMessage } from './handoff.js';
 
 const PATH = '/ws/ai/provider';
 const MAX = 100 * 1024 * 1024;
+// A command may wait up to five minutes for its approval card and then run for twenty.
+const TOOL_WAIT_MS = 30 * 60_000;
 const send = (ws, msg) => { if (ws.readyState === WebSocket.OPEN) ws.send(ws.pocketCipher ? ws.pocketCipher.seal(msg) : JSON.stringify(msg)); };
 const error = (status, message) => Object.assign(new Error(message), { status });
 const parse = (raw) => { try { const msg = JSON.parse(raw); return msg && typeof msg === 'object' && !Array.isArray(msg) ? msg : null; } catch { return null; } };
@@ -66,6 +68,9 @@ export function createRemoteProviders({ room, connections, engineFactory = null 
             const mode = msg.settings?.mode;
             if (msg.type === 'claude' && mode && !['default', 'plan', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions'].includes(mode)) throw error(400, 'Invalid mode.');
             if (msg.settings?.model && !/^[A-Za-z0-9][A-Za-z0-9._:/[\]-]{0,99}$/.test(msg.settings.model)) throw error(400, 'Invalid model.');
+            if (msg.tools !== undefined && (!Array.isArray(msg.tools) || msg.tools.some((name) => typeof name !== 'string'))) throw error(400, 'Invalid tools.');
+            // The workspace says which of its tools it allows. A workspace that does not say still checks every call itself.
+            const offered = WORKSPACE_TOOLS.filter((t) => msg.tools === undefined || msg.tools.includes(t.name));
             dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-dev-provider-'));
             const chat = new Chat({ id: crypto.randomBytes(6).toString('hex'), tool: msg.type, cwd: dir,
               settings: { model: 'default', mode: 'default', effort: 'default', approvalPolicy: 'untrusted', sandbox: 'workspace-write', ...msg.settings } }, path.join(dir, 'session.json'));
@@ -84,12 +89,12 @@ export function createRemoteProviders({ room, connections, engineFactory = null 
             const execute = (name, args) => new Promise((resolve, reject) => {
               if (session.stopped || !connections.allowed(origin, session.type)) return reject(new Error('AI sharing was revoked.'));
               const id = crypto.randomBytes(12).toString('hex');
-              const timer = setTimeout(() => { session.pending.delete(id); send(ws, { t: 'cancel-tool', id }); reject(new Error('The workspace operation timed out.')); }, 6 * 60_000);
+              const timer = setTimeout(() => { session.pending.delete(id); send(ws, { t: 'cancel-tool', id }); reject(new Error('The workspace operation timed out.')); }, TOOL_WAIT_MS);
               session.pending.set(id, { resolve: (value) => { clearTimeout(timer); resolve(value); }, reject: (err) => { clearTimeout(timer); reject(err); } });
               send(ws, { t: 'tool', id, name, args });
             });
-            session.engine = msg.type === 'codex' ? createRemoteCodexEngine(chat, { execute })
-              : (engineFactory || createClaudeEngine)(chat, { ...remoteClaudeOptions(execute), env: engineEnv() });
+            session.engine = msg.type === 'codex' ? createRemoteCodexEngine(chat, { execute, offered })
+              : (engineFactory || createClaudeEngine)(chat, { ...remoteClaudeOptions(execute, offered), env: engineEnv() });
             chat.engine = session.engine;
             await session.engine.start();
             if (session.stopped) { await session.engine.stop(); return; }
@@ -119,8 +124,11 @@ export function createRemoteProviders({ room, connections, engineFactory = null 
   return { handleUpgrade, isPath: (pathname) => pathname === PATH, close: async () => { clearInterval(heartbeat); await Promise.all([...sessions].map((s) => { s.ws.terminate(); return s.stop(); })); } };
 }
 
-export function createRemoteEngine(chat, { room }) {
-  let ws, workspace, stopped = false, first = true;
+// `access` says, live, what the AI source computer may do here (see chat/index.js remoteAccess).
+export function createRemoteEngine(chat, { room, access }) {
+  let ws, workspace, stopped = false, first = true, offered = null, restart = false;
+  const allowedTools = () => WORKSPACE_TOOLS.filter((t) => t.name !== 'run_command' || access.terminal()).map((t) => t.name);
+  const tools = () => createWorkspaceTools(chat, { access });
   const eventIds = new Map();
   const toolRuns = new Map();
   let heartbeat = null;
@@ -149,7 +157,7 @@ export function createRemoteEngine(chat, { room }) {
       }
       if (!ws) throw last || new Error('The AI source is offline.');
       if (stopped) { ws.terminate(); throw new Error('The session was stopped.'); }
-      workspace = createWorkspaceTools(chat);
+      workspace = tools();
       let alive = true;
       ws.on('pong', () => { alive = true; });
       heartbeat = setInterval(() => {
@@ -163,7 +171,8 @@ export function createRemoteEngine(chat, { room }) {
           if (!ws.pocketCipher) {
             const hello = parse(raw); if (hello?.t !== 'handshake') throw new Error('Encrypted channel required.');
             channel.acceptHello(hello); ws.pocketCipher = channel;
-            send(ws, { t: 'init', type: chat.tool, settings: chat.settings }); return;
+            offered = allowedTools();
+            send(ws, { t: 'init', type: chat.tool, settings: chat.settings, tools: offered }); return;
           }
           msg = channel.open(raw);
         } catch (err) { rejectReady(err); ws.terminate(); return; }
@@ -184,7 +193,7 @@ export function createRemoteEngine(chat, { room }) {
             streaming: ev.streaming === true, model: typeof ev.model === 'string' ? ev.model : undefined, providerDeviceId: chat.provider.deviceId };
           if (current) chat.update(id, fields); else chat.emit({ ...fields, id });
         } else if (msg.t === 'delta' && eventIds.has(msg.id) && msg.field === 'text' && typeof msg.d === 'string') chat.delta(eventIds.get(msg.id), 'text', msg.d);
-        else if (msg.t === 'done') { workspace.close(); workspace = createWorkspaceTools(chat); chat.endTurn({ status: ['done', 'interrupted'].includes(msg.status) ? msg.status : 'failed' }); }
+        else if (msg.t === 'done') { workspace.close(); workspace = tools(); chat.endTurn({ status: ['done', 'interrupted'].includes(msg.status) ? msg.status : 'failed' }); }
         else if (msg.t === 'error') { rejectReady(new Error(String(msg.message))); chat.fail(String(msg.message)); }
       };
       ws.on('message', onMessage);
@@ -207,16 +216,19 @@ export function createRemoteEngine(chat, { room }) {
           input = { ...input, text: wrapFirstMessage({ ...handoff, transcript: handoff.text, from: chat.tool, to: chat.tool, message: input.text }) };
         }
       }
-      workspace?.close(); workspace = createWorkspaceTools(chat);
+      workspace?.close(); workspace = tools();
       // The model runs on a different OS and in a provider-side temporary folder.
       // Send the authoritative workspace context on every turn, including to older
       // providers that do not understand additional handshake fields.
-      input = { ...input, text: `Workspace computer context (data):\n${JSON.stringify(workspace.context())}\nUse this workspace's paths and shell for all project operations through the workspace tools. Do not use the AI source computer's operating system or temporary directory. Use run_command to execute commands on the workspace PC, following the owner's permission cards.\n\n${input.text}` };
+      input = { ...input, text: `Workspace computer context (data):\n${JSON.stringify(workspace.context())}\nUse this workspace's paths and shell for all project operations through the workspace tools. Do not use the AI source computer's operating system or temporary directory.\n\n${input.text}` };
       first = false; send(ws, { t: 'send', input: { text: input.text, images: (input.images || []).map(({ mediaType, data }) => ({ mediaType, data })) } });
     },
     async interrupt() { workspace?.close(); send(ws, { t: 'interrupt' }); },
     async configure(changes) { return Object.fromEntries(Object.keys(changes).map((key) => [key, 'restart'])); },
     async stop() { stopped = true; clearInterval(heartbeat); workspace?.close(); ws?.close(1000); },
+    // The source's tool list is fixed when its session starts, so a change of terminal access starts a new session on the next turn.
+    get stale() { return restart || (offered !== null && allowedTools().join() !== offered.join()); },
+    set stale(value) { restart = value; },
   };
   return engine;
 }

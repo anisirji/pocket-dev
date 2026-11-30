@@ -9,13 +9,13 @@ import { codexLimitNotices } from './limits.js';
 const DISABLED = ['shell_tool', 'view_image', 'apps', 'plugins', 'remote_plugin', 'multi_agent', 'multi_agent_v2', 'computer_use', 'browser_use', 'code_mode', 'code_mode_only', 'memories'];
 const PROMPT = 'You are a coding assistant working on a remote project. Use only the provided workspace tools for project operations. Paths are relative to that project. The workspace server enforces approvals and execution. You have no local environment access.';
 const unsafe = () => new Error('This Codex version or configuration cannot isolate a shared session. Update Codex or select another provider.');
-export function remoteCodexThread(cwd, config, settings) {
+export function remoteCodexThread(cwd, config, settings, offered = WORKSPACE_TOOLS) {
   const servers = config?.mcp_servers || {};
   return {
     cwd, model: settings.model === 'default' ? null : settings.model,
     approvalPolicy: 'never', sandbox: 'read-only', ephemeral: true, environments: [], runtimeWorkspaceRoots: [],
     baseInstructions: PROMPT, developerInstructions: '',
-    dynamicTools: WORKSPACE_TOOLS.map((tool) => ({ type: 'function', name: tool.name, description: tool.description,
+    dynamicTools: offered.map((tool) => ({ type: 'function', name: tool.name, description: tool.description,
       inputSchema: { type: 'object', properties: Object.fromEntries(Object.entries(tool.properties).map(([key, property]) => [key,
         property.type === 'array' ? { type: 'array', items: { type: 'string' } } : property])), required: tool.required, additionalProperties: false } })),
     config: { mcp_servers: Object.fromEntries(Object.keys(servers).map((name) => [name, { enabled: false }])),
@@ -24,7 +24,7 @@ export function remoteCodexThread(cwd, config, settings) {
   };
 }
 
-export function createRemoteCodexEngine(chat, { execute, connect = connectCodexRpc } = {}) {
+export function createRemoteCodexEngine(chat, { execute, connect = connectCodexRpc, offered = WORKSPACE_TOOLS } = {}) {
   let rpc, threadId, turnId, stopped = false, model;
   const seen = new Map();
   const ensureText = (id, type = 'assistant-text') => {
@@ -34,7 +34,7 @@ export function createRemoteCodexEngine(chat, { execute, connect = connectCodexR
   async function onRequest(message) {
     const { id, method, params = {} } = message;
     if (params.threadId !== threadId) return rpc.write({ id, error: { code: -32601, message: 'Unknown shared session.' } });
-    if (method !== 'item/tool/call' || params.namespace || !WORKSPACE_TOOLS.some((tool) => tool.name === params.tool)) {
+    if (method !== 'item/tool/call' || params.namespace || !offered.some((tool) => tool.name === params.tool)) {
       rpc.write({ id, error: { code: -32601, message: 'Only workspace tools are available in a shared session.' } });
       return;
     }
@@ -69,7 +69,7 @@ export function createRemoteCodexEngine(chat, { execute, connect = connectCodexR
       rpc.onMessage = (message) => { if (message.id !== undefined) onRequest(message).catch(() => reply(message.id, { success: false, contentItems: [] })); else notification(message.method, message.params); };
       try {
         const { config } = await rpc.call('config/read', { includeLayers: false });
-        const response = await rpc.call('thread/start', remoteCodexThread(chat.cwd, config, chat.settings));
+        const response = await rpc.call('thread/start', remoteCodexThread(chat.cwd, config, chat.settings, offered));
         if (!Array.isArray(response.thread?.environments) || response.thread.environments.length) throw unsafe();
         threadId = response.thread.id; model = response.model;
         // No inherited server may expose tools, resources, or templates to this thread.

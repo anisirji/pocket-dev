@@ -196,12 +196,20 @@ export function createChatApi({ sendJson, readJson, config, wss, engines: ENGINE
     chat.changed();
   }
 
+  // What the chat's AI source computer may do on this one, read live on every tool call.
+  function remoteAccess(chat) {
+    const id = chat.provider.deviceId, self = connections.self();
+    const provider = room.members().find((m) => m.deviceId === id)?.name || chat.provider.name || 'the AI source computer';
+    return { terminal: () => connections.terminal(id), trusted: () => connections.trusted(id), onChange: connections.onChange,
+      here: { name: self.name, osLabel: self.device?.osLabel || process.platform }, provider, source: `${ENGINES[chat.tool]?.label || chat.tool} on ${provider}` };
+  }
+
   async function wake(chat) {
     if (isRemote(chat) && !connections.connected(chat.provider.deviceId)) throw new BadRequest('The connection to this AI source was revoked.', 403);
     if (chat.sessionId) chat.emit({ type: 'status', text: 'Waking up…' });
     chat.waking = true;
     chat.changed();
-    const engine = isRemote(chat) ? createRemoteEngine(chat, { room }) : ENGINES[chat.tool].create(chat);
+    const engine = isRemote(chat) ? createRemoteEngine(chat, { room, access: remoteAccess(chat) }) : ENGINES[chat.tool].create(chat);
     chat.engine = engine;
     try {
       await engine.start();

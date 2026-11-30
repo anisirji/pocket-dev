@@ -251,6 +251,6 @@ export function createConnections({ room, profile = { current: () => ({ name: os
       return sendJson(res, 404, { error: 'Not found' });
     } catch (err) { return sendJson(res, err.status || 400, { error: err.message, ...(err.status && typeof err.code === 'string' && { code: err.code }) }); }
   }
-  return { grant, connected, trusted, terminal, allowed, directory, available, summary, handleApi, announce,
+  return { grant, connected, trusted, terminal, allowed, directory, available, summary, handleApi, announce, self: () => profile.current(),
     onChange: (fn) => { changes.add(fn); return () => changes.delete(fn); } };
 }

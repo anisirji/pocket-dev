@@ -10,6 +10,7 @@ import { WebSocketServer } from 'ws';
 import { Chat } from '../src/chat/chat.js';
 import { createRemoteEngine } from '../src/chat/remote.js';
 import { createSecureChannel } from '../src/network/secure-channel.js';
+import { workspaceAccess } from './helpers/workspace-access.mjs';
 
 test('shared AI retains a handshake delivered in the WebSocket upgrade packet', { timeout: 10000 }, async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-handshake-'));
@@ -38,7 +39,7 @@ test('shared AI retains a handshake delivered in the WebSocket upgrade packet', 
     verifyMessage: (_peer, value, signature) => crypto.verify(null, Buffer.from(value), keys.publicKey, Buffer.from(signature, 'base64')),
   };
   const chat = Chat.create({ tool: 'claude', cwd: root, provider: { deviceId: 'bbbb' }, settings: {} }, root);
-  const engine = createRemoteEngine(chat, { room }); chat.engine = engine;
+  const engine = createRemoteEngine(chat, { room, access: workspaceAccess() }); chat.engine = engine;
   t.after(async () => {
     await engine.stop(); chat.closed = true; clearTimeout(chat.persistTimer);
     for (const ws of wss.clients) ws.terminate();

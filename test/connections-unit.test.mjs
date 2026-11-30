@@ -273,7 +273,7 @@ test('workspace operations support chunked reads, owner questions, directories, 
   fs.linkSync(outside, path.join(cwd, 'link'));
   fs.writeFileSync(path.join(cwd, 'large'), 'a'.repeat(300000) + 'tail');
   const chat = Chat.create({ tool: 'claude', cwd, settings: {} }, root); chat.startTurn();
-  const tools = createWorkspaceTools(chat, { sandbox: null });
+  const tools = createWorkspaceTools(chat);
   t.after(() => { tools.close(); chat.closed = true; clearTimeout(chat.persistTimer); });
   assert.equal(await tools.execute('read_file', { path: 'large', offset: 300000, length: 4 }), 'tail');
   const directory = tools.execute('create_directory', { path: 'src' });
@@ -336,7 +336,7 @@ test('shared workspace permissions honor Plan, Accept edits, Never ask and expli
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-modes-unit-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const chat = Chat.create({ tool: 'claude', cwd: root, settings: { mode: 'plan' } }, root); chat.startTurn();
-  const tools = createWorkspaceTools(chat, { sandbox: null });
+  const tools = createWorkspaceTools(chat);
   t.after(() => { tools.close(); chat.closed = true; clearTimeout(chat.persistTimer); });
   await assert.rejects(tools.execute('write_file', { path: 'work.txt', content: 'plan must not write' }), /read only/);
   assert.equal(fs.existsSync(path.join(root, 'work.txt')), false);
@@ -357,7 +357,7 @@ test('cancelling one expired tool approval prevents its write without closing ot
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-tool-expiry-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const chat = Chat.create({ tool: 'claude', cwd: root, settings: {} }, root); chat.startTurn();
-  const tools = createWorkspaceTools(chat, { sandbox: null });
+  const tools = createWorkspaceTools(chat);
   t.after(() => { tools.close(); chat.closed = true; clearTimeout(chat.persistTimer); });
   const request = new AbortController();
   const writing = tools.execute('write_file', { path: 'late.txt', content: 'must not appear' }, { signal: request.signal });

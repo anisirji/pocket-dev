@@ -1,7 +1,6 @@
 import path from 'node:path';
 
-// A Job Object controls process lifetime, not filesystem/network access. The
-// workspace owner must approve this native command scope before it is launched.
+// A Job Object controls process lifetime, not filesystem or network access.
 // https://learn.microsoft.com/windows/win32/procthread/job-objects
 const JOB = `using System;
 using System.ComponentModel;
@@ -37,8 +36,9 @@ public static class PocketWorkspaceJob {
   }
 }`;
 
-export function windowsWorkspaceCommand(command, temp, parent = process.env) {
-  const windows = parent.SystemRoot || parent.SYSTEMROOT || parent.WINDIR || 'C:\\Windows';
+// `env` is the user's own environment (see commandEnv): the command runs as the Windows account, with its profile folders.
+export function windowsWorkspaceCommand(command, env) {
+  const windows = env.SystemRoot || env.SYSTEMROOT || env.WINDIR || 'C:\\Windows';
   const script = `$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
@@ -54,11 +54,6 @@ exit $LASTEXITCODE
   return {
     bin: path.win32.join(windows, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
     args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
-    env: { PATH: parent.PATH || parent.Path || '', PATHEXT: parent.PATHEXT || '.COM;.EXE;.BAT;.CMD',
-      SystemRoot: windows, WINDIR: windows, SystemDrive: path.win32.parse(windows).root.slice(0, 2),
-      ComSpec: path.win32.join(windows, 'System32', 'cmd.exe'),
-      HOME: temp, USERPROFILE: temp, TEMP: temp, TMP: temp,
-      APPDATA: path.win32.join(temp, 'AppData', 'Roaming'), LOCALAPPDATA: path.win32.join(temp, 'AppData', 'Local'),
-      TERM: 'dumb' },
+    env,
   };
 }

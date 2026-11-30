@@ -127,7 +127,7 @@ test('workspace file tools reject traversal, symlinks, secrets, and require appr
   fs.symlinkSync(path.join(root, 'private.txt'), path.join(cwd, 'link'));
   fs.writeFileSync(path.join(cwd, '.env'), 'SECRET=hidden');
   const chat = Chat.create({ tool: 'claude', cwd, settings: {} }, root); chat.startTurn();
-  const workspace = createWorkspaceTools(chat, { sandbox: null });
+  const workspace = createWorkspaceTools(chat);
   t.after(() => { workspace.close(); clearTimeout(chat.persistTimer); });
   assert.equal(await workspace.execute('read_file', { path: 'a.txt' }), 'workspace');
   for (const file of ['../private.txt', 'link', '.env']) await assert.rejects(workspace.execute('read_file', { path: file }));
