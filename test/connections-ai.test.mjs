@@ -144,6 +144,18 @@ test('room host cannot impersonate a trusted computer using its relay credential
   assert.equal((await a.request('GET', '/api/files/places', { headers })).status, 403);
 });
 
+test('a signature or clock fault with the right room secret is explained and never locks the computer out', async (t) => {
+  const { a, b } = await pair(t);
+  assert.equal((await a.call('PATCH', `/api/connections/${b.id}`, { computerAccess: true, confirmOwnership: true })).status, 200);
+  const held = JSON.parse(fs.readFileSync(path.join(b.stateDir, 'room.json'), 'utf8'));
+  const send = (stamp) => a.request('GET', '/api/files/places', { headers: { 'x-room-id': held.room.id, 'x-room-sender': b.id, 'x-room-from': b.id, 'x-room-secret': held.room.memberSecret, 'x-connection-target': a.id,
+    'x-connection-time': String(stamp), 'x-connection-nonce': crypto.randomBytes(16).toString('hex'), 'x-connection-signature': 'forged' } });
+  const skewed = await send(Date.now() - 10 * 60_000);
+  assert.match(skewed.data.error, /clocks .* differ/);
+  for (let i = 0; i < 15; i++) assert.equal((await send(Date.now())).status, 403);
+  assert.equal((await send(Date.now())).status, 403, 'still a signature error, not a 429 lockout');
+});
+
 test('the real SDK MCP bridge reads and writes on the consumer and never on the provider', async (t) => {
   const remoteFake = fileURLToPath(new URL('./helpers/fake-remote-claude.mjs', import.meta.url));
   const a = await startServer(t, { env: { POCKET_DEV_CLAUDE: remoteFake, POCKET_DEV_ROOM_PING_MS: '200' } });

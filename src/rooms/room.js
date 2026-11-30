@@ -11,6 +11,9 @@ const hash = (v) => crypto.createHash('sha256').update(String(v)).digest('hex');
 const secret = () => crypto.randomBytes(32).toString('hex');
 const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const fail = (status, message, code) => { throw Object.assign(new Error(message), { status, ...(code && { code }) }); };
+// Errors raised once the room secret was accepted. The caller already knows the secret, so these are a clock or signature
+// fault, not a guess, and must not count toward the wrong-attempts lockout.
+const afterSecret = (fn) => { try { return fn(); } catch (err) { throw Object.assign(err, { secretAccepted: true }); } };
 const text = (v, max = 80) => typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : null;
 const newCode = () => Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)]).join('');
 // Loopback addresses name the device they are used on, so another device can never reach them. Tests run every server on
@@ -476,12 +479,12 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
       const member = asMember({ roomId, from: sender, secret });
       if (!member) fail(403, data.room.revoked.some((r) => r.deviceId === sender) ? 'This device was removed from the room.' : 'Not a member of this room.');
       if (from !== sender) fail(403, 'A member can only act for itself.');
-      return { ...principal(member), relay: true };
+      return { ...afterSecret(() => principal(member)), relay: true };
     }
     if (!fromHost({ roomId, from: sender, secret })) fail(403, 'Only the host can vouch for a member.');
     const origin = data.room.members.find((m) => m.deviceId === from);
     if (!origin || origin.deviceId === data.deviceId) fail(403, 'Not a member of this room.');
-    return { ...principal(origin), relay: false };
+    return { ...afterSecret(() => principal(origin)), relay: false };
   }
 
   // End-to-end identity proof: the network host may relay, but cannot impersonate another computer.
@@ -493,7 +496,8 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
   }
   function verifyRequest(h, request, origin) {
     const stamp = h['x-connection-time'], nonce = h['x-connection-nonce'], signature = h['x-connection-signature'];
-    if (Math.abs(now() - Number(stamp)) > 60_000 || !/^\d{10,16}$/.test(stamp || '') || !/^[0-9a-f]{32}$/.test(nonce || '') || typeof signature !== 'string') fail(403, 'Invalid device signature.');
+    if (!/^\d{10,16}$/.test(stamp || '') || !/^[0-9a-f]{32}$/.test(nonce || '') || typeof signature !== 'string') fail(403, 'Invalid device signature.');
+    if (Math.abs(now() - Number(stamp)) > 60_000) fail(403, 'The clocks of the two computers differ by more than a minute. Turn on automatic date and time on both.');
     for (const [key, at] of nonces) if (now() - at > 60_000) nonces.delete(key);
     const key = `${origin.deviceId}:${nonce}`;
     if (nonces.has(key)) fail(403, 'Device request was already used.');
@@ -549,7 +553,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), fe
       if (!route) return sendJson(res, 404, { error: 'Not found' });
       return sendJson(res, 200, await route());
     } catch (err) {
-      if (peer && err.status === 403) guard?.fail(req, sender);
+      if (peer && err.status === 403 && !err.secretAccepted) guard?.fail(req, sender);
       return sendJson(res, err.status || 400, { error: err.message, ...(err.code && typeof err.code === 'string' && err.status && { code: err.code }) });
     }
   }

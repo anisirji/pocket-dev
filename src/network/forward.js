@@ -50,7 +50,7 @@ export function createForward({ room, auth, collaborators, sendJson, canConnect 
     const sender = req.headers['x-room-sender'];
     const locked = guard?.refuse(req, sender);
     if (locked) return locked;
-    try { req.roomPeer = room.authPeerRequest(req.headers, { method: req.method, path: req.url }); } catch (err) { guard?.fail(req, sender); return { status: err.status || 403, error: err.message }; }
+    try { req.roomPeer = room.authPeerRequest(req.headers, { method: req.method, path: req.url }); } catch (err) { if (!err.secretAccepted) guard?.fail(req, sender); return { status: err.status || 403, error: err.message }; }
     // Bypass is full access: a member in Bypass is ranked as an admin device here, whatever level its owner chose at join.
 
     if (req.roomPeer.level === 'admin') req.roomDevice = { id: `room-${req.roomPeer.origin}`, name: req.roomPeer.name, status: 'active', role: 'admin', via: 'room', tokenHashes: [] };
