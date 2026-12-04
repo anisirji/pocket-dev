@@ -151,3 +151,9 @@ a.cc-row:hover { background: var(--panel-2); }
 .cc-empty .cc-lede { margin: 6px 0 12px; }
 .cc-code { margin: 20px 4px 8px; text-align: center; font: 600 44px/1.1 system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .06em; color: var(--text); }
 .cc-code + .st-note { text-align: center; }
+
+/* Connection status (34) and interrupted (35) */
+.cc-current .cc-row-label { font-weight: 600; }
+.cc-interrupted .cc-group { background: var(--panel-2); }
+.cc-interrupted .cc-actions { margin-top: 0; }
+.cc-interrupted .st-note { margin: 0; }

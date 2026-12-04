@@ -116,7 +116,7 @@ try {
   assert.deepEqual(await page.locator('.cc-group').first().locator('.cc-row-label').allInnerTexts(), ['Shared AI', 'Terminal', 'Files & workspace', 'Computer access']);
   assert.equal(await page.locator('.cc-row').filter({ hasText: /^Terminal/ }).locator('.cc-row-value').innerText(), 'Included');
   assert.equal(await cc(page).getByRole('button', { name: 'Open computer', exact: true }).count(), 1);
-  assert.match(await page.locator('.cc-row').filter({ hasText: 'Connection' }).innerText(), /Wi-Fi/);
+  await until(async () => await page.locator('.cc-row').filter({ hasText: 'Connection' }).locator('.cc-row-value').innerText() === 'Local network');
   const about = cc(page).getByRole('button', { name: 'About Full access', exact: true });
   assert.equal(await about.getAttribute('aria-expanded'), 'false');
   await about.focus(); await page.keyboard.press('Enter');
@@ -151,7 +151,6 @@ try {
   assert.equal(await cc(page).getByRole('button', { name: 'About Shared with you', exact: true }).count(), 1);
   assert.match(await page.locator('.cc-row').filter({ hasText: /^Claude/ }).last().innerText(), /Available/);
   assert.equal(await cc(page).getByRole('button', { name: 'Mark as my computer', exact: true }).count(), 1);
-  await cc(page).getByRole('button', { name: 'About Connection', exact: true }).click();
   await capture(page, '06-other-member');
   await page.locator('.cc-hero').evaluate((node) => { node.dataset.rendered = 'once'; });
   await share.focus();

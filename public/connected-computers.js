@@ -8,7 +8,10 @@ const both = (items) => items.length > 1 ? `${items.slice(0, -1).join(', ')} and
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const LAPTOP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 18.5h19"/></svg>';
 // Screens that show server state; the 10 s refresh redraws them only when that state changed.
-const LIVE = new Set(['list', 'computer', 'trust', 'more', 'network', 'transfer', 'invite', 'quick', 'domain']);
+const LIVE = new Set(['list', 'computer', 'connection', 'trust', 'more', 'network', 'transfer', 'invite', 'quick', 'domain']);
+// The ways one computer reaches another (34 and 35), and what each route's state says.
+const ROUTE_NAMES = { lan: 'Local network', quick: 'Quick Link', domain: 'Custom domain' };
+const ROUTE_STATE = { ok: 'Available', down: 'Unavailable', off: 'Not enabled' };
 const TRUST_TEXT = (name) => `${name} has marked this as a personal computer. Both computers will have access to each other’s supported AI tools, terminals, files and computer controls.`;
 // Screens about the invitation this computer is sharing. When the new computer arrives they give way to the list.
 const SHARING = new Set(['ready', 'share', 'qr', 'waiting']);
@@ -123,8 +126,9 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
         if (view !== 'trust') message.textContent = `${computer.name} approved. Full trusted access is on.`;
       }
       window.dispatchEvent(new CustomEvent('pd-computers-changed', { detail: state.computers }));
-      if (view === 'computer' && !state.computers.some((m) => m.deviceId === selected)) home();
+      if (['computer', 'connection'].includes(view) && !state.computers.some((m) => m.deviceId === selected)) home();
       else if (LIVE.has(view) && !same) redraw();
+      if (view === 'connection' || (view === 'computer' && !computer(selected)?.online)) loadRoutes(selected);
       watchOwner();
     } catch (err) { if (screen === root) error.textContent = err.message; }
   }
@@ -157,7 +161,7 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
   function status(item) {
     if (item.self) return 'This computer';
     if (item.disconnected) return 'Disconnected';
-    if (!item.online) return 'Offline';
+    if (!item.online) return 'Connection interrupted';
     if (item.trust === 'mine') return 'Full access';
     if (item.trust === 'waiting') return 'Waiting for approval';
     if (item.trust === 'asked') return 'Asks to be trusted';
@@ -202,8 +206,58 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
     return box;
   }
   const actions = (...nodes) => { const box = el('div', 'cc-actions'); box.append(...nodes.filter(Boolean)); return box; };
-  const connectionRow = (item) => row({ label: 'Connection', value: item.transport === 'internet' ? 'Internet' : 'Wi-Fi',
-    about: info('Connection', item.transport === 'internet' ? 'Connected over the internet through a secure link.' : 'Connected over your local network.') });
+  const connectionRow = (item) => row({ label: 'Connection', value: !item.online ? 'Interrupted' : ROUTE_NAMES[item.route] || 'Checking…',
+    onClick: () => enter('computer-connection', 'Connection', () => showConnection(item.deviceId), item.deviceId) });
+
+  // Route states come from this computer's backend: GET reads the last tries, POST tries every route now (34, 35).
+  const routeInfo = new Map();
+  async function loadRoutes(id, test = false) {
+    if (test) { routeInfo.set(id, { ...routeInfo.get(id), checking: true }); redraw(); }
+    let fresh;
+    try { fresh = await api(test ? 'POST' : 'GET', `/api/connections/${id}/routes`); }
+    catch (err) { routeInfo.set(id, { ...routeInfo.get(id), checking: false }); if (test) throw err; return; }
+    const same = JSON.stringify(fresh) === JSON.stringify(routeInfo.get(id));
+    routeInfo.set(id, fresh);
+    if (!same && screen === root && selected === id && ['computer', 'connection'].includes(view)) redraw();
+  }
+  function routeRows(id) {
+    const known = routeInfo.get(id);
+    if (!known) {
+      // A route never tried since this computer started is tested at once rather than shown as unknown.
+      routeInfo.set(id, { checking: true });
+      loadRoutes(id).then(() => { if (Object.values(routeInfo.get(id)?.routes || {}).includes('unknown')) return run(() => loadRoutes(id, true)); });
+    }
+    return group(...Object.entries(ROUTE_NAMES).map(([kind, label]) => {
+      const value = known?.routes?.[kind];
+      return row({ label, value: value === 'off' ? ROUTE_STATE.off : !value || value === 'unknown' || known.checking ? 'Checking…' : ROUTE_STATE[value] });
+    }));
+  }
+  const viaNote = (id) => routeInfo.get(id)?.via ? note(`Reached through ${routeInfo.get(id).via}, which hosts your network.`) : '';
+  const retry = (item) => run(async () => {
+    await loadRoutes(item.deviceId, true); await refresh();
+    message.textContent = computer(item.deviceId)?.online ? `Reconnected to ${item.name}.` : `${item.name} is still not reachable. Pocket Dev keeps trying.`;
+  });
+  // 35, on the computer's details and on its Connection screen.
+  function interrupted(item, card = false) {
+    const parts = [card ? el('h3', 'cc-ask-title', 'Connection interrupted') : busy('Connection interrupted'), card ? el('p', null, `Trying to reconnect to ${item.name}.`) : lede(`Trying to reconnect to ${item.name}.`),
+      routeRows(item.deviceId), actions(button('Retry now', () => retry(item), card ? 'st-btn' : 'st-primary')),
+      note('It reconnects by itself as soon as any route works. You don’t need to connect again.')];
+    if (!card) return parts;
+    const box = el('section', 'cc-ask cc-interrupted'); box.setAttribute('aria-label', 'Connection interrupted'); box.append(...parts); return [box];
+  }
+  // 34: how this computer reaches the other one right now, and a test of every route from this computer.
+  function showConnection(id) {
+    selected = id;
+    const item = computer(id);
+    if (!item) return home();
+    setView('connection', 'Connection');
+    if (!item.online) { body.replaceChildren(...interrupted(item), viaNote(id)); return; }
+    const now = routeInfo.get(id)?.current?.kind || item.route;
+    const current = row({ label: ROUTE_NAMES[now] || 'Checking…', cls: 'cc-current' });
+    body.replaceChildren(title3('Connected'), lede(line(item.name, item.device?.osLabel)), ...heading('Current connection'), group(current),
+      ...heading('Routes'), routeRows(id), viaNote(id),
+      actions(button('Test connection', () => run(async () => { await loadRoutes(id, true); await refresh(); }))), note('Pocket Dev automatically prefers a working local connection.'));
+  }
 
   async function manageAiTools() {
     if (!window.pocketDevSettings) {
@@ -476,6 +530,7 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
     const mine = item.trust === 'mine';
     const online = item.online ? 'Online' : 'Offline';
     body.replaceChildren(hero(item, line(item.device?.osLabel, online), mine ? 'My computer' : 'Connected member'));
+    if (!item.online) body.append(...interrupted(item, true));
     const card = ownershipCard(item, false); if (card) body.append(card);
     if (mine) mineDetails(item); else memberDetails(item);
     body.append(group(connectionRow(item)));
@@ -975,6 +1030,7 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
   if (hosted) {
     const resume = (name, label, render) => window.pocketDevSettings.registerRoute(name, (data) => { if (state) enter(name, label, () => render(data), data); });
     window.pocketDevSettings.registerRoute('computer-detail', (id) => { const item = state && computer(id); if (item) enter('computer-detail', item.name, () => details(id), id); });
+    window.pocketDevSettings.registerRoute('computer-connection', (id) => { if (state && computer(id)) enter('computer-connection', 'Connection', () => showConnection(id), id); });
     resume('computer-invite', 'Invite a computer', showInvite);
     resume('computer-join', 'Join using an invite', showJoin);
     resume('computer-more', 'More', showMore);

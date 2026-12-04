@@ -80,10 +80,14 @@ These choices shape every phase. Each one is recorded here so a later phase does
 
 ### Phase 6. Routes, status and reconnection
 
-- [ ] Refresh a member's addresses when its LAN IP changes or a Quick Link restarts with a new URL, and announce them to the host.
-- [ ] Prefer a working LAN route, then the internet route. Identity and grants stay the same across route changes.
-- [ ] Connection screen with a Test button (34) and the interrupted screen with Retry (35).
-- [ ] Unit: a member whose address changes keeps working without pairing again.
+- [x] Refresh a member's addresses when its LAN IP changes or a Quick Link restarts with a new URL, and announce them to the host.
+  Evidence: `watchLanIp` in `src/server.js` calls `room.addressesChanged()` on a new LAN IP, a link URL change and at start; `setAddress` runs after 5 s of quiet and retries on the timer. `test/room-routes.test.mjs` "a new address waits for the network to settle".
+- [x] Prefer a working LAN route, then the internet route. Identity and grants stay the same across route changes.
+  Evidence: `ordered()` in `src/rooms/room.js` orders `send` and `route()` (forward, peer-client, shared AI); the ping timer tries LAN first again. `test/room-routes.test.mjs` "a dead LAN address falls back to the internet route".
+- [x] Connection screen with a Test button (34) and the interrupted screen with Retry (35).
+  Evidence: `GET`/`POST /api/connections/<id>/routes`; `test/browser/check-routes.mjs` passes at 390 px dark and 1280 px light (4 December 2026).
+- [x] Unit: a member whose address changes keeps working without pairing again.
+  Evidence: `test/room-routes.test.mjs` "a member whose LAN address changes keeps working"; full `npm test` 1067 passed, 0 failed, 4 skipped. A member and host that both change address with no internet route cannot find each other again (recorded as a risk for phase 8).
 
 ### Phase 7. Chat and Workspace in personal sessions
 
