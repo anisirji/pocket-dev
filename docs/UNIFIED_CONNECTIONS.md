@@ -11,6 +11,36 @@ Pocket Dev uses one computer network for personal computers and AI-only connecti
 5. In **Settings → AI Tools**, use the Claude or Codex switch on the single sharing page. This switch shares the provider with every connected computer, including computers that connect later, without toggling it again. It can be enabled before another computer connects. The source shows who it is sharing with; the receiver shows **AI you can use from other computers**. Both screens update while open. **Connected computers** shows the same sharing status with a **Manage AI Tools** shortcut.
 6. On the receiver, choose shared AI in the normal **New chat** choices, an existing chat’s **Provider** menu, usage-limit **Continue with** actions, or **Workspace → AI provider**. Workspace’s tool menu also offers shared AI chats. These lists refresh availability and show the source computer’s name. You can also select an available AI in Settings to open New chat with that source selected. The project remains on the computer selected in **Work on**. Either computer can share and receive at the same time. If the selected source is revoked or offline, choose another provider; Workspace never silently substitutes a local AI.
 
+## Nearby computers
+
+**Connected computers** opens on the **Nearby** tab. It lists other computers on the same local network that run Pocket Dev, with their name and system. Computers already in this computer's network are on the **Connected** tab instead. A phone sees the list of the computer it is logged in to; the phone does not search the network itself.
+
+To connect:
+
+1. Choose **Connect** next to the other computer, then **Connect** again to confirm.
+2. The other computer shows "<name> wants to connect" with **Accept** and **Decline**.
+3. After **Accept**, both computers show the same 6-digit code. Check that the codes match, then choose **Codes match** on both. Choose **Cancel** if they differ.
+4. The computer with no other connections joins the one that has them. If neither has other connections, the computer that asked joins. If both have other connections, the computer that asks sees "You're already connected" before any request is sent, with **Keep current connections** and **Leave and continue**.
+5. Both computers then ask "Is this your computer?", as after an invitation link.
+
+A decline, a cancel, codes that differ, or a request left for two minutes stores nothing: no grant and no network membership. A computer holds at most five open requests, one per requesting computer.
+
+### What discovery broadcasts
+
+Each computer advertises the DNS-SD service `_pocketdev._tcp` over multicast DNS (UDP port 5353 on the local network). The advertisement contains the computer's device ID, display name, system (for example `macos` and "macOS"), Pocket Dev's port and Wi-Fi address, and how many other computers are in its network. It contains no key, code or secret.
+
+Being discovered grants nothing. Discovery only lists computers. A connection still needs the other owner's **Accept**, the same code on both screens, and both **Codes match** answers.
+
+To stop advertising, turn off **Discoverable on local network** on the **Nearby** tab, or run `pocket-dev config set discoverable false`. Other computers drop this computer from their lists at once. This computer can still see the others. A computer whose Wi-Fi access is off never advertises.
+
+### How the request is protected
+
+- Every message between the two computers is signed with the sender's device key. The code is computed from both public keys and both random nonces, so a computer in the middle that substitutes a key produces different codes on the two screens. The requesting computer commits to its nonce before it sees the other nonce, so neither side can choose a nonce that steers the code.
+- When both owners confirm, the host side creates a single-use invitation that is bound to the other computer's public key. The joining computer must sign with that key when it presents the invitation. An invitation overheard on the local network does not work for any other computer, and a refused attempt does not use it up.
+- The join itself uses the same steps as an invitation link.
+
+macOS 15 and later ask for **Local Network** permission the first time Pocket Dev uses multicast DNS. Windows Firewall rules for Node.js must allow UDP 5353 for discovery. When discovery cannot start, the **Nearby** tab shows "No nearby computers found" and invitation links still work.
+
 ## Rooms
 
 A room connects computers. Phones are logged-in devices and never join a room. **Connected computers** shows the current state: **Not in a room**, **You host this room** or **You joined this room**.

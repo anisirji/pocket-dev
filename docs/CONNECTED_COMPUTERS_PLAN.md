@@ -69,10 +69,14 @@ These choices shape every phase. Each one is recorded here so a later phase does
 
 ### Phase 5. Nearby discovery
 
-- [ ] mDNS advertise and browse in the backend, with a list API the phone uses through its own computer.
-- [ ] Connect request (03), incoming request with Accept and Decline (04), verification code on both sides (05), then the phase 3 handshake.
-- [ ] Empty state (36). The "Discoverable on local network" switch on the main page turns advertising off.
-- [ ] Unit: two servers on loopback with mDNS on find each other; a declined request leaves no grant; a mismatched code never joins.
+- [x] mDNS advertise and browse in the backend, with a list API the phone uses through its own computer.
+  Evidence: `src/network/nearby.js`, `GET /api/nearby`; `test/nearby.test.mjs` and `check-nearby` pass (4 December 2026).
+- [x] Connect request (03), incoming request with Accept and Decline (04), verification code on both sides (05), then the phase 3 handshake.
+  Evidence: `src/auth/nearby-requests.js`; `check-nearby` walks 03 to 05 and the join on two servers.
+- [x] Empty state (36). The "Discoverable on local network" switch on the main page turns advertising off.
+  Evidence: `check-nearby` "36 empty state and its actions"; `discoverable` config key.
+- [x] Unit: two servers on loopback with mDNS on find each other; a declined request leaves no grant; a mismatched code never joins.
+  Evidence: `test/nearby.test.mjs`; full `npm test` 1060 passed, 0 failed. macOS 15 Local Network prompt and Windows UDP 5353 remain unverified on real devices (phase 8).
 
 ### Phase 6. Routes, status and reconnection
 

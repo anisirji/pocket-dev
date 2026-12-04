@@ -316,6 +316,7 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
     const rest = state.computers.filter((m) => !mine.includes(m));
     const nodes = [...heading('My computers'), group(...mine.map(computerRow))];
     if (rest.length) nodes.push(...heading('Other computers'), group(...rest.map(computerRow)));
+    nodes.push(actions(...inviteActions()));
     if (others().some((m) => !m.computerAccess && state.migration?.legacyDeviceIds?.includes(m.deviceId))) nodes.push(note('Computers connected before this update need to be marked again.'));
     return nodes;
   }
