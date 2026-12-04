@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startServer, pause, until, REPO } from '../helpers/server.mjs';
+import { fileURLToPath } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const cleanups = [], t = { after: (fn) => cleanups.push(fn) };
-const fake = new URL('../helpers/fake-claude.mjs', import.meta.url).pathname;
+const fake = fileURLToPath(new URL('../helpers/fake-claude.mjs', import.meta.url));
 const dir = process.env.SCREENSHOT_DIR;
 if (dir) fs.mkdirSync(dir, { recursive: true });
 // The light theme is the one Workspace applies to the pages it embeds: data-theme plus its tokens on the root element.
@@ -48,9 +49,12 @@ async function openPage(base, cookie) {
 async function openComputers(page) {
   await page.locator('#settingsBtn').click();
   await page.locator('[data-category="computers"]').click();
+  await connectedTab(page);
   await page.locator('.cc-computer').first().waitFor();
 }
 const cc = (page) => page.locator('.cc');
+// The main page opens on Nearby; the computer lists are on the Connected tab, which stays chosen while the page lives.
+const connectedTab = async (page) => { const tab = page.getByRole('tab', { name: /^Connected \(/ }); if (await tab.getAttribute('aria-selected') !== 'true') await tab.click(); };
 const tap = (page, name) => cc(page).getByRole('button', { name, exact: true }).click();
 const rowOf = (page, name) => page.locator('.cc-computer').filter({ has: page.locator('.cc-row-label', { hasText: new RegExp(`^${name}$`) }) });
 const dialog = (page) => page.locator('dialog.cc-confirm');
@@ -116,7 +120,7 @@ try {
   const about = cc(page).getByRole('button', { name: 'About Full access', exact: true });
   assert.equal(await about.getAttribute('aria-expanded'), 'false');
   await about.focus(); await page.keyboard.press('Enter');
-  assert.equal(await about.getAttribute('aria-expanded'), 'true', 'the info button opens by keyboard');
+  await until(async () => await about.getAttribute('aria-expanded') === 'true').catch(() => assert.fail('the info button opens by keyboard'));
   assert.equal(await page.locator(`#${await about.getAttribute('aria-controls')}`).isVisible(), true);
   await capture(page, '04-my-computer');
   await about.click(); assert.equal(await about.getAttribute('aria-expanded'), 'false', 'and closes by tap');
@@ -266,6 +270,7 @@ try {
   await admin.goto(`${b.admin}#devices`);
   const opener = admin.getByRole('button', { name: 'Connect or manage computers' });
   await opener.click();
+  await connectedTab(admin);
   await admin.locator('.cc-computer').first().waitFor();
   await tap(admin, 'More'); await cc(admin).getByRole('button', { name: 'Change display name' }).click();
   const adminName = cc(admin).getByRole('textbox', { name: 'Display name' });

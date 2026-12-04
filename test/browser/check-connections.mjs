@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
 import { startServer, pause, until } from '../helpers/server.mjs';
+import { fileURLToPath } from 'node:url';
+// The main page opens on Nearby; the computer lists are on the Connected tab, which stays chosen while the page lives.
+const connectedTab = async (page) => { const tab = page.getByRole('tab', { name: /^Connected \(/ }); if (await tab.getAttribute('aria-selected') !== 'true') await tab.click(); };
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const cleanups = [], t = { after: (fn) => cleanups.push(fn) };
-const fake = new URL('../helpers/fake-claude.mjs', import.meta.url).pathname;
-const fakeAgy = new URL('../helpers/fake-agy.mjs', import.meta.url).pathname;
+const fake = fileURLToPath(new URL('../helpers/fake-claude.mjs', import.meta.url));
+const fakeAgy = fileURLToPath(new URL('../helpers/fake-agy.mjs', import.meta.url));
 let browser;
 try {
   const a = await startServer(t, { env: { POCKET_DEV_CLAUDE: fake, POCKET_DEV_ROOM_PING_MS: '200' } });
@@ -41,6 +44,7 @@ try {
     assert.ok(await page.locator('.st-form').isVisible());
     await page.getByRole('button', { name: 'Back to settings' }).click();
     await page.getByRole('button', { name: /Connected computers/ }).click();
+    await connectedTab(page);
     await page.locator('.cc-computer').first().waitFor();
     assert.equal(await page.locator('.cc-computer').count(), 2);
     assert.match(await page.locator('.st-category[data-category="computers"] small').textContent(), /^2 computers ·/);
@@ -180,6 +184,7 @@ try {
   page.on('request', (request) => { if (new URL(request.url()).pathname === '/api/connections') reads.push(Date.now()); });
   await page.goto(b.base);
   await page.locator('#settingsBtn').click(); await page.locator('[data-category="computers"]').click();
+  await connectedTab(page);
   await page.locator('.cc-group').first().getByText(/ · Full access$/).waitFor();
   assert.ok(reads.length > 0, 'the computer list is read from the computer in hand even when another computer is selected');
   await page.setViewportSize({ width: 390, height: 844 });

@@ -57,10 +57,13 @@ async function phone(s, options) {
   await page.goto(s.base);
   await page.locator('#settingsBtn').click();
   await page.locator('[data-category="computers"]').click();
+  await connectedTab(page);
   await page.locator('.cc-computer').first().waitFor();
   return page;
 }
 const cc = (page) => page.locator('.cc');
+// The main page opens on Nearby; the computer lists are on the Connected tab, which stays chosen while the page lives.
+const connectedTab = async (page) => { const tab = page.getByRole('tab', { name: /^Connected \(/ }); if (await tab.getAttribute('aria-selected') !== 'true') await tab.click(); };
 const tap = (page, name) => cc(page).getByRole('button', { name, exact: true }).click();
 const heading = (page, text) => cc(page).locator('.cc-title').filter({ hasText: new RegExp(`^${text}$`) }).waitFor();
 const back = (page) => page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -248,6 +251,7 @@ try {
   assert.equal((await summary(c)).room.hostId, aId);
   console.log('PASS Admin #join= opens Join computer and joins');
 
+  await connectedTab(admin);
   await tap(admin, 'Invite a computer');
   await cc(admin).locator('#cc-route-quick').check(); await tap(admin, 'Create invite');
   await heading(admin, 'Enable Quick Link');

@@ -4,10 +4,13 @@ import { startServer, until } from '../helpers/server.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const cleanup = [], t = { after: (fn) => cleanup.push(fn) };
 let browser;
+// The main page opens on Nearby; the computer lists are on the Connected tab, which stays chosen while the page lives.
+const connectedTab = async (page) => { const tab = page.getByRole('tab', { name: /^Connected \(/ }); if (await tab.getAttribute('aria-selected') !== 'true') await tab.click(); };
 async function openPhone(page, base) {
   await page.goto(base);
   await page.locator('#settingsBtn').click();
   await page.locator('.st-category[data-category="computers"]').click();
+  await connectedTab(page);
   await page.getByRole('button', { name: 'Join using an invite', exact: true }).click();
 }
 async function noOverflow(page) {
@@ -27,6 +30,7 @@ try {
     for (const page of [host, guest]) page.on('pageerror', (e) => errors.push(e.message));
     await host.goto(`${a.admin}#devices`);
     await host.getByRole('button', { name: 'Connect or manage computers' }).click();
+    await connectedTab(host);
     await host.getByRole('button', { name: 'Invite a computer', exact: true }).click();
     await host.getByRole('button', { name: 'Create invite', exact: true }).click();
     const link = await host.getByRole('textbox', { name: 'Invitation link' }).inputValue();

@@ -1,9 +1,10 @@
 // Native-style Settings navigation against isolated real servers. No personal devices or credentials are used.
 import assert from 'node:assert/strict';
 import { startServer, pause, until } from '../helpers/server.mjs';
+import { fileURLToPath } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const cleanups = [], t = { after: (fn) => cleanups.push(fn) };
-const fake = new URL('../helpers/fake-claude.mjs', import.meta.url).pathname;
+const fake = fileURLToPath(new URL('../helpers/fake-claude.mjs', import.meta.url));
 let browser;
 try {
   const server = await startServer(t, { env: { POCKET_DEV_CLAUDE: fake } });

@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, until } from './helpers/server.mjs';
+import { fileURLToPath } from 'node:url';
 
-const fake = new URL('./helpers/fake-claude.mjs', import.meta.url).pathname;
+const fake = fileURLToPath(new URL('./helpers/fake-claude.mjs', import.meta.url));
 async function device(t) {
   const s = await startServer(t, { env: { POCKET_DEV_CLAUDE: fake, POCKET_DEV_ROOM_PING_MS: '200' } });
   const { cookie } = await s.login();

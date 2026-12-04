@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createPlatform } from '../src/core/platform.js';
 import { startServer, until, HOSTNAME, TOKEN } from './helpers/server.mjs';
+import { fileURLToPath } from 'node:url';
 
 const PASSWORD = 'fixture pass\'word';
 // A phone on Wi-Fi: a request that is not from this Mac itself and not through the tunnel (no TLS on either hop).
@@ -17,7 +18,7 @@ async function fixture(t, { network, token } = {}) {
   const file = path.join(root, 'power.json');
   const update = (patch) => fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file)), ...patch }));
   fs.writeFileSync(file, JSON.stringify({ disabled: false, closed: false, password: PASSWORD }));
-  const stub = new URL('./helpers/fake-power.mjs', import.meta.url).pathname;
+  const stub = fileURLToPath(new URL('./helpers/fake-power.mjs', import.meta.url));
   const server = await startServer(t, { network, token, env: { POCKET_DEV_PLATFORM: 'darwin', POCKET_DEV_POWER_FIXTURE: file,
     POCKET_DEV_PMSET: stub, POCKET_DEV_IOREG: stub, POCKET_DEV_OSASCRIPT: stub, POCKET_DEV_UPDATE_CHECK: stub,
     POCKET_DEV_SUDO: stub, POCKET_DEV_SCUTIL: stub, USER: 'fixture-user', POCKET_DEV_SHUTDOWN_BLOCKED_MS: '150' } });

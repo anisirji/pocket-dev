@@ -4,11 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { once } from 'node:events';
 import { startServer } from '../helpers/server.mjs';
+import { fileURLToPath } from 'node:url';
 const [baseline, candidate] = process.argv.slice(2);
 assert.ok(baseline && candidate, 'Pass baseline and installed candidate directories.');
 const cleanups = [], t = { after: (fn) => cleanups.push(fn) };
 try {
-  const env = { POCKET_DEV_AGY: new URL('../helpers/fake-agy.mjs', import.meta.url).pathname };
+  const env = { POCKET_DEV_AGY: fileURLToPath(new URL('../helpers/fake-agy.mjs', import.meta.url)) };
   const old = await startServer(t, { repo: baseline, env }), login = await old.login();
   const project = path.join(old.home, 'project'); fs.mkdirSync(project);
   fs.writeFileSync(path.join(project, 'keep.txt'), 'UPGRADE_FIXTURE_DATA\n');

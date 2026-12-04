@@ -9,8 +9,9 @@ import path from 'node:path';
 import { startServer, until } from './helpers/server.mjs';
 import { isolatedEnv } from './isolated-env.mjs';
 import { readInstalledVersion } from '../src/setup/update.js';
+import { fileURLToPath } from 'node:url';
 
-const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // A stand-in for the npm registry that counts how often it is asked and what it is sent.
 async function registry(t, version = '9.9.9') {

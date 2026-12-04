@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startServer, pause, until, REPO } from '../helpers/server.mjs';
+import { fileURLToPath } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const cleanups = [], t = { after: (fn) => cleanups.push(fn) };
-const fake = new URL('../helpers/fake-claude.mjs', import.meta.url).pathname;
+const fake = fileURLToPath(new URL('../helpers/fake-claude.mjs', import.meta.url));
 const dir = process.env.SCREENSHOT_DIR;
 if (dir) fs.mkdirSync(dir, { recursive: true });
 const lightTokens = /:root\[data-theme=light\]\s*{([^}]*)}/.exec(fs.readFileSync(path.join(REPO, 'public/workspace.css'), 'utf8'))[1]
@@ -36,6 +37,8 @@ async function capture(page, name) {
   }
   await setMode(page, MODES[0]);
 }
+// The main page opens on Nearby; the computer lists are on the Connected tab, which stays chosen while the page lives.
+const connectedTab = async (page) => { const tab = page.getByRole('tab', { name: /^Connected \(/ }); if (await tab.getAttribute('aria-selected') !== 'true') await tab.click(); };
 async function openPage(base, cookie) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const [name, value] = cookie.split('='); await context.addCookies([{ name, value, url: base }]);
@@ -45,6 +48,7 @@ async function openPage(base, cookie) {
   await page.goto(base);
   await page.locator('#settingsBtn').click();
   await page.locator('[data-category="computers"]').click();
+  await connectedTab(page);
   await page.locator('.cc-computer').first().waitFor();
   return page;
 }

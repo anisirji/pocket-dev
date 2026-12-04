@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { startServer, until } from '../helpers/server.mjs';
+import { fileURLToPath } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const PASSWORD = 'fixture password';
@@ -20,7 +21,7 @@ try {
   const fixture = () => JSON.parse(fs.readFileSync(file, 'utf8'));
   const log = () => (fs.existsSync(`${file}.log`) ? fs.readFileSync(`${file}.log`, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : []);
   fs.writeFileSync(file, JSON.stringify({ disabled: false, closed: false, password: PASSWORD }));
-  const stub = new URL('../helpers/fake-power.mjs', import.meta.url).pathname;
+  const stub = fileURLToPath(new URL('../helpers/fake-power.mjs', import.meta.url));
   const server = await startServer({ after: (fn) => cleanups.unshift(fn) }, { env: { POCKET_DEV_PLATFORM: 'darwin', POCKET_DEV_POWER_FIXTURE: file,
     POCKET_DEV_PMSET: stub, POCKET_DEV_IOREG: stub, POCKET_DEV_OSASCRIPT: stub, POCKET_DEV_UPDATE_CHECK: stub, POCKET_DEV_SUDO: stub,
     POCKET_DEV_SCUTIL: stub, USER: 'fixture-user', POCKET_DEV_SHUTDOWN_BLOCKED_MS: '60000' } });
