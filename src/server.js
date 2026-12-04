@@ -600,11 +600,16 @@ function forwardError(err, port, host) {
 }
 
 const IP_POLL_MS = Number(process.env.POCKET_DEV_IP_POLL_MS) || 10_000;
+// The room record follows this computer's addresses: a new Wi-Fi address, or a Quick Link or domain link that came up, went down or
+// got a new URL. Once at start too, for a computer that restarted on another network. Nothing here turns a link on.
 function watchLanIp() {
-  let current = lanIp();
+  let current = lanIp(), remote = urls().remote;
+  room.addressesChanged();
   setInterval(() => {
-    const ip = lanIp();
+    const ip = lanIp(), link = urls().remote;
+    if (link !== remote) { remote = link; room.addressesChanged(); }
     if (ip === current) return;
+    room.addressesChanged();
     console.log(`LAN address changed from ${current ?? 'none'} to ${ip ?? 'none'}.${ip ? ` Pocket Dev is now at http://${ip}:${PORT}` : ' Port forwards wait for a network.'}`);
     current = ip;
     for (const [port, fwd] of forwards) moveForward(fwd, port, ip);

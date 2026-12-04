@@ -129,7 +129,9 @@ export function createConnections({ room, profile = { current: () => ({ name: os
       routes: routes(), nearby: nearby(),
       computers: (members().length ? members() : [{ deviceId: room.deviceId(), ...profile.current(), status: 'online', addresses: [] }]).map((m) => {
       const self = m.deviceId === room.deviceId(), local = grant(m.deviceId), trust = self ? 'mine' : trustOf(m.deviceId);
-      return { deviceId: m.deviceId, name: m.name, device: m.device || null, self, online: m.status === 'online', transport: m.addresses?.some((a) => a.startsWith('https:')) ? 'internet' : 'wifi',
+      let route = null;
+      try { route = self ? null : room.routeStatus?.(m.deviceId).current?.kind ?? null; } catch { /* no route to it yet */ }
+      return { deviceId: m.deviceId, name: m.name, device: m.device || null, self, online: m.status === 'online', transport: m.addresses?.some((a) => a.startsWith('https:')) ? 'internet' : 'wifi', route,
         trust, connectionType: trust === 'mine' ? 'personal' : 'external', terminal: !self && terminal(m.deviceId),
         computerAccess: local.computerAccess, disconnected: data.grants[m.deviceId]?.disconnected === true,
         pairedAt: self ? null : pairedAt(m.deviceId), canOpen: trust === 'mine',
@@ -231,6 +233,10 @@ export function createConnections({ room, profile = { current: () => ({ name: os
         } else if (!body.enabled) data.sharingDefaults[action] = false;
         data.providers[action] = body.enabled; changed();
         return sendJson(res, 200, { enabled: body.enabled, sharingAll: data.sharingDefaults[action] === true });
+      }
+      // Connection status (34, 35): GET reads the last tries, POST tests every route from this computer (Test connection, Retry now).
+      if (action === 'routes' && member(id) && (req.method === 'GET' || req.method === 'POST')) {
+        return sendJson(res, 200, req.method === 'GET' ? room.routeStatus(id) : await room.testRoutes(id));
       }
       if (req.method === 'POST' && action === 'reconnect' && member(id)) {
         data.grants[id] = { ...none(), publicKey: data.grants[id]?.publicKey || member(id).publicKey }; changed();

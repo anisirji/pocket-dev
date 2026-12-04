@@ -13,9 +13,10 @@ export async function peerJson(room, deviceId, pathname, { method = 'GET', body,
         ...(body && { body: JSON.stringify(body) }),
       });
       const result = await response.json();
+      room.routeResult?.(route, address, true);
       if (!response.ok) throw Object.assign(new Error(result.error || 'The computer refused the request.'), { status: response.status });
       return result;
-    } catch (err) { last = err; if (err.status) throw err; }
+    } catch (err) { last = err; if (err.status) throw err; room.routeResult?.(route, address, false); }
   }
   throw last || new Error('The computer is offline.');
 }

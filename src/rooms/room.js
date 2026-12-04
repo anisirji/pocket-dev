@@ -43,6 +43,12 @@ export function reachableAddresses({ req, urls = {}, allowLoopback = loopbackAll
   return [...new Set(list)].filter((a) => allowLoopback || !loopbackIn(a));
 }
 
+// Which way an address reaches a computer: its local network, Quick Link (a trycloudflare.com address) or a custom domain.
+export function routeKind(address) {
+  try { const url = new URL(address); return url.protocol !== 'https:' ? 'lan' : url.hostname.endsWith('.trycloudflare.com') ? 'quick' : 'domain'; } catch { return null; }
+}
+const localFirst = (list) => [...list].sort((a, b) => (routeKind(a) !== 'lan') - (routeKind(b) !== 'lan'));
+
 // A room is a permanent group of devices with one host. Every device stores room.json in its own state folder.
 // Control flows host to member only: the host keeps one secret per member (hostSecret) and presents it when it tells
 // a member something. A member keeps only the secret the host minted for it at join (memberSecret), which lets it
@@ -56,7 +62,9 @@ function memoryProfile() {
 // A name given while pairing is the person's display name, so the name the room syncs agrees with it.
 const nameFrom = (body, profile) => { const name = text(body.name, 40); if (name) profile.setName(name); return profile.current(); };
 
+// `settleMs`: how long this computer's own addresses must stay put before the network hears of them, so a flapping network sends one update.
 export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), profile = memoryProfile(), fetchImpl = fetch, now = Date.now, intervalMs = 30_000, allowLoopback = loopbackAllowed,
+  settleMs = Number(process.env.POCKET_DEV_ADDRESS_SETTLE_MS) || 5000,
   every = (fn, ms) => { const timer = setInterval(fn, ms); timer.unref?.(); return () => clearInterval(timer); } }) {
   fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   const file = path.join(stateDir, 'room.json');
@@ -84,6 +92,21 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
   const unreachable = new Set();
   // A peer that has not answered for two intervals (plus a little slack for a slow answer) counts as offline.
   const offlineAfter = () => 2 * intervalMs + Math.min(intervalMs, PEER_TIMEOUT_MS);
+  // Routes. `worked` is the address that last answered, per computer this one talks to directly (the host, or on the host each
+  // member); calls try it first. The ping timer tries the local network first again, so a LAN that comes back takes over
+  // within one interval. `tries` is what each address did last, for the Connection screen only.
+  const worked = new Map(), tries = new Map();
+  let addressDue = false, addressFailed = false, settling = null;
+  // An address list with no computer behind it yet (a join) keeps the order it was given in.
+  function ordered(peer, fresh = false) {
+    const list = peer.deviceId ? localFirst(peer.addresses || []) : peer.addresses || [], last = !fresh && peer.deviceId && worked.get(peer.deviceId);
+    return last && list.includes(last) ? [last, ...list.filter((a) => a !== last)] : list;
+  }
+  function noteTry(peerId, address, ok) {
+    tries.set(address, { ok, at: now() });
+    if (ok && peerId) worked.set(peerId, address);
+    else if (peerId && worked.get(peerId) === address) worked.delete(peerId);
+  }
 
   function persist() {
     fs.writeFileSync(`${file}.tmp`, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 });
@@ -137,14 +160,19 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
     return clean;
   }
 
-  async function send(member, route, body) {
+  // `fresh` ignores the remembered address and tries the local network first.
+  async function send(member, route, body, { fresh = false } = {}) {
     let last;
-    for (const address of member.addresses) {
+    for (const address of ordered(member, fresh)) {
       try {
         const res = await fetchImpl(`${address}/api/room/${route}`, { method: 'POST', signal: AbortSignal.timeout(PEER_TIMEOUT_MS),
           headers: { 'content-type': 'application/json', 'x-pocket-dev': '1' }, body: JSON.stringify(body) });
-        return { status: res.status, body: await res.json().catch(() => ({})) };
-      } catch (err) { last = err; }
+        const answer = await res.json().catch(() => null);
+        // A gateway answering for a computer that is not there (a stopped tunnel) is no answer from the computer.
+        if (!answer && res.status >= 500) throw new Error(`No answer from ${address} (${res.status}).`);
+        noteTry(member.deviceId, address, true);
+        return { status: res.status, body: answer ?? {} };
+      } catch (err) { last = err; noteTry(member.deviceId, address, false); }
     }
     return { status: 0, body: { error: last?.message || 'unreachable' } };
   }
@@ -173,7 +201,8 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
     for (const item of items) {
       if (item.body.type === 'members' && data.room && isHost()) Object.assign(item.body, { hostId: data.room.hostId, members: publicMembers(), revoked: data.room.revoked });
     }
-    const results = await Promise.all(items.map((item) => send(item, 'notify', item.body)));
+    // A member's addresses may have moved since the message was queued.
+    const results = await Promise.all(items.map((item) => send(data.room?.members.find((m) => m.deviceId === item.deviceId) ?? item, 'notify', item.body)));
     const pending = items.filter((_, i) => !arrived(results[i]));
     // Items queued while we were sending stay.
     data.outbox = data.outbox.filter((i) => pending.includes(i) || (!items.includes(i) && !moot(i)));
@@ -446,7 +475,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
   // how a member that missed an announcement catches up. A host that says this device was removed ends its access here too.
   async function pingPeer(peer) {
     const host = isHost(), roomId = data.room.id;
-    const r = await send(peer, 'ping', { roomId, from: data.deviceId, secret: host ? peer.hostSecret : data.room.memberSecret, publicKey: data.identity.publicKey, ...(!host && profile.current()) });
+    const r = await send(peer, 'ping', { roomId, from: data.deviceId, secret: host ? peer.hostSecret : data.room.memberSecret, publicKey: data.identity.publicKey, ...(!host && profile.current()) }, { fresh: true });
     // A reply can arrive after a handover or a leave. Only the current host's answer may change this member's room.
     const fromMyHost = !host && data.room?.id === roomId && !isHost() && data.room.hostId === peer.deviceId;
     if (!data.room) return r;
@@ -476,6 +505,7 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
     try {
       await flush();
       if (!data.room) return;
+      if (addressDue && !settling) await refreshAddresses().catch(() => {});
       if (isHost() && applyProfile(me(), profile.current())) { persist(); announce(); changed(); }
       const peers = isHost() ? data.room.members.filter((m) => m.deviceId !== data.deviceId) : [hostName()];
       await Promise.all(peers.map((m) => pingPeer(m).catch(() => {})));
@@ -607,9 +637,54 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
     if (!target) fail(404, 'No such device in the room.');
     if (target.deviceId === data.deviceId) fail(400, 'That is this device.');
     const base = { roomId: data.room.id, sender: data.deviceId, deviceId: target.deviceId, name: target.name };
-    if (isHost()) return target.hostSecret ? { ...base, addresses: target.addresses, secret: target.hostSecret, relayTo: null } : fail(409, 'This device has no secret for that member.');
+    if (isHost()) return target.hostSecret ? { ...base, addresses: ordered(target), secret: target.hostSecret, relayTo: null } : fail(409, 'This device has no secret for that member.');
     const host = hostName();
-    return { ...base, addresses: host.addresses, secret: data.room.memberSecret, relayTo: target === host ? null : target.deviceId, ...(target !== host && { via: host.name }) };
+    return { ...base, addresses: ordered(host), secret: data.room.memberSecret, relayTo: target === host ? null : target.deviceId, ...(target !== host && { via: host.name }) };
+  }
+
+  // A caller that used a route (peer-client, forward) says how an address did, so the next call starts with the one that answered.
+  function routeResult(r, address, ok) { noteTry(r.relayTo ? data.room?.hostId : r.deviceId, address, ok); }
+  // The computer whose addresses carry the calls to `targetId`: the target itself, or the host relaying to it.
+  const peerFor = (r) => data.room.members.find((m) => m.deviceId === (r.relayTo ? data.room.hostId : r.deviceId));
+  // Connection status (34 and 35): the route in use and each route's state from the last tries. No secrets, nothing turned on.
+  // A route is 'off' when the computer has no address of that kind, 'ok' when one answered last, 'down' when all failed.
+  function routeStatus(targetId) {
+    const r = route(targetId), target = data.room.members.find((m) => m.deviceId === targetId);
+    const online = statusOf(target) === 'online', last = worked.get(peerFor(r).deviceId);
+    const routes = Object.fromEntries(['lan', 'quick', 'domain'].map((kind) => {
+      const results = r.addresses.filter((a) => routeKind(a) === kind).map((a) => tries.get(a));
+      return [kind, !results.length ? 'off' : results.some((t) => t?.ok) ? 'ok' : results.every((t) => t) ? 'down' : 'unknown'];
+    }));
+    return { deviceId: targetId, name: target.name, online, via: r.via ?? null, routes,
+      current: online && last && r.addresses.includes(last) ? { kind: routeKind(last), address: last } : null };
+  }
+  // Test connection and Retry now: this computer tries every address itself, then pings the way the timer does, so a route that
+  // works brings the computer back at once. Only addresses already in the record are tried; nothing is started.
+  async function testRoutes(targetId) {
+    const peer = peerFor(route(targetId));
+    const body = { roomId: data.room.id, from: data.deviceId, secret: isHost() ? peer.hostSecret : data.room.memberSecret };
+    const results = await Promise.all(peer.addresses.map((address) => send({ addresses: [address] }, 'ping', body)));
+    if (results.some((r) => r.status === 200)) await pingPeer(peer);
+    else unreachable.add(peer.deviceId);
+    return data.room?.members.some((m) => m.deviceId === targetId) ? routeStatus(targetId) : fail(404, 'No such device in the room.');
+  }
+
+  // This computer's own addresses moved: a new Wi-Fi address, a Quick Link with a new URL, a link that came up or went down. The
+  // member record follows through setAddress once the network has settled. A host that cannot be reached is tried again on the timer.
+  function addressesChanged() {
+    addressDue = true;
+    clearTimeout(settling);
+    settling = setTimeout(() => { settling = null; refreshAddresses().catch(() => {}); }, settleMs);
+    settling.unref?.();
+  }
+  async function refreshAddresses() {
+    if (!data.room || !addressDue) return;
+    const list = myAddresses();
+    // No reachable address at all (Wi-Fi off, no link) keeps the last one: there is nothing better to tell.
+    if (list.length && (addressFailed || list.join() !== me().addresses.join())) {
+      try { await setAddress({ addresses: list }); addressFailed = false; } catch (err) { addressFailed = true; throw err; }
+    }
+    addressDue = false;
   }
 
   // For the machine switcher: every device, whether it answers, and the rank this device's user has there.
@@ -666,12 +741,12 @@ export function createRoom({ stateDir = STATE_DIR, config, urls = () => ({}), pr
     await pingPeer(hostName());
   }
 
-  return { handleApi, view, tick, refreshProfile, members: () => data.room ? publicMembers() : [], publicKey: () => data.identity.publicKey,
+  return { handleApi, view, tick, refreshProfile, addressesChanged, routeStatus, testRoutes, routeResult, members: () => data.room ? publicMembers() : [], publicKey: () => data.identity.publicKey,
     signMessage: (message) => crypto.sign(null, Buffer.from(message), data.identity.privateKey).toString('base64'),
     verifyMessage: (id, message, signature) => { try { return typeof signature === 'string' && crypto.verify(null, Buffer.from(message), keyResolver?.(id) || data.room?.members.find((m) => m.deviceId === id)?.publicKey, Buffer.from(signature, 'base64')); } catch { return false; } },
     create, invite, inviteLink, cancelInvite, join, leave, end, kick, handover, devices, signRequest, legacyMembers, setLocalAccess,
     setAccessResolver: (resolve, keys) => { accessResolver = resolve; keyResolver = keys; },
     onPair: (fn) => pairHandlers.push(fn),
- isTrustedAdmin: (deviceId) => trustedAdmins().includes(deviceId), close: stopTimer, deviceId: () => data.deviceId, authPeerRequest, route, onDrop: (fn) => dropHandlers.push(fn),
+ isTrustedAdmin: (deviceId) => trustedAdmins().includes(deviceId), close: () => { stopTimer(); clearTimeout(settling); }, deviceId: () => data.deviceId, authPeerRequest, route, onDrop: (fn) => dropHandlers.push(fn),
     onChange: (fn) => changeHandlers.push(fn), snapshot: () => data.room && { id: data.room.id, hostId: data.room.hostId, ids: data.room.members.map((m) => m.deviceId) } };
 }

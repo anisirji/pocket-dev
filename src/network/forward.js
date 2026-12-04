@@ -74,8 +74,9 @@ export function createForward({ room, auth, collaborators, sendJson, canConnect 
     const known = good.get(r.deviceId);
     if (known && Date.now() - known.at < CACHE_MS && r.addresses.includes(known.url.origin)) return known.url;
     for (const address of r.addresses) {
-      const url = new URL(address);
-      if (await probe(url)) { good.set(r.deviceId, { url, at: Date.now() }); return url; }
+      const url = new URL(address), ok = await probe(url);
+      room.routeResult?.(r, address, ok);
+      if (ok) { good.set(r.deviceId, { url, at: Date.now() }); return url; }
     }
     good.delete(r.deviceId);
     return null;
