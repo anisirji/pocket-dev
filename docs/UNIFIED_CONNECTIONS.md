@@ -115,7 +115,7 @@ A restricted computer stays connected but cannot open this one. Its details have
 
 ### AI terminal access
 
-**AI terminal access** decides whether shared AI from that computer may run commands on this one. Turning it on asks first ("Allow AI terminal access?" → **Allow with approval**), every time.
+**AI terminal access** decides whether shared AI from that computer may run commands on this one. Commands only ever run on the computer that uses the AI. The computer that shares its AI is never reached by them: for someone else's computer, the shared AI has no terminal or files there. Turning it on asks first ("Allow AI terminal access?" → **Allow with approval**), every time.
 
 - Off: the shared AI gets no command tool at all. It keeps its file tools.
 - On: every command needs your approval in the chat, even in Bypass. Commands run in the chat's project folder as your user account, with your environment and network access, and can change files outside the project.

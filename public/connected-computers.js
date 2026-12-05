@@ -545,7 +545,7 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
         await api('DELETE', `/api/connections/${id}`); await refresh(); current();
       }), 'st-btn st-danger')));
   }
-  // 29: what a mutually trusted computer can do now. The provider's own tools inside a session come later (Phase 7).
+  // 29: what a mutually trusted computer can do now, including a shared AI's own tools on the computer that provides it.
   function mineDetails(item) {
     const ai = item.receiving.map((type) => names[type]);
     body.append(...heading('Full access', info('Full access', 'You can open this computer from here and use it as if you were sitting at it. The same holds the other way.')),

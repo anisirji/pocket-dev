@@ -8,6 +8,7 @@ import { findCloudflared, readNetwork, networkError } from '../network/network.j
 import { greetingText, boxParts, firstName } from './greeting.js';
 import { COPY } from '../../public/greeting-copy.js';
 import { createUpdater, latestVersionStep } from './update.js';
+import { cleanName, NAME_MAX } from '../core/profile.js';
 
 // `pocket-dev setup`: one guided pass that takes a computer from nothing to a working, logged-in Pocket Dev.
 // Detection and the plan for each tool are pure functions of a context (platform, a command runner, a lookup), so
@@ -41,7 +42,7 @@ export const TOOLS = [
   { id: 'gh', title: 'GitHub CLI', level: 'optional', bin: 'gh', optIn: true, status: ['auth', 'status'], login: ['auth', 'login'], why: 'Pull requests in Git.' },
   { id: 'cloudflared', title: 'cloudflared', level: 'optional', bin: 'cloudflared', env: 'POCKET_DEV_CLOUDFLARED', why: 'The internet link (Cloudflare tunnel).' },
 ];
-export const STEP_IDS = [...TOOLS.map((t) => t.id), 'terminals', 'password', 'network', 'always-on', 'pin', 'finish'];
+export const STEP_IDS = [...TOOLS.map((t) => t.id), 'terminals', 'name', 'password', 'network', 'always-on', 'pin', 'finish'];
 const toolById = (id) => TOOLS.find((t) => t.id === id);
 
 const NAMES = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' };
@@ -376,6 +377,25 @@ async function toolStep(ctx, opts, tool, facts) {
 
 const KNOWN_CONFIG = (ctx) => (ctx.readConfig ? ctx.readConfig() : {});
 
+// The name other computers see. Asked once: a name that is already saved is changed in Connected computers.
+async function nameStep(ctx, opts) {
+  ctx.out('Your name');
+  const saved = cleanName(KNOWN_CONFIG(ctx).displayName);
+  if (saved) { ctx.out(`  Other computers see you as ${saved}. Change it in Connected computers.`); return; }
+  const suggested = firstName(ctx.username) || '';
+  if (opts.dry) { ctx.out('  Would ask for the name other computers see.'); return; }
+  if (opts.yes || !ctx.text) { ctx.out('  Pocket Dev asks for it the first time you open it.'); return; }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const name = cleanName((await ctx.text(`  Name other computers see${suggested ? ` [${suggested}]` : ''}: `)).trim() || suggested);
+    if (!name) { ctx.out(`  Give a name of 1 to ${NAME_MAX} characters.`); continue; }
+    await ctx.writeName(name);
+    ctx.log('display name saved');
+    ctx.out(`  Saved. Other computers see you as ${name}.`);
+    return;
+  }
+  ctx.out('  No name was saved. Pocket Dev asks for it the first time you open it.');
+}
+
 async function passwordStep(ctx, opts) {
   ctx.out('Password');
   if (ctx.env.POCKET_DEV_PASSWORD) { ctx.out('  The password comes from POCKET_DEV_PASSWORD on this computer; setup leaves it alone.'); return; }
@@ -700,6 +720,7 @@ export async function runSetup(args, ctx, { fromStart = false } = {}) {
       if (d.justInstalled) installedSome = true;
       if (id === 'cloudflared') cloudflaredReady = d.installed;
     } else if (id === 'terminals') await terminalsStep(ctx, opts);
+    else if (id === 'name') await nameStep(ctx, opts);
     else if (id === 'password') await passwordStep(ctx, opts);
     else if (id === 'network') {
       cloudflaredReady ??= !!ctx.find(toolById('cloudflared'));
@@ -739,6 +760,12 @@ function secretPrompt(question) {
   });
 }
 
+async function textPrompt(question) {
+  const { createInterface } = await import('node:readline/promises');
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try { return await rl.question(question); } finally { rl.close(); }
+}
+
 async function askPrompt(question, def) {
   const { createInterface } = await import('node:readline/promises');
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -760,6 +787,7 @@ export async function createRealContext(extra = {}) {
   const { terminalQr } = await import('../network/qr.js');
   ctx.log = makeLogger();
   ctx.ask = askPrompt;
+  ctx.text = textPrompt;
   ctx.secret = secretPrompt;
   ctx.readConfig = readConfigFile;
   ctx.setupDone = {
@@ -778,6 +806,7 @@ export async function createRealContext(extra = {}) {
     const { hashPassword } = await import('../auth/auth.js');
     (await store()).update({ passwordHash: hashPassword(password), password: undefined });
   };
+  ctx.writeName = async (name) => (await store()).update({ displayName: name });
   ctx.saveNetwork = async (network) => (await store()).update({ network });
   // A running server applies the mode at once and saves it; otherwise the next start reads it from config.json.
   ctx.saveAwake = async (awake) => {

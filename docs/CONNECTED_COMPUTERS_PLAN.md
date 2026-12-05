@@ -32,31 +32,34 @@ These choices shape every phase. Each one is recorded here so a later phase does
 
 ### Phase 1. Display name and device information
 
-- [ ] `profile.name` in config with get/set API. Validation: 1 to 40 characters, trimmed.
-- [ ] Member records carry `name`, `os` (`macos`, `windows`, `linux`), `osLabel` (for example "Windows 11"), `hostname` and `kind` (`laptop`, `desktop`).
-- [ ] A rename is sent to every member through the existing `notify` path and shown on every computer.
-- [ ] First run asks for the name once (web UI and `pocket-dev setup`). Upgraded installs are asked once. The default is a first name derived from the OS user when it looks like a real name.
-- [ ] Unit: rename propagates to a second and third server (`test/helpers/forward-trio.mjs`). Browser: the name prompt appears once and not again.
+Phases 1 to 3 were merged into `main` and `live` on 1 December 2026 (through b2bf935 and 0be6205); their boxes were ticked afterwards from that merge and its tests.
+
+- [x] `profile.name` in config with get/set API. Validation: 1 to 40 characters, trimmed.
+- [x] Member records carry `name`, `os` (`macos`, `windows`, `linux`), `osLabel` (for example "Windows 11"), `hostname` and `kind` (`laptop`, `desktop`).
+- [x] A rename is sent to every member through the existing `notify` path and shown on every computer.
+- [x] First run asks for the name once (web UI and `pocket-dev setup`). Upgraded installs are asked once. The default is a first name derived from the OS user when it looks like a real name.
+  Evidence: web prompt (phase 1); `pocket-dev setup` name step added 5 December 2026, `test/setup.test.mjs` "name: asked once…".
+- [x] Unit: rename propagates to a second and third server (`test/helpers/forward-trio.mjs`). Browser: the name prompt appears once and not again.
 
 ### Phase 2. New Connected Computers screen (shell and management)
 
-- [ ] Rewrite `public/connected-computers.js` as screen templates: list page, sheet (eyebrow, title, subtitle, primary, secondary), confirm, and details. Settings, mobile and the Admin page (7778) mount the same module.
-- [ ] Nearby tab (default) and Connected tab with My computers and Other computers, online state, device icon and AI sharing status.
-- [ ] Details for my computer (screen 29) and for another member (screen 30). Disconnect (33), change trust (32), More menu (40), change name (41), manage network (42), transfer hosting (43), leave or end (44).
-- [ ] Info icon component with short explanations, plus Help & Permissions in the More menu.
-- [ ] Until phase 3 lands, Invite and Join open the existing QR and code flow.
-- [ ] Browser checks at phone and desktop width, light and dark, for every screen this phase adds.
+- [x] Rewrite `public/connected-computers.js` as screen templates: list page, sheet (eyebrow, title, subtitle, primary, secondary), confirm, and details. Settings, mobile and the Admin page (7778) mount the same module.
+- [x] Nearby tab (default) and Connected tab with My computers and Other computers, online state, device icon and AI sharing status.
+- [x] Details for my computer (screen 29) and for another member (screen 30). Disconnect (33), change trust (32), More menu (40), change name (41), manage network (42), transfer hosting (43), leave or end (44).
+- [x] Info icon component with short explanations, plus Help & Permissions in the More menu.
+- [x] Until phase 3 lands, Invite and Join open the existing QR and code flow.
+- [x] Browser checks at phone and desktop width, light and dark, for every screen this phase adds.
 
 ### Phase 3. Invitation links and QR as links
 
-- [ ] Persisted single-use invitations: the code is stored hashed, expires in 10 minutes, and is remembered after use so "already used" and "expired" can be told apart. Members mint through their host.
-- [ ] Invite sheet with Same Wi-Fi, Quick Link and Custom domain (screens 06 to 13). Quick Link is started only by an explicit tap. An unconfigured domain opens the existing Admin domain setup.
-- [ ] Share sheet: native share where available, with WhatsApp, Telegram, email and copy fallbacks (14), and a waiting screen with a countdown (15).
-- [ ] `/join` page on the sender: shows who invited you, offers "Open Pocket Dev" (`http://localhost:<port>/#join=…` on the recipient's own computer) and "Copy invitation link". It never logs anyone in (16).
-- [ ] Recipient confirms which computer joins and accepts (17). Paste link (18). QR encodes the same link. Scan, photo and camera-unavailable screens (19 to 22).
-- [ ] Common handshake screens: connecting (23), expired (37), can't connect (38), already connected (39).
-- [ ] IP address, port and code fields leave the primary UI. A link from an older version still parses.
-- [ ] Unit: a GET of `/join` and a link preview fetch do not consume the code; replay fails with `used-code`; expiry fails with `expired-code`; a failed join keeps existing connections.
+- [x] Persisted single-use invitations: the code is stored hashed, expires in 10 minutes, and is remembered after use so "already used" and "expired" can be told apart. Members mint through their host.
+- [x] Invite sheet with Same Wi-Fi, Quick Link and Custom domain (screens 06 to 13). Quick Link is started only by an explicit tap. An unconfigured domain opens the existing Admin domain setup.
+- [x] Share sheet: native share where available, with WhatsApp, Telegram, email and copy fallbacks (14), and a waiting screen with a countdown (15).
+- [x] `/join` page on the sender: shows who invited you, offers "Open Pocket Dev" (`http://localhost:<port>/#join=…` on the recipient's own computer) and "Copy invitation link". It never logs anyone in (16).
+- [x] Recipient confirms which computer joins and accepts (17). Paste link (18). QR encodes the same link. Scan, photo and camera-unavailable screens (19 to 22).
+- [x] Common handshake screens: connecting (23), expired (37), can't connect (38), already connected (39).
+- [x] IP address, port and code fields leave the primary UI. A link from an older version still parses.
+- [x] Unit: a GET of `/join` and a link preview fetch do not consume the code; replay fails with `used-code`; expiry fails with `expired-code`; a failed join keeps existing connections.
 
 ### Phase 4. Two trust levels and terminal access
 
@@ -108,9 +111,10 @@ These choices shape every phase. Each one is recorded here so a later phase does
 
 ## Verification for every phase
 
-- [ ] `npm test` fully green (with the known disk-space limit noted if the Messages upload tests trip it).
-- [ ] Browser check of each new screen on a throwaway server on a spare port.
-- [ ] Merge into `main` and `live`, then report what changed and what is left.
+- [x] `npm test` fully green (with the known disk-space limit noted if the Messages upload tests trip it).
+- [x] Browser check of each new screen on a throwaway server on a spare port.
+- [x] Merge into `main` and `live`, then report what changed and what is left.
+  Evidence: done for phases 1 to 7 and the phase 8 docs; load-only flakes were rerun alone each time.
 
 ## Appendix A. Risks
 

@@ -59,3 +59,8 @@ Before you start: install the same build on every computer, set a different disp
     Expected: macOS asks for Local Network permission for Pocket Dev (or Node.js); after **Allow**, nearby computers appear. After **Don’t Allow**, the tab says **No nearby computers found** and invitation links still work.
 19. [ ] **Windows Firewall and UDP 5353.** On a Windows PC with a fresh Node.js firewall rule, open **Nearby** while a Mac on the same Wi-Fi runs Pocket Dev.
     Expected: each sees the other. If not, note the firewall rule that fixes it (inbound UDP 5353 for Node.js, private networks).
+
+## Test scripts to update
+
+20. [ ] **Windows native pairing check.** `test/native/check-pairing-windows.mjs` still walks the old QR and code screens ("Connect another computer", Show QR, manual entry). Rewrite it for invitation links on the Windows laptop, where it can run.
+    Expected: it pairs Admin and phone Settings by link at 390 px and 1280 px with no overflow and no JavaScript errors.

@@ -16,7 +16,7 @@ Already installed? Run `pocket-dev update`, or use **Update** in local Admin. Yo
 - **Find computers nearby.** Computers on the same network that run Pocket Dev appear on the **Nearby** tab. Choose **Connect**, the other owner accepts, and you both check the same 6-digit code.
 - **Invite with a link.** One single-use link replaces the QR and code exchange. It works on the same Wi-Fi, through a Quick Link from anywhere, or through your own domain. A QR, when you want one, holds the same link.
 - **Two trust levels.** **My computer** needs a yes from both computers. **Someone else’s** computer gets only the AI you share with it.
-- **AI terminal access.** A separate switch decides whether someone else’s shared AI may run commands on your computer. Each command needs your approval.
+- **AI terminal access.** A separate switch decides whether someone else’s shared AI may run commands on your computer. Each command needs your approval. Commands run only on the computer using the AI, never on the computer sharing it.
 - **Stays connected.** Pocket Dev prefers the local network, follows address changes, and reconnects by itself.
 - **Your AI, your tools.** When both computers are yours, a shared AI can also use its own tools on the computer it comes from. Every tool card says which computer it runs on.
 

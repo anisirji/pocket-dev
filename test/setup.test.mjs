@@ -246,6 +246,20 @@ test('password: mismatches are retried, a short one is refused, and only the has
   assert.deepEqual(kept.writes, []);
 });
 
+test('name: asked once with a suggestion, an empty answer takes it, a long one is refused, a saved name is kept', async () => {
+  const f = fakeCtx(); const typed = ['x'.repeat(41), '']; const names = [];
+  Object.assign(f.ctx, { username: 'priya', text: async (q) => { f.asked.push(q); return typed.shift(); }, writeName: async (n) => names.push(n) });
+  await runSetup(['--only', 'name'], f.ctx);
+  assert.deepEqual(names, ['Priya']);
+  assert.match(f.asked[0], /Name other computers see \[Priya\]/);
+  assert.match(text(f), /Give a name of 1 to 40 characters/);
+  const kept = fakeCtx({ config: { displayName: 'Ani' } }); Object.assign(kept.ctx, { text: async () => assert.fail('asked again'), writeName: async () => assert.fail('saved again') });
+  await runSetup(['--only', 'name'], kept.ctx);
+  assert.match(text(kept), /Other computers see you as Ani/);
+  const quiet = fakeCtx(); Object.assign(quiet.ctx, { text: async () => assert.fail('asked with --yes') });
+  await runSetup(['--yes', '--only', 'name'], quiet.ctx);
+});
+
 test('--yes never invents a password and keeps the network setting', async () => {
   const f = fakeCtx();
   await runSetup(['--yes', '--only', 'password'], f.ctx);
