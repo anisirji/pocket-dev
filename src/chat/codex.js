@@ -12,7 +12,7 @@ const CODEX_BIN = process.env.POCKET_DEV_CODEX || findBin('codex');
 // A binary override keeps tests/custom installations isolated unless they also select a socket.
 const CODEX_SOCKET = codexSocketPath();
 
-const SANDBOX_POLICY = {
+export const SANDBOX_POLICY = {
   'read-only': { type: 'readOnly', networkAccess: false },
   'workspace-write': { type: 'workspaceWrite', writableRoots: [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false },
   'danger-full-access': { type: 'dangerFullAccess' },
@@ -146,12 +146,12 @@ export async function listModels() {
   return modelsCache;
 }
 
-const unwrapShell = (command) => command.replace(/^\/bin\/(?:ba|z)?sh -lc /, '').replace(/^(["'])(.*)\1$/s, '$2');
+export const unwrapShell = (command) => command.replace(/^\/bin\/(?:ba|z)?sh -lc /, '').replace(/^(["'])(.*)\1$/s, '$2');
 
 // Codex sends a whole new or deleted file as plain content and only updates as a unified diff.
-const changeDiff = (c) => cap(c.kind.type === 'add' ? lineDiff('', c.diff) : c.kind.type === 'delete' ? lineDiff(c.diff, '') : c.diff);
+export const changeDiff = (c) => cap(c.kind.type === 'add' ? lineDiff('', c.diff) : c.kind.type === 'delete' ? lineDiff(c.diff, '') : c.diff);
 
-const ITEM_STATUS = { completed: 'ok', failed: 'error', declined: 'denied', inProgress: 'running' };
+export const ITEM_STATUS = { completed: 'ok', failed: 'error', declined: 'denied', inProgress: 'running' };
 
 export function createCodexEngine(chat) {
   let acquired = false;

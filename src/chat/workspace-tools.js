@@ -28,7 +28,26 @@ export function commandEnv(parent = engineEnv(), platform = process.platform) {
   return { ...env, TERM: 'dumb' };
 }
 
-const NO_ACCESS = { terminal: () => false, trusted: () => false, scope: () => 'none', onChange: () => () => {}, here: { name: os.hostname(), osLabel: process.platform }, source: 'shared AI', provider: 'the AI source computer' };
+const NO_ACCESS = { terminal: () => false, trusted: () => false, scope: () => 'none', onChange: () => () => {}, here: { name: os.hostname(), osLabel: process.platform }, source: 'shared AI', provider: 'the AI source computer', ai: 'Shared AI' };
+
+// A card that says why an operation did not happen, and what to change on which computer. `here` is the workspace
+// computer and `provider` the computer the AI comes from.
+export function blockedCard(reason, { here, provider, ai = 'Shared AI' }) {
+  const card = {
+    terminal: [`Command not run on ${here}`, `Turn on AI terminal access for ${provider} in Connected Computers on ${here}.`],
+    'trust-command': [`Command stopped on ${here}`, `Full access between ${here} and ${provider} ended, so each command from ${provider} needs your approval now. Ask again to run it with an approval card.`],
+    personal: [`${provider}'s own tools are off`, `Full access between ${provider} and ${here} ended. ${ai} now works on ${here} only through its workspace tools. To turn them back on, choose "Yes, it's mine" on both computers in Connected Computers.`],
+    sharing: [`${ai} on ${provider} is not shared with ${here}`, `Turn on ${ai} for ${here} in Connected Computers on ${provider}. This chat keeps its history.`],
+    offline: [`${provider} is not reachable`, `Check that ${provider} is on and Pocket Dev is running there, then send again. Connection status is in Connected Computers on ${here}.`],
+  }[reason];
+  return { type: 'blocked', reason, title: card[0], fix: card[1] };
+}
+// One card per reason and turn is enough. Outside a turn, a card repeats only after something else happened.
+export function noteBlocked(chat, card) {
+  const same = (e) => e?.type === 'blocked' && e.reason === card.reason;
+  if (chat.turn ? chat.events.some((e) => same(e) && e.at >= chat.turn.startedAt) : same(chat.events.at(-1))) return;
+  chat.emit(card);
+}
 
 // Workspace tools execute only here, never on the AI source. Commands run as this computer's user with its real
 // environment and network. `access` is read on every call: the AI source computer's trust and terminal switch can change
@@ -38,8 +57,11 @@ export function createWorkspaceTools(chat, { platform = process.platform, spawnI
   const abort = new AbortController();
   const shell = platform === 'win32' ? 'PowerShell' : 'sh';
   const where = `${access.here.name} (${access.here.osLabel})`;
+  const runsOn = { name: access.here.name, os: access.here.osLabel };
   const off = () => `AI terminal access to ${access.here.name} is off. Turn it on in Connected Computers → ${access.provider}.`;
-  let active = true;
+  const block = (reason) => noteBlocked(chat, blockedCard(reason, { here: access.here.name, provider: access.provider, ai: access.ai }));
+  // 'personal' when the AI source ended the session because full access ended, which it may learn before this computer does.
+  let active = true, endedBy = null;
   const assert = (signal) => { if (signal?.aborted || !active || chat.closed || !chat.turn || chat.turn.interrupted) bad('This workspace session is no longer active.'); };
   const safePath = (given, writing = false) => {
     if (typeof given !== 'string' || given.includes('\0') || given.length > 4096) bad('Invalid workspace path.');
@@ -59,7 +81,7 @@ export function createWorkspaceTools(chat, { platform = process.platform, spawnI
     if (chat.grants.includes(key)) return;
     if (!strict && (chat.settings.mode === 'bypassPermissions' || (chat.settings.approvalPolicy === 'never' && chat.settings.sandbox !== 'read-only') || (chat.settings.mode === 'acceptEdits' && !command))) return;
     if (chat.settings.mode === 'dontAsk' || chat.settings.approvalPolicy === 'never') bad('This operation has not been approved and this conversation is set to never ask.');
-    const result = await chat.ask({ type: 'permission-request', kind: command ? 'command' : 'file',
+    const result = await chat.ask({ type: 'permission-request', kind: command ? 'command' : 'file', runsOn,
       title: name === 'write_file' ? `Write ${args.path}` : name === 'create_directory' ? `Create ${args.path}` : args.command,
       detail: command ? `Runs on ${where} · Workspace: ${root} · Shell: ${shell}\nRuns as your user account with network access. It can change files outside this project.\nAI: ${access.source}`
         : `On ${where} · Workspace: ${root}\nAI: ${access.source}${name === 'write_file' ? `\n\n${args.content}` : ''}`,
@@ -93,7 +115,7 @@ export function createWorkspaceTools(chat, { platform = process.platform, spawnI
     });
   }
   async function runCommand(args, signal, id) {
-    if (!access.terminal()) bad(off());
+    if (!access.terminal()) { block('terminal'); bad(off()); }
     if (typeof args.command !== 'string' || !args.command.trim() || args.command.length > 16000 || args.command.includes('\0')) bad('Invalid command.');
     // A command that ran without a card because the computer was mine stops when that trust ends, even with the switch on.
     const mine = access.trusted(), still = () => access.terminal() && (!mine || access.trusted());
@@ -108,7 +130,13 @@ export function createWorkspaceTools(chat, { platform = process.platform, spawnI
       return result;
     } catch (err) {
       // The session itself may end first when trust is lowered, so the permission decides the message.
-      if (revoke.signal.aborted || !still()) bad(`${access.terminal() ? `Full access between ${access.here.name} and ${access.provider} ended, so its commands need your approval again.` : off()} The command was stopped.`);
+      const trustEnded = mine && (endedBy === 'personal' || !access.trusted());
+      if (revoke.signal.aborted || !still() || trustEnded) {
+        const allowed = trustEnded ? (access.terminalSwitch?.() ?? access.terminal()) : access.terminal();
+        // The source ending a personal session puts up its own card, which covers this.
+        if (endedBy !== 'personal') block(allowed ? 'trust-command' : 'terminal');
+        bad(`${allowed ? `Full access between ${access.here.name} and ${access.provider} ended, so its commands need your approval again.` : off()} The command was stopped.`);
+      }
       throw err;
     } finally { unsubscribe(); }
   }
@@ -121,7 +149,7 @@ export function createWorkspaceTools(chat, { platform = process.platform, spawnI
       assert(signal);
       if (!WORKSPACE_TOOLS.some((t) => t.name === name) || !args || typeof args !== 'object' || Array.isArray(args)) bad('Unknown workspace operation.');
       const id = crypto.randomBytes(8).toString('hex');
-      chat.emit({ id, type: 'tool-run', name, summary: args.path || args.command || '', input: JSON.stringify(args).slice(0, LIMIT), output: '', status: 'running' });
+      chat.emit({ id, type: 'tool-run', name, summary: args.path || args.command || '', input: JSON.stringify(args).slice(0, LIMIT), output: '', status: 'running', runsOn });
       try {
         let result;
         if (name === 'read_file') {
@@ -146,13 +174,13 @@ export function createWorkspaceTools(chat, { platform = process.platform, spawnI
           fs.mkdirSync(safePath(args.path, true)); result = 'Directory created.';
         } else if (name === 'ask_user') {
           if (typeof args.question !== 'string' || !args.question.trim() || args.question.length > 2000 || (args.choices !== undefined && (!Array.isArray(args.choices) || args.choices.length > 8 || args.choices.some((v) => typeof v !== 'string' || v.length > 200)))) bad('Invalid question.');
-          const response = await chat.ask({ type: 'question', questions: [{ id: 'answer', header: 'Question', question: args.question,
+          const response = await chat.ask({ type: 'question', runsOn, questions: [{ id: 'answer', header: 'Question', question: args.question,
             options: (args.choices || []).map((label) => ({ label, description: '' })), multiSelect: false, allowOther: true }] }, signal);
           assert(signal); if (response.cancelled) bad('The question was cancelled.'); result = (response.answers?.answer || []).join(', ');
         } else result = await runCommand(args, signal, id);
         assert(signal); chat.update(id, { status: 'ok', output: result }); return result;
       } catch (err) { chat.update(id, { status: 'error', output: err.message }); throw err; }
     },
-    close() { active = false; abort.abort(); },
+    close(reason = null) { endedBy ??= reason; active = false; abort.abort(); },
   };
 }

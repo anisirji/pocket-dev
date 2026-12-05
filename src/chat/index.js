@@ -165,6 +165,7 @@ export function createChatApi({ sendJson, readJson, config, wss, engines: ENGINE
       const chat = Chat.load(path.join(dir, file));
       chat.afterTurn = (status) => afterTurn(chat, status);
       chat.activityListener = onActivity;
+      chat.remoteInfo = () => remoteInfo(chat);
       chats.set(chat.id, chat);
     } catch (err) {
       console.warn(`Skipping unreadable chat ${file}: ${err.message}`);
@@ -177,6 +178,10 @@ export function createChatApi({ sendJson, readJson, config, wss, engines: ENGINE
         sleep(chat).catch(() => {});
         if (chat.turn) chat.fail('The connection to the AI source was revoked. Choose another provider to continue.');
       }
+      // Open chats show a change of sharing, trust or terminal access at once.
+      const info = JSON.stringify(chat.remoteInfo?.() ?? null);
+      if (chat.clients.size && info !== chat.shownRemote) chat.broadcast({ t: 'chat', chat: chat.view() });
+      chat.shownRemote = info;
     }
   });
 
@@ -198,10 +203,19 @@ export function createChatApi({ sendJson, readJson, config, wss, engines: ENGINE
 
   // What the chat's AI source computer may do on this one, read live on every tool call.
   function remoteAccess(chat) {
-    const id = chat.provider.deviceId, self = connections.self();
-    const provider = room.members().find((m) => m.deviceId === id)?.name || chat.provider.name || 'the AI source computer';
-    return { terminal: () => connections.terminal(id), trusted: () => connections.trusted(id), scope: () => `${id}:${connections.terminalScope(id)}`, onChange: connections.onChange,
-      here: { name: self.name, osLabel: self.device?.osLabel || process.platform }, provider, source: `${ENGINES[chat.tool]?.label || chat.tool} on ${provider}` };
+    const id = chat.provider.deviceId, self = connections.self(), member = room.members().find((m) => m.deviceId === id);
+    const provider = member?.name || chat.provider.name || 'the AI source computer', ai = ENGINES[chat.tool]?.label || chat.tool;
+    return { terminal: () => connections.terminal(id), trusted: () => connections.trusted(id), terminalSwitch: () => connections.grant(id).terminal === true, scope: () => `${id}:${connections.terminalScope(id)}`, onChange: connections.onChange,
+      here: { name: self.name, osLabel: self.device?.osLabel || process.platform }, provider, providerOs: member?.device?.osLabel || '', ai, source: `${ai} on ${provider}` };
+  }
+  // Where a shared chat's AI comes from and works, and what it may do there, read live for the chat header.
+  function remoteInfo(chat) {
+    if (!isRemote(chat) || !connections) return null;
+    const id = chat.provider.deviceId, self = connections.self(), member = room.members().find((m) => m.deviceId === id);
+    return { provider: { name: member?.name || chat.provider.name || 'the AI source computer', os: member?.device?.osLabel || '', online: member?.status === 'online' },
+      workspace: { name: self.name, os: self.device?.osLabel || '' }, personal: connections.trusted(id), terminal: connections.terminal(id),
+      // What the source announced it shares with this computer: a display hint only, the source decides on every request.
+      shared: member?.access?.[room.deviceId()]?.ai?.includes(chat.tool) === true };
   }
 
   async function wake(chat) {
@@ -433,6 +447,7 @@ export function createChatApi({ sendJson, readJson, config, wss, engines: ENGINE
     }
     chat.afterTurn = (status) => afterTurn(chat, status);
     chat.activityListener = onActivity;
+    chat.remoteInfo = () => remoteInfo(chat);
     chats.set(chat.id, chat);
     chat.persist();
     await rememberDefaults(chat);

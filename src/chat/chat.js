@@ -87,7 +87,10 @@ export class Chat {
   view() {
     const { id, tool, title, cwd, settings, sessionId, createdAt, updatedAt, waking } = this;
     const pendingId = this.requests.keys().next().value ?? null;
+    // A shared chat also says where its AI comes from and works (see chat/index.js remoteInfo).
+    const remote = this.remoteInfo?.();
     return {
+      ...(remote && { remote }),
       id, tool, title, cwd, settings, sessionId, createdAt, updatedAt, waking, provider: this.provider, workspace: this.workspace,
       sessionRefs: this.sessionRefs, nativeReleased: this.nativeReleased, held: this.nativeHeld, heldActivity: this.heldActivity,
       queued: this.queue.length, status: this.status, activity: this.activity, runningSince: this.turn?.startedAt ?? null, pending: pendingId !== null, pendingId,
