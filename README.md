@@ -29,7 +29,7 @@ Guided setup opens on the first start. Scan the login QR with your phone on the 
 
 ## AI Sharing
 
-**Share AI between your computers.** Pair two computers with a QR code, then share Claude or Codex with one switch. Your project stays on the computer you choose to work on.
+**Share AI between your computers.** Connect two computers from the Nearby list or with an invitation link, then share Claude or Codex with one switch. Your project stays on the computer you choose to work on.
 
 <a href="https://github.com/anisirji/pocket-dev/blob/main/docs/UNIFIED_CONNECTIONS.md"><img src="https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/media/v3/ai-sharing.gif" width="960" height="600" alt="Pocket Dev 3 AI Sharing interface with sanitized demonstration data"></a>
 

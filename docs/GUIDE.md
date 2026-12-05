@@ -97,7 +97,7 @@ Written for Linux and not yet tested on a real machine. Tell us what breaks.
 
 - **Your own computer, from your pocket.** Real terminals, your Claude Code and Codex logins, Git, files and open apps, on the machine where your work already is.
 - **No cloud in the middle.** Each computer runs its own server and talks to your phone over your Wi-Fi. Nothing is installed on the phone. Internet access is optional and off by default.
-- **Several computers, one phone.** Pair them with a QR code, switch between the ones you own, and share AI between them. Each computer decides what the others may use.
+- **Several computers, one phone.** Connect them from the Nearby list or with an invitation link, switch between the ones you own, and share AI between them. Each computer decides what the others may use.
 
 <p align="center"><img src="https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/diagrams/architecture.png" width="860" alt="Phone talking to a Mac, a Windows PC and a Linux box over Wi-Fi, each running its own Pocket Dev"></p>
 
@@ -185,7 +185,7 @@ Refreshing keeps the current Settings category and detail, Files folder and prev
 
 **Connection QR codes** use the same Local/Remote selector in Admin, setup and Settings. Local is selected first for devices on the same Wi-Fi. Enabling Internet access adds a Remote tab; it keeps the local URL and QR available. With Internet access disabled, only Local is shown. Scan, copy or open the selected link. Local codes update when the computer's network address changes. A remote failure does not disable local access; an explicitly disabled Wi-Fi listener stays disabled. A share QR opens the address and still requires the normal login. A login QR grants one login, expires at the displayed time and is cleared when Settings closes.
 
-**Settings → Connected computers** manages your own computers and AI-only connections, and shows the room status. **AI Tools** turns sharing on or off per provider and recipient. The Admin page on `http://localhost:7778` continues to manage login devices, the security log, internet access, service and lockdown. Existing collaborator project copies remain available there for review and revocation during migration.
+**Settings → Connected computers** manages your own computers and other people's, and shows which computer hosts the network. **AI Tools** turns sharing on or off per provider. The Admin page on `http://localhost:7778` continues to manage login devices, the security log, internet access, service and lockdown. Existing collaborator project copies remain available there for review and revocation during migration.
 
 ### Update Pocket Dev
 
@@ -206,19 +206,19 @@ Turn all of it off with `pocket-dev config set updateCheck false` or `POCKET_DEV
 
 <a id="connected-computers"></a>
 
-The count includes the computer you are already using. With just this computer, Settings shows **1 computer · Online**, and its row is marked **This computer · Online**. Phones are listed separately as logged-in devices; they never join a room.
+Phones are listed separately as logged-in devices; they never join the network. A phone acts for the computer it is logged in to. Pocket Dev asks for your name once; other computers show it. Change it under **Connected Computers → ⋯ → Change display name**.
 
-**Pair two computers.** Open **Settings → Connected computers → Connect another computer** (local Admin: **Devices & access → Connect or manage computers**). Choose **Show QR** on one computer and **Scan QR** on the other. On a plain Wi-Fi `http://` address the browser blocks live camera scanning, so use **Take QR photo** or **Choose QR photo** instead. **Enter connection details instead** takes the 8-character code (shown as ABCD EFGH) and the address by hand; pasting the whole connection line fills every field.
+**Connect a nearby computer.** Open **Settings → Connected computers** (local Admin: **Devices & access → Connect or manage computers**). The **Nearby** tab lists computers on the same network that run Pocket Dev. Choose **Connect**; the other computer chooses **Accept**; both show the same 6-digit code, and both choose **Codes match**. Turn off **Discoverable on local network** to stop this computer appearing in other lists.
 
-**Every pairing starts AI-only.** The computer that showed the QR then asks "*name* joined. Is this your computer?". **Yes, it’s mine** lets the new computer use this one's files, terminals and conversations. **No, AI only**, or no answer, keeps it AI-only. Yes grants one direction only: to use the QR computer from the new one as well, choose **Approve as my computer** on the new computer.
+**Invite with a link.** Choose **Invite a computer**, then **Same Wi-Fi**, **Quick Link** (a temporary internet address, turned on only from local Admin on this computer) or **Custom domain**, and **Create invite**. Send the link with **Share link** or **Copy link**, or choose **Show QR**; the QR holds the same link. It works once, within 10 minutes. On the other computer choose **Join using an invite**, paste the link (or **Scan QR code**, or **Choose QR photo** on a plain Wi-Fi `http://` page), then **Accept invitation**. Opening the link in a browser shows **Open Pocket Dev**, which opens local Admin at **Join computer**; on a phone, copy the link and paste it into Pocket Dev.
 
-**Rooms.** A room connects computers. Connected computers shows **Not in a room**, **You host this room** or **You joined this room**, with **Create room**, **Join another room** and **Leave room** (which asks first). A host can **Transfer and leave** to an online member, or **End room** for everyone after confirming. A computer that already has connections cannot join another room until it leaves: **Leave room and continue** does that before scanning.
+**Two trust levels.** Every new connection starts restricted. Both computers ask "Is this your computer?". **My computer** takes effect only when both answer **Yes, it’s mine**; then each can use the other's files, terminals, conversations and every supported AI. **Someone else’s** computer can use only the AI you share with it, and run commands only if you turn on **AI terminal access** in its details; each of its commands then needs your approval in the chat. **Change to restricted access** ends full access in both directions.
 
-**Share AI.** In **AI Tools**, turn on the switch for Claude or Codex to share it with the computer shown at the top. On the receiving computer, the shared AI appears with its source computer's name in **New chat**, the chat's **Provider** menu, usage-limit **Continue with** buttons and **Workspace → AI provider**. The **Work on** switcher still chooses the project computer. Sharing works in either direction; it never shares personal conversations or grants general file or terminal access.
+**Share AI.** In **AI Tools**, turn on the switch for Claude or Codex to share it with every connected computer, including ones that connect later. On the receiving computer, the shared AI appears with its source computer's name in **New chat**, the chat's **Provider** menu, usage-limit **Continue with** buttons and **Workspace → AI provider**. The **Work on** switcher still chooses the project computer. The chat header shows **AI from**, **Working on** and whether the terminal is on. When both computers are yours, the AI can also use its own tools on the computer it comes from; every tool card names the computer it runs on.
 
-The source runs the AI session; the workspace computer executes its authorized operations and shows approval cards. Task boards, Room chats, message replication, assigned controllers and room-wide modes have been retired. Existing local data and project copies are preserved.
+**Network and connection.** One computer hosts the network. **⋯ → Manage network** offers **Transfer hosting**, **Leave network** and **End network for everyone**. A computer's **Connection** row shows how it is reached (**Local network**, **Quick Link** or **Custom domain**), with **Test connection**. Pocket Dev prefers a working local connection and follows address changes; when nothing works it shows **Connection interrupted** with **Retry now** and reconnects by itself.
 
-Shared Claude and compatible Codex versions use the source’s existing login. Antigravity and Copilot work locally; sharing them is not available yet. Remote commands require a supported OS sandbox, and the room host must stay online. See [setup, compatibility, migration and verification](UNIFIED_CONNECTIONS.md).
+Shared Claude and compatible Codex versions use the source’s existing login. Antigravity and Copilot work locally; sharing them is not available yet. Commands from shared AI run as the workspace computer's user with network access and are not sandboxed. The network host must stay online. Task boards, Room chats, message replication, assigned controllers and room-wide modes have been retired; existing local data and project copies are preserved. See [setup, compatibility, migration and verification](UNIFIED_CONNECTIONS.md).
 
 ## Use it away from home
 
@@ -246,7 +246,7 @@ Link the phone while it is at home (the phone offers **Link this phone**), becau
 - **Port 7777 listens on all interfaces** (`0.0.0.0`), or on the computer itself only with Wi-Fi access off. Forwarded ports listen on the LAN IP and have no password there. From the internet address, a port opens through its own Quick link behind the Pocket Dev login.
 - **Protections:** hashed password (scrypt) and cookies, one-time QR keys only from the computer, a device limit, a `SameSite=Strict` HttpOnly cookie, the `x-pocket-dev` header and JSON content-type for every change, a WebSocket `Origin` check, a Git repository allowlist, path checks after symlink resolution, sandboxed previews, and typed Messages attachments (only PNG, JPEG, GIF, WebP, MP4, WebM, MOV, MP3, M4A, Ogg, WAV, PDF and plain text display; everything else downloads, with `nosniff` and a sandbox policy).
 - **Admin page:** `127.0.0.1:7778`, with a Host allowlist that resists DNS rebinding. It has no password, so any local process can use it.
-- **Connected computers:** a computer joins only with a one-time code (10 minutes, one use, limited guesses). New connections are AI-only; computer access and each shared provider are separate grants that the target computer approves, in one direction at a time. Every room request carries a secret per device, failed secrets are rate limited, and leaving or disconnecting closes open connections. Shared AI uses an end-to-end encrypted channel. The room host is a single point of failure for member-to-member work.
+- **Connected computers:** a computer joins only with a single-use invitation (10 minutes, stored hashed), or after both owners accept a nearby request and compare a 6-digit code. New connections are restricted; full access needs a yes from both computers, and each shared provider and AI terminal access is a separate grant that the receiving computer controls. Every network request carries a secret per device, failed secrets are rate limited, and leaving or disconnecting closes open connections. Shared AI uses an end-to-end encrypted channel. The network host is a single point of failure for member-to-member work.
 - **Not protected:** traffic sniffing on the LAN, forwarded ports, an unlocked logged-in phone, local processes on the computer, or a malicious program on it. The login throttles wrong passwords (10 per IP in 15 minutes, then a 15-minute lock).
 
 Full table (cookies, CSRF, approval, block, lockdown, security log): [docs/REFERENCE.md](REFERENCE.md#collaborators-login-and-security).
@@ -354,17 +354,21 @@ The Admin page has a **Permissions** panel that shows each of these. Details: [d
 
 **Device limit.** `maxDevices` defaults to 2: a third password login is refused. Log an old device out on the Admin page (**Devices**), or raise it: `pocket-dev config set maxDevices 5`. A QR login evicts the least recently used device instead.
 
-**The connection QR or code shows 127.0.0.1 or no address.** Another computer can never use `localhost` or `127.0.0.1`. The computer showing the QR has no Wi-Fi/LAN address: connect it to the network, reload, and choose **New QR**. If you opened its page as `localhost`, open it by its Wi-Fi address instead.
+**Same Wi-Fi shows Not on Wi-Fi.** Another computer can never use `localhost` or `127.0.0.1`. Connect this computer to the network, or invite with **Quick Link** instead.
 
-**Scan QR has no live camera.** Browsers allow live camera scanning only on HTTPS or `localhost`. On a Wi-Fi `http://` address, use **Take QR photo** or **Choose QR photo**, or scan from local Admin on the computer. The photo is decoded in the browser.
+**Scan QR code says Camera unavailable.** Browsers allow live camera scanning only on HTTPS or `localhost`. On a Wi-Fi `http://` address, use **Choose QR photo**, or paste the invitation link. The photo is decoded in the browser.
 
-**"This QR belongs to this computer."** You scanned the QR this computer is showing. Show the QR on the other computer and scan that one.
+**"Invitation already used" or "Invitation expired".** Each invitation works once, within 10 minutes. Ask for a new one.
 
-**"This computer already has connections."** A computer in a populated room cannot join a different room. Show its QR and scan it from the new computer, or choose **Leave room and continue** first. Joining never silently replaces existing connections.
+**"Can’t connect".** The other computer may be off or on a different network. Try again, or ask for a **Quick Link** invitation. "Connected, but the other computer cannot reach this one yet" means this computer's firewall or network blocks the reply.
 
-**"QR expired. Choose New QR."** Codes last ten minutes and work once. Choose **New QR** and scan again.
+**"You’re already connected".** This computer is in a network with other computers. Choose **Keep current connections**, or **Leave and continue**. Joining never silently replaces existing connections.
 
-**The new computer cannot open my files.** Pairing is AI-only until the computer that showed the QR answers **Yes, it’s mine**. If you answered No, or nobody answered, open that computer's details and choose **Approve as my computer** on the computer whose files you want to share.
+**Nearby shows no computers.** Both computers must run Pocket Dev on the same network with **Discoverable on local network** on. macOS 15 and later ask for **Local Network** permission; Windows Firewall must allow UDP 5353 for Node.js. Invitation links work either way.
+
+**The other computer cannot open my files.** Full access needs **Yes, it’s mine** on both computers. Open that computer's details and choose **Mark as my computer**; the other computer is asked again.
+
+**Connection interrupted.** Pocket Dev keeps trying every route and reconnects by itself. **Retry now** tries at once; the **Connection** screen shows which routes work.
 
 **Shared AI does not appear in Chat.** Check that both computers are online and that the source computer's **AI Tools** switch is on for this computer. Reopen the Provider menu or New chat to refresh. Only Claude and compatible Codex versions can be shared; Antigravity and Copilot stay local. Workspace marks a shared AI that was turned off as **Unavailable** rather than switching to another one.
 
@@ -379,10 +383,10 @@ The Admin page has a **Permissions** panel that shows each of these. Details: [d
 - Old uploads in `~/.pocket-dev/uploads` are never deleted.
 - Agent services such as Claude and Codex still need internet access on the computer.
 - Pocket Dev cannot wake or power on any device, and the remote Sleep button can leave a device unreachable until someone presses its power button.
-- Connected computers work over the Wi-Fi or each computer's own address. Failover across computers and a room over the internet are not built, and a computer that is asleep or off is offline until it wakes. Sharing Antigravity and Copilot between computers is not available.
+- Connected computers work over the Wi-Fi, a Quick Link or your own domain. Failover when the network host goes offline is not built, and a computer that is asleep or off is offline until it wakes. Sharing Antigravity and Copilot between computers is not available.
 - Files over the internet connector are limited to 100 MB in Messages (a Cloudflare free-plan limit). On the internet address, Messages shows the limit under the message box and names any larger file before it uploads.
 - Windows: main features tested on a real PC; temperature, lid control and window names are unavailable. Linux: written and partly tested, not run on a real machine. `pocket-dev service` uses launchd on macOS and the Task Scheduler on Windows (tested on a real PC), and systemd on Linux (not run on a real machine).
-- Experimental: Antigravity and GitHub Copilot in Chat, tested by hand on macOS only. Upcoming, not built: passkeys and fingerprint login, an Android share target, a room over the internet. See [the roadmap](ROADMAP.md).
+- Experimental: Antigravity and GitHub Copilot in Chat, tested by hand on macOS only. Upcoming, not built: passkeys and fingerprint login, an Android share target, failover when the network host goes offline. See [the roadmap](ROADMAP.md).
 
 ## Develop and test
 

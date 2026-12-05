@@ -11,6 +11,10 @@ This page separates what ships today from what is planned. **Experimental** mean
 
 Device-specific checks that are still open are listed in the [verification page](FEATURE_VERIFICATION.md).
 
+## Built, not released yet
+
+- **Connected Computers redesign:** one display name, nearby discovery, single-use invitation links (Same Wi-Fi, Quick Link or your own domain) with QR as a link, two trust levels with a yes from both computers, the AI terminal access switch, connection status and automatic reconnection, and the AI computer's own tools in chats between two computers that are both yours. Shared commands now run on Windows too. Draft notes: [RELEASE_3.1.0.md](RELEASE_3.1.0.md). Hand checks: [CONNECTED_COMPUTERS_CHECKLIST.md](CONNECTED_COMPUTERS_CHECKLIST.md).
+
 ## Experimental: Google Antigravity CLI
 
 Chat has a third engine, Antigravity (`agy`), next to Claude Code and Codex. It is **experimental**. It was tested by hand on macOS against Antigravity CLI 1.5.9 signed in with a Google account: a plain answer with thinking, a file edit and a shell command that ask permission (Approve and Deny both work), Stop, and waking a sleeping chat so it carries on with the same conversation. It has **not** been run on Windows or Linux, and other versions may differ.
@@ -55,10 +59,9 @@ Not done, or not possible:
 
 - Passkeys and fingerprint login.
 - An Android share target.
-- A room over the internet, and failover across computers when the room host goes offline.
+- Failover when the network host goes offline.
 - Sharing Antigravity and Copilot between computers. Today they work only on the computer where they are installed.
-- Shared commands on Windows. Remote commands need an OS sandbox that Windows does not provide yet.
-- Automatic switching between the Wi-Fi and internet addresses.
+- Automatic switching between the Wi-Fi and internet addresses on the phone.
 - A built-in demo mode with sample data for safe screenshots and videos.
 - Tests on a real Linux machine.
 

@@ -34,7 +34,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 ## AI Sharing
 
-**Share AI between your computers.** Pair two computers with a QR code, then share Claude or Codex with one switch. Your project stays on the computer you choose to work on.
+**Share AI between your computers.** Connect two computers from the Nearby list or with an invitation link, then share Claude or Codex with one switch. Your project stays on the computer you choose to work on.
 
 ![Pocket Dev 3 AI Sharing interface with sanitized demonstration data](media/v3/ai-sharing.png)
 
@@ -42,20 +42,20 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 *Two disposable servers on one Mac. The capture turns on Claude’s switch in the single-page AI Tools list, then opens New chat on the other computer with that shared source selected, and checks the AI-only access boundary. Physical cross-computer use and provider account permissions need manual testing.*
 
-- QR pairing that starts restricted and grants computer access only when both computers say they are mine
-- One sharing switch per provider on a single AI Tools page
-- Shared AI in New chat, the Provider menu, usage-limit actions and Workspace
-- Isolated shared sessions; provider terms apply
+- Nearby discovery on the same network, or a single-use invitation link (Same Wi-Fi, Quick Link or your own domain) that a QR can carry
+- Every connection starts restricted; full access only when both computers say “Yes, it’s mine”
+- One sharing switch per provider in AI Tools, and an AI terminal access switch for someone else’s computer
+- Shared AI in New chat, the Provider menu, usage-limit actions and Workspace; every tool card names the computer it runs on
 
 ### How to use it
 
-1. Open Connected computers in phone Settings or local Admin. Choose Show QR on one computer and Scan QR on the other. On an HTTP address, use Take QR photo or Choose QR photo. Enter connection details instead takes the code and address by hand.
-2. Every new pairing starts restricted. Both computers ask whether the other one is yours. Full access starts only when both answer Yes, it’s mine. Someone else’s computer gets only the AI you share, and AI terminal access if you turn it on in its details; each of its commands then needs your approval.
-3. A room connects computers, not phones. Connected computers shows Not in a room, You host this room or You joined this room. Leave room asks first. A host can transfer the room to an online member or end it for everyone.
+1. Open Connected computers in phone Settings or local Admin. The Nearby tab lists computers on the same network: choose Connect, the other computer accepts, and both choose Codes match when the 6-digit codes are the same.
+2. Or choose Invite a computer, pick Same Wi-Fi, Quick Link or Custom domain, then Create invite and send the link (Share link, Copy link or Show QR). It works once, within 10 minutes. On the other computer choose Join using an invite and paste the link, scan the QR or choose a QR photo, then Accept invitation.
+3. Every new connection starts restricted. Both computers ask “Is this your computer?”. Full access starts only when both answer Yes, it’s mine. Someone else’s computer gets only the AI you share, and AI terminal access if you turn it on in its details; each of its commands then needs your approval.
 4. Open AI Tools. Each provider has one switch that shares it with all connected computers, including computers that connect later.
-5. On the receiving computer, pick the shared AI in New chat, the chat’s Provider menu, a usage-limit Continue with button or Workspace → AI provider. Work on still chooses the project computer.
+5. On the receiving computer, pick the shared AI in New chat, the chat’s Provider menu, a usage-limit Continue with button or Workspace → AI provider. Work on still chooses the project computer. The chat header shows where the AI comes from and which computer it works on.
 
-**If it does not work:** Scanning this computer’s own QR is refused: show the QR on the other computer and scan that one. A computer that already has connections cannot join another room until it leaves; or show its QR and scan it from the new computer. AI-only connections do not grant files, screen or health readings. Turning a switch off or disconnecting stops affected sessions.
+**If it does not work:** Invitation already used or expired: ask for a new link. Can’t connect: the other computer may be off or on another network, so try a Quick Link invitation. You’re already connected: keep your connections, or leave that network first. Connection interrupted: Pocket Dev reconnects by itself when any route works; Retry now tries at once. Restricted connections do not grant files, screen or health readings. Turning a switch off or disconnecting stops affected sessions.
 
 **Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](UNIFIED_CONNECTIONS.md).
 
@@ -231,7 +231,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 3. Configure optional internet access from the computer’s Admin page.
 4. Keep the computer running; Pocket Dev does not wake sleeping hardware.
 5. Use the shared Local and Remote selector to copy or open the intended connection. Sharing an address does not grant a login.
-6. To pair another computer, open Connected computers instead. A login QR signs in a phone; a computer-pairing QR connects computers.
+6. To connect another computer, open Connected computers instead. A login QR signs in a phone; an invitation link, or its QR, connects a computer.
 
 **If it does not work:** Check the current address and private-network firewall rules. A Wi-Fi HTTP address supports live alerts, but browser push and phone microphone access require a supported secure context.
 
@@ -273,12 +273,13 @@ Mac native input needs local approval and OS permissions. Camera, microphone and
 Not yet certified on specific devices:
 
 - Safari compatibility and a real phone on the intended network
-- Physical phone cameras for QR scanning, and iOS and Android keyboards for guided code entry
-- Room controls, the ownership question and guided code entry on Windows (the native check is updated but has not been run)
+- Physical phone cameras for scanning an invitation QR, and iPhone and Android link handling (share sheet, the invitation page, copy and paste)
+- Invitation links, nearby discovery, the ownership question and shared AI commands between a Mac and a Windows PC, on Linux, across two Wi-Fi networks and through a custom HTTPS domain (see the Connected Computers checklist)
 - Windows physical camera, microphone and audible speaker playback
 - Native screen capture/input permissions, multiple monitors and host Stop on each supported target
 - Real provider sign-in, conversation handoff and authorized cross-computer AI with the intended accounts
 - External tunnel connectivity and real vendor browser-push delivery
 - Power controls on the intended hardware after saving work
+- macOS 15 Local Network permission and Windows Firewall UDP 5353 for nearby discovery
 
 [Verification](FEATURE_VERIFICATION.md) · [Historical validation](VALIDATION.md) · [Access](../ACCESS.md).

@@ -38,13 +38,13 @@
     "computers": {
       "title": "Connected computers",
       "steps": [
-        "Open Connected computers in phone Settings or local Admin. Choose Show QR on one computer and Scan QR on the other. On an HTTP address, use Take QR photo or Choose QR photo. Enter connection details instead takes the code and address by hand.",
-        "Every new pairing starts restricted. Both computers ask whether the other one is yours. Full access starts only when both answer Yes, it’s mine. Someone else’s computer gets only the AI you share, and AI terminal access if you turn it on in its details; each of its commands then needs your approval.",
-        "A room connects computers, not phones. Connected computers shows Not in a room, You host this room or You joined this room. Leave room asks first. A host can transfer the room to an online member or end it for everyone.",
+        "Open Connected computers in phone Settings or local Admin. The Nearby tab lists computers on the same network: choose Connect, the other computer accepts, and both choose Codes match when the 6-digit codes are the same.",
+        "Or choose Invite a computer, pick Same Wi-Fi, Quick Link or Custom domain, then Create invite and send the link (Share link, Copy link or Show QR). It works once, within 10 minutes. On the other computer choose Join using an invite and paste the link, scan the QR or choose a QR photo, then Accept invitation.",
+        "Every new connection starts restricted. Both computers ask “Is this your computer?”. Full access starts only when both answer Yes, it’s mine. Someone else’s computer gets only the AI you share, and AI terminal access if you turn it on in its details; each of its commands then needs your approval.",
         "Open AI Tools. Each provider has one switch that shares it with all connected computers, including computers that connect later.",
-        "On the receiving computer, pick the shared AI in New chat, the chat’s Provider menu, a usage-limit Continue with button or Workspace → AI provider. Work on still chooses the project computer."
+        "On the receiving computer, pick the shared AI in New chat, the chat’s Provider menu, a usage-limit Continue with button or Workspace → AI provider. Work on still chooses the project computer. The chat header shows where the AI comes from and which computer it works on."
       ],
-      "troubleshooting": "Scanning this computer’s own QR is refused: show the QR on the other computer and scan that one. A computer that already has connections cannot join another room until it leaves; or show its QR and scan it from the new computer. AI-only connections do not grant files, screen or health readings. Turning a switch off or disconnecting stops affected sessions.",
+      "troubleshooting": "Invitation already used or expired: ask for a new link. Can’t connect: the other computer may be off or on another network, so try a Quick Link invitation. You’re already connected: keep your connections, or leave that network first. Connection interrupted: Pocket Dev reconnects by itself when any route works; Retry now tries at once. Restricted connections do not grant files, screen or health readings. Turning a switch off or disconnecting stops affected sessions.",
       "video": null
     },
     "tools": {
@@ -77,7 +77,7 @@
         "Configure optional internet access from the computer’s Admin page.",
         "Keep the computer running; Pocket Dev does not wake sleeping hardware.",
         "Use the shared Local and Remote selector to copy or open the intended connection. Sharing an address does not grant a login.",
-        "To pair another computer, open Connected computers instead. A login QR signs in a phone; a computer-pairing QR connects computers."
+        "To connect another computer, open Connected computers instead. A login QR signs in a phone; an invitation link, or its QR, connects a computer."
       ],
       "troubleshooting": "Check the current address and private-network firewall rules. A Wi-Fi HTTP address supports live alerts, but browser push and phone microphone access require a supported secure context.",
       "video": null

@@ -24,7 +24,7 @@ Keep the computer awake and online. Put the phone on the same Wi-Fi and scan the
 ## 4. Work
 
 - **AI Chat:** open **Chats** and continue a Claude Code or Codex conversation from your phone.
-- **AI Sharing:** in **Settings → Connected computers**, choose **Show QR** on one computer and **Scan QR** on the other. Every pairing starts AI-only; the computer that showed the QR then asks whether the new computer is yours. Share a provider with one switch in **AI Tools**.
+- **AI Sharing:** in **Settings → Connected computers**, connect a computer from the **Nearby** tab or send it an invitation link with **Invite a computer**. Every connection starts restricted; both computers then ask whether the other one is yours. Share a provider with one switch in **AI Tools**.
 - **Workspace:** open a project once and use the editor, files, chat, terminal and Git together.
 
 [All features](FEATURES.md) · [Sharing and limits](UNIFIED_CONNECTIONS.md) · [Use it away from home](GUIDE.md#use-it-away-from-home) · [Troubleshooting](GUIDE.md#troubleshooting)

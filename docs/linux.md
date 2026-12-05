@@ -90,7 +90,7 @@ Without systemd: `nohup pocket-dev start --no-open > ~/pocket-dev.log 2>&1 &`
 
 ## Connect another computer (optional)
 
-Install Pocket Dev on the other computer the same way. In **Settings → Connected computers → Connect another computer**, choose **Show QR** on one and **Scan QR** on the other. On a plain Wi-Fi `http://` page, use **Take QR photo** or **Choose QR photo**. Every pairing starts AI-only; the computer that showed the QR asks whether the new one is yours. Then share Claude or Codex with one switch in **AI Tools**. [Connected computers and shared AI](UNIFIED_CONNECTIONS.md).
+Install Pocket Dev on the other computer the same way. In **Settings → Connected computers**, choose **Connect** next to it on the **Nearby** tab, or choose **Invite a computer** and open the link on the other computer with **Join using an invite**. Every connection starts restricted; both computers ask whether the other one is yours, and full access starts when both say yes. Then share Claude or Codex with one switch in **AI Tools**. [Connected computers and shared AI](UNIFIED_CONNECTIONS.md).
 
 ## 7. Update and uninstall
 

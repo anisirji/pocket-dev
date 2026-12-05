@@ -186,7 +186,7 @@ Use `pocket-dev setup --check` to only look, without changing anything.
 
 ### Step 10. Optional: add a second computer
 
-Install Pocket Dev on the other computer the same way. Then open **Settings → Connected computers → Connect another computer**, choose **Show QR** on one computer and **Scan QR** on the other. The computer that showed the QR asks whether the new one is yours. See `docs/UNIFIED_CONNECTIONS.md` in the package, or [Connected computers and shared AI](UNIFIED_CONNECTIONS.md).
+Install Pocket Dev on the other computer the same way. Then open **Settings → Connected computers**. Choose **Connect** next to the other computer on the **Nearby** tab, or choose **Invite a computer** and open the link on the other computer with **Join using an invite**. Both computers then ask whether the other one is yours. See `docs/UNIFIED_CONNECTIONS.md` in the package, or [Connected computers and shared AI](UNIFIED_CONNECTIONS.md).
 
 **You are done. Go to [If something goes wrong](#if-something-goes-wrong) only if you got stuck.**
 
@@ -317,7 +317,7 @@ It shows each command before it runs anything. **All of these are optional.**
 
 ### Step 10. Optional: add a second computer
 
-Install Pocket Dev on the other computer, then pair them: **Show QR** on one, **Scan QR** on the other. See [Connected computers and shared AI](UNIFIED_CONNECTIONS.md).
+Install Pocket Dev on the other computer, then connect them from the **Nearby** tab in **Settings → Connected computers**, or with an invitation link. See [Connected computers and shared AI](UNIFIED_CONNECTIONS.md).
 
 **You are done.**
 
@@ -443,7 +443,7 @@ It shows each command before it runs anything. **All of these are optional.**
 
 ### Step 10. Optional: add a second computer
 
-Install Pocket Dev on the other computer, then pair them: **Show QR** on one, **Scan QR** on the other. See [Connected computers and shared AI](UNIFIED_CONNECTIONS.md).
+Install Pocket Dev on the other computer, then connect them from the **Nearby** tab in **Settings → Connected computers**, or with an invitation link. See [Connected computers and shared AI](UNIFIED_CONNECTIONS.md).
 
 **You are done.**
 

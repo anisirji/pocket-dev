@@ -684,8 +684,8 @@ export function openConnectedComputers({ request = window.api, join } = {}) {
   function showHelp() {
     setView('help', 'Help & Permissions');
     const topics = [
-      ['My computer', 'Choose this only for computers you own. It takes effect when both computers have said yes for each other. Then each can open the other: files, terminals, chats and settings, and every supported AI.'],
-      ['Someone else’s', 'The computer stays connected but cannot open this one. You decide which AI it may use.'],
+      ['My computer', 'Choose this only for computers you own. It takes effect when both computers have said yes for each other. Then each can open the other: files, terminals, chats and settings, and every supported AI. In a chat, that AI can also use its own tools on the computer it comes from. Each tool card names the computer it runs on.'],
+      ['Someone else’s', 'The computer stays connected but cannot open this one. You decide which AI it may use, and whether its AI may run commands here.'],
       ['AI terminal access', 'Off by default. When on, shared AI from that computer can ask to run commands here. Each command needs your approval, runs as your user account with network access, and can change files outside the project. Turning it off stops running commands.'],
       ['AI sharing', 'Sharing Claude or Codex lets another computer use that AI with your account. When you use AI shared with you, the project content it needs goes to that computer and its AI service. Turn a switch off to stop at once.'],
       ['What goes over the network', 'Computers share their names, device details and whether they are online. Beyond that, only what you use travels: files you open, terminal output, chats and AI requests. Wi-Fi connections stay on your local network. Internet connections use a secure link.'],

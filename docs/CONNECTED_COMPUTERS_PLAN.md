@@ -101,8 +101,10 @@ These choices shape every phase. Each one is recorded here so a later phase does
 ### Phase 8. Real devices, documentation and release notes
 
 - [ ] Mac to Windows laptop through its Quick Link: pairing by link, shared Claude commands (`git clone`, `npm install`, a build), cancellation mid-build, revocation mid-command.
-- [ ] Update `docs/UNIFIED_CONNECTIONS.md`, the feature catalogue, the README section and release-notes text. No publish.
-- [ ] Write the manual checklist for what could not be run here: Windows to Windows, Linux, iPhone and Android link handling, different Wi-Fi networks, a custom HTTPS domain.
+- [x] Update `docs/UNIFIED_CONNECTIONS.md`, the feature catalogue, the README section and release-notes text. No publish.
+  Evidence: `docs/UNIFIED_CONNECTIONS.md` rewritten for the current screens; catalogue, README, FEATURES, GUIDE, REFERENCE, llms.txt, the skill, platform guides, Admin and Help & Permissions text updated; draft `docs/RELEASE_3.1.0.md` (version unchanged at 3.0.3); `render-feature-docs.mjs --check`, `check-feature-docs.mjs` and full `npm test` pass (5 December 2026).
+- [x] Write the manual checklist for what could not be run here: Windows to Windows, Linux, iPhone and Android link handling, different Wi-Fi networks, a custom HTTPS domain.
+  Evidence: `docs/CONNECTED_COMPUTERS_CHECKLIST.md`, 19 numbered checks including Mac to Windows through Quick Link, Quick Link restart, macOS 15 Local Network and Windows UDP 5353.
 
 ## Verification for every phase
 

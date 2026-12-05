@@ -263,25 +263,36 @@ Lid sleep on/off, sleep while lid sleep is off, and force shutdown need administ
 
 ## Connected computers in detail
 
-Connections reuse the existing Room networking transport. Membership, target-owned permissions and the AI source are separate concepts. Personal computer access requires target approval. AI Tools provides one sharing switch per provider for all connected computers, including computers that connect later. This default grants AI access only; computer access still requires separate approval. Older individual grants remain limited to their selected recipients until the owner enables sharing with all computers. The source shows who it is sharing with, and the receiver can open an available AI directly in New chat. Device requests carry persistent signing identities. AI sessions use an end-to-end encrypted WebSocket channel, including through the network host.
+Connections reuse the existing Room networking transport; the UI calls it the network. Membership, target-owned permissions and the AI source are separate concepts. Full computer access needs a yes from both computers, re-checked on every request. AI Tools provides one sharing switch per provider for all connected computers, including computers that connect later. This default grants AI access only. Older individual grants remain limited to their selected recipients until the owner enables sharing with all computers. Device requests carry persistent Ed25519 signing identities. AI sessions use an end-to-end encrypted WebSocket channel, including through the network host.
 
-The existing computer switcher excludes AI-only peers. Chat identifies a provider by its type and device ID, preserving conversation context when sources change. Files, commands and approval decisions execute on the selected workspace computer. Personal histories and local messages are not replicated to the network. The old tasks, mirrors, assigned controllers and room-wide permission modes are retired.
+An invitation is a link, `<base>/join#i=<payload>`, where the base is this computer's Wi-Fi, Quick Link or custom-domain address. The payload carries the host's addresses, a single-use secret, the inviter's name and system, and the expiry. Only the secret's hash is stored, in `room.json` on the host, for 10 minutes plus a short time to tell "already used" from "expired". The `/join` page reads the payload in the browser and never sends it to a server. A pasted link, the bare payload, or an older computer's `address CODE` line are all accepted.
+
+Peer calls try a working LAN address first, then the internet addresses, and remember the last one that worked. A computer announces its addresses again when its LAN IP or Quick Link URL changes, after 5 seconds of quiet.
+
+The existing computer switcher excludes restricted peers. Chat identifies a provider by its type and device ID, preserving conversation context when sources change. Workspace files, commands and approval decisions execute on the selected workspace computer; in a session between two computers that are both mine, the provider's built-in tools run on the provider computer, and every tool event carries `runsOn`. Personal histories and local messages are not replicated to the network. The old tasks, mirrors, assigned controllers and room-wide permission modes are retired.
 
 ### Connected computers API
 
-These routes are on the phone listener, need an owner login (not a collaborator or a room peer, which get 403), and follow the normal `x-pocket-dev: 1` and JSON rules. The Settings and Admin screens use them.
+These routes are on the phone listener, need an owner login (not a collaborator or a room peer, which get 403), and follow the normal `x-pocket-dev: 1` and JSON rules. The Settings and Admin screens use them. Errors carry `error` text, and a `code` where the screen needs one.
 
 | Route | What it does |
 | --- | --- |
-| `GET /api/connections` | This computer, its room (`isHost`, `hostName`, `memberCount`) and every computer with `computerAccess`, `sharing`, `receiving`, `ownership` (`ask` on the computer that showed the QR, `waiting` on the joined one) and `joinedAt`, plus provider states and AI shared with this computer. |
-| `POST /api/connections/create` | Create a room on this computer. |
-| `POST /api/connections/invite` | Make a one-time connection code and QR (`invite`, `svg`), creating a room first if needed. |
-| `POST /api/connections/join` | Join with `{ code, host, … }`. Refused with 409 when this computer already has connections, or 400 when the code is this computer’s own QR; the `error` text says what to do. The new connection is AI-only. |
-| `POST /api/connections/leave` | Leave with `{ roomId }`. `{ endRoom: true, confirmed: true }` ends the room (host only); `{ handoverTo, confirmed: true }` transfers it first. A `roomId` that no longer matches answers 409. |
-| `PATCH /api/connections/<deviceId>` | Answer the ownership question or change access: `{ computerAccess, confirmOwnership: true, joinedAt }`. Granting needs `confirmOwnership`; a stale `joinedAt` answers 409 and a departed computer 404. |
-| `PATCH /api/connections/<deviceId>/ai/<provider>` | The compatibility recipient switch: `{ enabled }` shares or stops one provider (`claude`, `codex`, `antigravity`, `copilot`) with one computer. Turning it on also enables the provider. |
+| `GET /api/connections` | This computer, its network (`isHost`, `hostName`, `memberCount`), the invitation routes (`wifi`, `quick`, `domain`), and every computer with `name`, `device`, `online`, `route`, `trust` (`ask`, `asked`, `waiting`, `mine` or `external`), `terminal`, `computerAccess`, `disconnected`, `pairedAt`, `sharing` and `receiving`, plus provider states and AI shared with this computer. |
+| `POST /api/connections/create` | Create a network on this computer. |
+| `POST /api/connections/invite` | `{ route: 'wifi' \| 'quick' \| 'domain' }` returns `{ link, expiresAt, route, svg }`, creating a network first if needed. A member asks its host for the secret. Never turns a route on. |
+| `POST /api/connections/invite/cancel` | `{ invitation }` makes that link useless at once. |
+| `POST /api/connections/join` | Join with `{ invitation }` (a link or payload). Codes: `used-code`, `expired-code`, `wrong-code`, `unreachable` or `host-unreachable`, `existing-connections` (409, this computer already has other connections). A failed join keeps existing connections. The new connection starts restricted. |
+| `POST /api/connections/leave` | Leave with `{ roomId }`. `{ endRoom: true, confirmed: true }` ends the network (host only); `{ handoverTo, confirmed: true }` transfers it first. A `roomId` that no longer matches answers 409. |
+| `PATCH /api/connections/<deviceId>` | Answer the ownership question or change access: `{ computerAccess, confirmOwnership: true, pairedAt }`, or `{ terminal, confirmTerminal: true }` for AI terminal access. Granting needs the matching confirmation; a stale `pairedAt` answers 409 and a departed computer 404. |
+| `PATCH /api/connections/<deviceId>/ai/<provider>` | The recipient switch: `{ enabled }` shares or stops one provider (`claude`, `codex`, `antigravity`, `copilot`) with one computer. Turning it on also enables the provider. |
 | `PATCH /api/connections/providers/<provider>` | The AI Tools switch, `{ enabled, allComputers: true }`, shares with all current and future connected computers. Provider state includes `sharingAll`. Turning it off stops sharing with everyone. Legacy `{ enabled }` remains a gate for individual grants and does not opt new computers in. |
+| `GET`, `POST /api/connections/<deviceId>/routes` | Route state for the Connection screen: `routes` (`lan`, `quick`, `domain`: `ok`, `down`, `off` or `unknown`), `current` and `via`. `POST` tests every route from this computer first. |
 | `POST /api/connections/<deviceId>/reconnect`, `DELETE /api/connections/<deviceId>` | Reconnect a disconnected computer with no grants, or disconnect it and clear its grants. |
+| `GET /api/nearby` | `{ available, discoverable, devices, requests }`: computers found over mDNS and this computer's nearby requests. |
+| `PUT /api/nearby/discoverable` | `{ on }` turns advertising on or off (the `discoverable` config key). |
+| `POST /api/nearby/<deviceId>/connect` | Send a connect request. 409 `existing-connections` when both computers have other connections. |
+| `POST /api/nearby/requests/<requestId>/<action>` | `accept`, `decline`, `confirm` (Codes match), `cancel` or `dismiss`. |
+| `GET`, `PUT /api/profile` | Read or set the display name, `{ name }`, 1 to 40 characters. |
 
 See [configuration, exact compatibility and validation status](UNIFIED_CONNECTIONS.md).
 

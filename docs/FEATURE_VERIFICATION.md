@@ -48,13 +48,14 @@ Screenshots and GIFs show the actual shipping UI with isolated sample data. They
 The owner’s manual approval covers the release as a whole. These device-specific checks have not been certified and remain known limitations:
 
 1. Safari compatibility and a real phone on the intended network
-2. Physical phone cameras for QR scanning, and iOS and Android keyboards for guided code entry
-3. Room controls, the ownership question and guided code entry on Windows (the native check is updated but has not been run)
+2. Physical phone cameras for scanning an invitation QR, and iPhone and Android link handling (share sheet, the invitation page, copy and paste)
+3. Invitation links, nearby discovery, the ownership question and shared AI commands between a Mac and a Windows PC, on Linux, across two Wi-Fi networks and through a custom HTTPS domain (see the Connected Computers checklist)
 4. Windows physical camera, microphone and audible speaker playback
 5. Native screen capture/input permissions, multiple monitors and host Stop on each supported target
 6. Real provider sign-in, conversation handoff and authorized cross-computer AI with the intended accounts
 7. External tunnel connectivity and real vendor browser-push delivery
 8. Power controls on the intended hardware after saving work
+9. macOS 15 Local Network permission and Windows Firewall UDP 5353 for nearby discovery
 
 Review [current GitHub checks](https://github.com/anisirji/pocket-dev/actions) too. The earlier Windows hosted-runner ZIP test returned a file-root refusal even though the selected test passed on the owner’s Windows PC. Treat that runner discrepancy as unresolved until a fresh passing check establishes otherwise. Do not describe all CI as passing.
 

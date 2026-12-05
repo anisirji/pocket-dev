@@ -7,7 +7,7 @@ Version 3.0.3 is the current npm release. It was manually tested and approved by
 ## Canonical features
 
 - [AI Chat](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#ai-chat): Pick up a Claude Code or Codex conversation on your phone, answer its approvals and switch provider or model without losing the thread. Local Antigravity and Copilot are experimental.
-- [AI Sharing](https://github.com/anisirji/pocket-dev/blob/main/docs/UNIFIED_CONNECTIONS.md): Pair two computers with a QR code, then share Claude or Codex with one switch. Your project stays on the computer you choose to work on.
+- [AI Sharing](https://github.com/anisirji/pocket-dev/blob/main/docs/UNIFIED_CONNECTIONS.md): Connect two computers from the Nearby list or with an invitation link, then share Claude or Codex with one switch. Your project stays on the computer you choose to work on.
 - [Workspace](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#workspace): Edit files, run project terminals, chat with AI and review Git changes in one VS Code-inspired workspace, on desktop or phone.
 - [Smart Notifications](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#smart-notifications): Get a temporary alert and optional short sound when a task completes, fails or needs attention.
 - [Remote Screen & Control](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#remote-screen--control): View an authorized computer's screen and choose displays or quality where supported; optional Mac input needs local approval.
