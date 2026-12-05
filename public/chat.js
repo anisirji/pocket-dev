@@ -350,6 +350,7 @@
           <button type="button" class="chat-icon chat-menu" aria-label="Chat settings">⋯</button>
         </div>
         <div class="chat-chips" role="toolbar" aria-label="Engine settings"></div>
+        <div class="chat-where" hidden></div>
       </header>
       <div class="chat-body">
         <div class="chat-scroll chat-log-scroll">
@@ -393,7 +394,7 @@
   const q = (sel) => root.querySelector(sel);
   const ui = {
     listScreen: q('.chat-list-screen'), rows: q('.chat-rows'), newBtn: q('.chat-new-btn'), close: q('.chat-close'), refresh: q('.chat-refresh'), search: q('.chat-search'),
-    convoScreen: q('.chat-convo-screen'), back: q('.chat-back'), title: q('.chat-title'), sub: q('.chat-sub'), menu: q('.chat-menu'), chips: q('.chat-chips'),
+    convoScreen: q('.chat-convo-screen'), back: q('.chat-back'), title: q('.chat-title'), sub: q('.chat-sub'), menu: q('.chat-menu'), chips: q('.chat-chips'), where: q('.chat-where'),
     scroll: q('.chat-log-scroll'), empty: q('.chat-empty'), log: q('.chat-log'), latest: q('.chat-latest'), conn: q('.chat-conn'),
     card: q('.chat-card'), work: q('.chat-work'), statusline: q('.chat-statusline'), notice: q('.chat-notice'), queue: q('.chat-queue'), files: q('.chat-files'),
     dock: q('.chat-dock'), composer: q('.chat-composer'), attach: q('.chat-attach'), input: q('.chat-input'), send: q('.chat-send'), fileInput: q('.chat-file-input'),
@@ -1392,6 +1393,16 @@
     });
   }
 
+  // In a shared chat every tool and card names the computer it runs on: the AI computer for its own tools, this one for
+  // the workspace tools.
+  const runsOnText = (ev) => `Runs on ${ev.runsOn.name}${ev.runsOn.os ? ` (${ev.runsOn.os})` : ''}`;
+  const whereTag = (ev) => {
+    if (!ev.runsOn?.name) return [];
+    const tag = el('span', 'chat-fold-where', ev.runsOn.name);
+    tag.title = runsOnText(ev);
+    return [tag];
+  };
+
   function fold(ev, cls, head, body) {
     const open = convo.expanded.has(ev.id);
     const wrap = el('div', `chat-fold ${cls}${open ? ' open' : ''}`);
@@ -1681,9 +1692,10 @@
     thinking: (ev) => fold(ev, 'chat-thinking', [el('span', 'chat-fold-name', 'Thinking…'), ...(ev.streaming ? [spinner()] : [])],
       () => el('div', 'chat-thinking-text', ev.text || '')),
     'tool-run': (ev) => fold(ev, 'chat-tool',
-      [el('span', 'chat-fold-name', ev.name), el('span', 'chat-fold-summary', ev.summary || ''), helperState(ev) === 'running' ? spinner() : runIcon(ev.status)],
+      [el('span', 'chat-fold-name', ev.name), el('span', 'chat-fold-summary', ev.summary || ''), ...whereTag(ev), helperState(ev) === 'running' ? spinner() : runIcon(ev.status)],
       () => {
         const body = el('div', 'chat-fold-body');
+        if (ev.runsOn) body.append(el('div', 'chat-runs-on', runsOnText(ev)));
         if (ev.input) body.append(el('div', 'chat-io-label', 'Input'), el('pre', 'chat-io chat-pre', ev.input));
         if (ev.output || ev.status === 'running') body.append(el('div', 'chat-io-label', 'Output'), el('pre', 'chat-io chat-pre', ev.output || '…'));
         if (ev.images?.length) body.append(el('div', 'chat-io-label', ev.images.length > 1 ? 'Images' : 'Image'), ...ev.images.map(toolImage));
@@ -1694,9 +1706,10 @@
       const { add, del } = diffStats(ev.diff || '');
       const stats = el('span', 'chat-stats');
       stats.append(el('span', 'chat-stat-add', `+${add}`), el('span', 'chat-stat-del', `−${del}`));
-      return fold(ev, 'chat-edit', [el('span', 'chat-fold-name', 'Edit'), el('span', 'chat-fold-summary', shortPath(ev.path)), stats, runIcon(ev.status)],
+      return fold(ev, 'chat-edit', [el('span', 'chat-fold-name', 'Edit'), el('span', 'chat-fold-summary', shortPath(ev.path)), stats, ...whereTag(ev), runIcon(ev.status)],
         () => {
           const body = el('div', 'chat-fold-body');
+          if (ev.runsOn) body.append(el('div', 'chat-runs-on', runsOnText(ev)));
           body.append(el('div', 'chat-edit-path', tilde(ev.path)), diffBlock(ev.diff || ''));
           return body;
         });
@@ -1739,6 +1752,13 @@
       return node;
     },
     status: (ev) => el('div', 'chat-sys', ev.text),
+    // Something a permission, sharing or the connection stopped, with what to change and on which computer.
+    blocked: (ev) => {
+      const node = el('div', 'chat-blocked');
+      node.setAttribute('role', 'note');
+      node.append(el('div', 'chat-blocked-title', ev.title), el('div', 'chat-blocked-fix', ev.fix));
+      return node;
+    },
   };
 
   function renderEvent(ev) {
@@ -1937,6 +1957,7 @@
     path.title = c.cwd;
     ui.sub.replaceChildren(badge(c.tool), path);
     renderChips();
+    renderWhere(c);
     ui.input.placeholder = `Message ${TOOLS[c.tool] || c.tool}`;
     renderComposer();
     renderStatusLine();
@@ -1945,6 +1966,32 @@
     const target = pick && pickTarget(pick);
     if (target && pickKeyOf(target) !== pickKey) renderPicker(pick);
     if (hasLayer(stack, 'settings') && ui.settingsSheet.dataset.chat !== c.id) renderSettings();
+  }
+
+  // A shared chat says where its AI comes from, which computer it works on, and whether it may run commands there.
+  // It follows Connected Computers live: the server sends the chat again when sharing, trust or terminal access change.
+  let whereKey = '';
+  function renderWhere(c) {
+    const r = c.remote;
+    const key = JSON.stringify(r ?? null);
+    if (key === whereKey) return;
+    whereKey = key;
+    ui.where.hidden = !r;
+    if (!r) return ui.where.replaceChildren();
+    const item = (label, value, cls = '') => {
+      const node = el('span', `chat-where-item${cls}`);
+      node.append(label, ...(value ? [el('b', null, value)] : []));
+      return node;
+    };
+    const items = [item('AI from ', r.provider.name), item('Working on ', r.workspace.name),
+      item(r.terminal ? 'Terminal on' : 'Terminal off', null, r.terminal ? '' : ' chat-where-off')];
+    if (r.personal) items.push(item('Full access', null));
+    else if (r.shared === false) items.push(item('Not shared', null, ' chat-where-warn'));
+    if (r.provider.online === false) items.push(item('Offline', null, ' chat-where-warn'));
+    ui.where.replaceChildren(...items);
+    ui.where.title = r.personal
+      ? `${r.provider.name} and ${r.workspace.name} are both yours, so the AI can also use ${r.provider.name}'s own tools. Project tools run on ${r.workspace.name}.`
+      : `Project tools run on ${r.workspace.name}. ${r.terminal ? 'Each command needs your approval.' : `Turn on AI terminal access for ${r.provider.name} in Connected Computers to allow commands.`}`;
   }
 
   // Rebuilding chips under a finger swallows the tap, so only rebuild when a value changed.
@@ -2094,7 +2141,9 @@
   function permissionCard(ev) {
     const card = el('div', 'chat-card-inner');
     const scroll = el('div', 'chat-card-scroll');
-    scroll.append(el('div', 'chat-card-kicker', KINDS[ev.kind] || 'Permission'), el('div', 'chat-card-title', ev.title));
+    scroll.append(el('div', 'chat-card-kicker', KINDS[ev.kind] || 'Permission'));
+    if (ev.runsOn) scroll.append(el('div', 'chat-card-where', runsOnText(ev)));
+    scroll.append(el('div', 'chat-card-title', ev.title));
     if (ev.detail) {
       if (ev.kind === 'plan') {
         const plan = el('div', 'chat-card-plan');
@@ -2180,6 +2229,7 @@
     const refresh = () => {
       submit.disabled = Object.values(answers()).some((a) => !a.length);
     };
+    if (ev.runsOn) scroll.append(el('div', 'chat-card-where', `Asked from ${ev.runsOn.name}${ev.runsOn.os ? ` (${ev.runsOn.os})` : ''}`));
     for (const qn of ev.questions) {
       const box = el('div', 'chat-q');
       if (qn.header) box.append(el('div', 'chat-card-kicker', qn.header));

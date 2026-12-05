@@ -91,9 +91,12 @@ These choices shape every phase. Each one is recorded here so a later phase does
 
 ### Phase 7. Chat and Workspace in personal sessions
 
-- [ ] In a mutually trusted session the provider's own tools run on the provider computer, and the workspace tools run on the workspace computer. Each tool card names its computer.
-- [ ] Approval cards always name the execution computer. A blocked operation shows a card that says what to change and where.
-- [ ] Restricted sessions keep the provider's own tools off. Changes to sharing and trust show up in open chats at once.
+- [x] In a mutually trusted session the provider's own tools run on the provider computer, and the workspace tools run on the workspace computer. Each tool card names its computer.
+  Evidence: `src/chat/remote.js` decides "personal" only from the provider's own `connections.trusted`; `remote-claude.js` adds Claude's built-in tools, `remote-codex.js` keeps Codex's shell and sandbox. `test/personal-sessions.test.mjs` runs a built-in Bash on two real servers: it writes in Laptop's home after a card, never in Studio's; every tool run carries `runsOn`. `check-personal-sessions` shows the "Laptop" tag and "Runs on Laptop (macOS)".
+- [x] Approval cards always name the execution computer. A blocked operation shows a card that says what to change and where.
+  Evidence: workspace and forwarded cards carry `runsOn` in shared chats (local chats run everything on the computer you are on, so their cards are unchanged). `blockedCard` covers terminal off, full access ended, sharing off and an unreachable computer, for example "Turn on AI terminal access for Ani's Mac in Connected Computers on Studio." Unit tests plus `check-personal-sessions` approval and blocked screens at 390 px dark and 1280 px light.
+- [x] Restricted sessions keep the provider's own tools off. Changes to sharing and trust show up in open chats at once.
+  Evidence: a forged init (`personal`, `builtins`, extra tools and settings) still gets `tools: []`, workspace-only MCP, no hooks, plugins or setting sources; one-sided yes gets none (two-server test). The provider re-checks trust on every message and on each connection change and closes with 4401 or 4402; the workspace ends a personal session as soon as its own trust drops, says so in the chat, and the next turn starts restricted in the same chat; gaining trust makes the session stale so the next turn has the built-in tools. The chat header ("AI from", "Working on", "Terminal on/off", "Full access") updates live. Phase 4 revocation tests stay green.
 
 ### Phase 8. Real devices, documentation and release notes
 
