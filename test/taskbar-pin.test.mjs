@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   pin, unpin, pinStep, pinCheckLine, pinCommand, postinstallPin, describePin, readRecord, macLauncher, linuxLauncher, linuxEntry, winVbs,
-  WIN_LNK_SCRIPT, shq, PIN_COMMAND, parseDockUrls,
+  WIN_LNK_SCRIPT, shq, PIN_COMMAND, parseDockUrls, temporary,
 } from '../src/setup/taskbar-pin.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -190,6 +190,9 @@ test('Windows: unpin deletes the shortcuts, the launcher and the icon and says h
 test('Windows: the launcher text doubles quotes so a path cannot break out of the script', () => {
   const vbs = winVbs({ node: 'C:\\Program Files\\nodejs\\node.exe', cli: 'C:\\Users\\a b\\bin\\pocket-dev.js' });
   assert.match(vbs, /sh\.Run\("""C:\\Program Files\\nodejs\\node\.exe"" ""C:\\Users\\a b\\bin\\pocket-dev\.js"" admin", 0, True\)/);
+  assert.match(vbs, /If fso\.FileExists\("C:\\Users\\a b\\bin\\pocket-dev\.js"\) Then/);
+  assert.match(vbs, /ElseIf sh\.Run\("cmd \/c where pocket-dev", 0, True\) = 0 Then\r\n  code = sh\.Run\("cmd \/c pocket-dev admin", 0, True\)/);
+  assert.match(vbs, /MsgBox "This shortcut points to a Pocket Dev that is no longer installed here\./);
 });
 
 // ---- Linux -----------------------------------------------------------------------------------------------------------
@@ -241,7 +244,9 @@ test('the shell launcher opens nothing and says so when Pocket Dev is not runnin
   fs.writeFileSync(fakeNode, '#!/bin/sh\n[ -f "$PD_UP" ] && exit 0\nexit 1\n', { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'notify-send'), `#!/bin/sh\nprintf '%s | %s' "$1" "$2" > ${shq(note)}\n`, { mode: 0o755 });
   const script = path.join(dir, 'launch.sh');
-  fs.writeFileSync(script, linuxLauncher({ node: fakeNode, cli: '/x/pocket dev/cli.js' }), { mode: 0o755 });
+  const cli = path.join(dir, 'pocket dev', 'cli.js');
+  fs.mkdirSync(path.dirname(cli)); fs.writeFileSync(cli, '');
+  fs.writeFileSync(script, linuxLauncher({ node: fakeNode, cli }), { mode: 0o755 });
   const run = (extra) => spawnSync('/bin/sh', [script], { env: { PATH: `${bin}:/usr/bin:/bin`, ...extra } });
   assert.equal(run({}).status, 0);
   assert.match(fs.readFileSync(note, 'utf8'), /^Pocket Dev Admin \| Pocket Dev is not running\. Start it with: pocket-dev start/);
@@ -252,8 +257,27 @@ test('the shell launcher opens nothing and says so when Pocket Dev is not runnin
   fs.rmSync(dir, { recursive: true });
 });
 
+test('the shell launcher whose install is gone uses pocket-dev on PATH, and says the install moved only when none is found', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-launcher-'));
+  const bin = path.join(dir, 'bin');
+  fs.mkdirSync(bin);
+  const note = path.join(dir, 'note'), ran = path.join(dir, 'ran');
+  fs.writeFileSync(path.join(bin, 'notify-send'), `#!/bin/sh\nprintf '%s' "$2" > ${shq(note)}\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'pocket-dev'), `#!/bin/sh\nprintf '%s' "$1" > ${shq(ran)}\n`, { mode: 0o755 });
+  const script = path.join(dir, 'launch.sh');
+  fs.writeFileSync(script, linuxLauncher({ node: '/gone/node', cli: '/gone/pocket-dev/bin/pocket-dev.js' }), { mode: 0o755 });
+  assert.equal(spawnSync('/bin/sh', [script], { env: { PATH: `${bin}:/usr/bin:/bin`, HOME: dir } }).status, 0);
+  assert.equal(fs.readFileSync(ran, 'utf8'), 'admin');
+  assert.equal(fs.existsSync(note), false);
+  assert.match(linuxLauncher({ node: NODE, cli: CLI }), /no longer installed here\. In a terminal, run: pocket-dev admin pin/);
+  fs.rmSync(dir, { recursive: true });
+});
+
 test('the macOS launcher shows a dialog instead of a silent failure', () => {
-  assert.match(macLauncher({ node: NODE, cli: CLI }), /osascript -e 'display dialog "Pocket Dev is not running\./);
+  const script = macLauncher({ node: NODE, cli: CLI });
+  assert.match(script, /osascript -e 'on run argv' -e 'display dialog \(item 1 of argv\)/);
+  assert.match(script, /TEXT='Pocket Dev is not running\./);
+  assert.match(script, /PATH="\$PATH:\/usr\/local\/bin:\/opt\/homebrew\/bin:\$HOME\/\.local\/bin/);
 });
 
 test('pocket-dev admin in a folder with no running server prints the plain message and fails', () => {
@@ -380,6 +404,17 @@ test('postinstall: does nothing for a local install, npx, CI, the opt-out or an 
     assert.equal(calls.length, 0);
     assert.equal(files.size, 0);
   }
+});
+
+test('postinstall: a trial install into a temporary folder never touches the Dock', () => {
+  for (const cli of ['/private/tmp/verify-prefix/lib/node_modules/@anisirji/pocket-dev/bin/pocket-dev.js', '/var/folders/q7/T/x/bin/pocket-dev.js', path.join(os.tmpdir(), 'p', 'bin', 'pocket-dev.js')]) {
+    const { d, calls, files } = fixture('darwin');
+    d.cli = cli;
+    assert.equal(postinstallPin(GLOBAL, d), null, cli);
+    assert.equal(calls.length + files.size, 0);
+  }
+  assert.equal(temporary('/Users/ani/.local/lib/node_modules/@anisirji/pocket-dev/bin/pocket-dev.js'), false);
+  assert.equal(temporary('/tmpfiles/pocket-dev.js'), false);
 });
 
 test('postinstall: a global install on a desktop pins, prints one plain line, and records it', () => {

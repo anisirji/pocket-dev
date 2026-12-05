@@ -14,6 +14,9 @@ import { PACKAGE_ROOT, STATE_DIR } from '../core/paths.js';
 export const APP_NAME = 'Pocket Dev Admin';
 export const PIN_COMMAND = 'pocket-dev admin pin';
 const NOT_RUNNING = 'Pocket Dev is not running. Start it with: pocket-dev start (or pocket-dev service install).';
+// The launcher remembers the install it was made from. When that install is gone (npm moved it, a Node version manager
+// switched, a test installed into a temporary folder), it looks for pocket-dev on the usual paths before giving up.
+const MOVED = 'This shortcut points to a Pocket Dev that is no longer installed here. In a terminal, run: pocket-dev admin pin';
 
 export function realPinDeps(platform = process.platform, overrides = {}) {
   const run = (cmd, args, { input, env } = {}) => {
@@ -48,10 +51,19 @@ function shLauncher(d, { message }) {
 # Opens the Admin page of the Pocket Dev running on this computer. It starts nothing.
 NODE=${shq(d.node)}
 CLI=${shq(d.cli)}
+# Opened from the Dock or a menu, PATH is short, so the usual install folders are added.
+PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:$HOME/.local/bin:$HOME/.npm-global/bin"
 [ -x "$NODE" ] || NODE=$(command -v node)
-if [ -z "$NODE" ] || ! "$NODE" "$CLI" admin >/dev/null 2>&1; then
-${message}
+if [ -n "$NODE" ] && [ -f "$CLI" ]; then
+  "$NODE" "$CLI" admin >/dev/null 2>&1 && exit 0
+  TEXT=${shq(NOT_RUNNING)}
+elif PD=$(command -v pocket-dev); then
+  "$PD" admin >/dev/null 2>&1 && exit 0
+  TEXT=${shq(NOT_RUNNING)}
+else
+  TEXT=${shq(MOVED)}
 fi
+${message}
 `;
 }
 
@@ -79,8 +91,7 @@ function macPlist() {
 }
 
 export function macLauncher(d) {
-  const dialog = `display dialog "${NOT_RUNNING}" with title "${APP_NAME}" buttons {"OK"} default button "OK" with icon caution`;
-  return shLauncher(d, { message: `  /usr/bin/osascript -e ${shq(dialog)} >/dev/null 2>&1` });
+  return shLauncher(d, { message: `/usr/bin/osascript -e 'on run argv' -e 'display dialog (item 1 of argv) with title "${APP_NAME}" buttons {"OK"} default button "OK" with icon caution' -e 'end run' "$TEXT" >/dev/null 2>&1` });
 }
 
 const dockEntry = (app) => `<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>${xml(pathToFileURL(`${app}/`).href)}</string><key>_CFURLStringType</key><integer>15</integer></dict><key>file-label</key><string>${APP_NAME}</string></dict><key>tile-type</key><string>file-tile</string></dict>`;
@@ -198,10 +209,25 @@ const mac = {
 // Windows does not let a program pin itself to the taskbar. This makes the shortcut and the person pins it: right-click, Pin to taskbar.
 const winDir = (d) => path.win32.join(d.env.APPDATA || path.win32.join(d.home, 'AppData', 'Roaming'), 'Pocket Dev');
 
+// When the remembered install is gone, `where pocket-dev` finds the npm command on PATH, which Windows gives shortcuts in full.
 export function winVbs(d) {
   const cmd = `"${d.node}" "${d.cli}" admin`;
   const vb = (s) => s.replaceAll('"', '""');
-  return `' Opens the Admin page of the Pocket Dev running on this computer. It starts nothing and leaves no console open.\r\nSet sh = CreateObject("WScript.Shell")\r\ncode = sh.Run("${vb(cmd)}", 0, True)\r\nIf code <> 0 Then MsgBox "${NOT_RUNNING}", 48, "${APP_NAME}"\r\n`;
+  return [
+    `' Opens the Admin page of the Pocket Dev running on this computer. It starts nothing and leaves no console open.`,
+    `Set sh = CreateObject("WScript.Shell")`,
+    `Set fso = CreateObject("Scripting.FileSystemObject")`,
+    `If fso.FileExists("${vb(d.cli)}") Then`,
+    `  code = sh.Run("${vb(cmd)}", 0, True)`,
+    `ElseIf sh.Run("cmd /c where pocket-dev", 0, True) = 0 Then`,
+    `  code = sh.Run("cmd /c pocket-dev admin", 0, True)`,
+    `Else`,
+    `  MsgBox "${MOVED}", 48, "${APP_NAME}"`,
+    `  WScript.Quit`,
+    `End If`,
+    `If code <> 0 Then MsgBox "${NOT_RUNNING}", 48, "${APP_NAME}"`,
+    '',
+  ].join('\r\n');
 }
 
 // Paths arrive in environment variables, so nothing is spliced into the script.
@@ -291,9 +317,9 @@ const linuxPaths = (d) => {
 const desktopQuote = (s) => `"${String(s).replace(/(["`$\\])/g, '\\$1').replaceAll('%', '%%')}"`;
 
 export function linuxLauncher(d) {
-  const message = `  if command -v notify-send >/dev/null 2>&1; then notify-send ${shq(APP_NAME)} ${shq(NOT_RUNNING)}
-  elif command -v zenity >/dev/null 2>&1; then zenity --warning --title ${shq(APP_NAME)} --text ${shq(NOT_RUNNING)}
-  else xmessage ${shq(NOT_RUNNING)} >/dev/null 2>&1; fi`;
+  const message = `if command -v notify-send >/dev/null 2>&1; then notify-send ${shq(APP_NAME)} "$TEXT"
+elif command -v zenity >/dev/null 2>&1; then zenity --warning --title ${shq(APP_NAME)} --text "$TEXT"
+else xmessage "$TEXT" >/dev/null 2>&1; fi`;
   return shLauncher(d, { message });
 }
 
@@ -398,6 +424,13 @@ export function unpin(d) {
   } catch (err) { return { changed: false, lines: [`Could not do it: ${err.message}`] }; }
 }
 
+const TEMP_ROOTS = ['/tmp/', '/private/tmp/', '/var/folders/', '/private/var/folders/'];
+export function temporary(file, tmp = os.tmpdir()) {
+  const full = path.resolve(String(file ?? '')) + '/';
+  const roots = [...TEMP_ROOTS, tmp && path.resolve(tmp) + path.sep, tmp && (() => { try { return fs.realpathSync(tmp) + path.sep; } catch { return null; } })()].filter(Boolean);
+  return roots.some((root) => full.startsWith(root));
+}
+
 // `npm install -g` runs this through scripts/postinstall.js. It acts only for a global install on a desktop, so npx, a local
 // install and CI never touch a Dock, and it never throws. Returns the one line to print, or null when it did nothing.
 export function postinstallPin(env = process.env, d = realPinDeps()) {
@@ -406,6 +439,8 @@ export function postinstallPin(env = process.env, d = realPinDeps()) {
     if (env.npm_config_global !== 'true') return null;
     if (!off(env.CI) || env.POCKET_DEV_NO_PIN === '1') return null;
     if (unsupportedReason(d)) return null;
+    // A trial install into a temporary folder would leave the real Dock pointing at a folder that is soon deleted.
+    if (temporary(d.cli, d.tmp)) return null;
     if (d.platform === 'linux' && !(env.DISPLAY || env.WAYLAND_DISPLAY || env.XDG_CURRENT_DESKTOP)) return null;
     const result = pin(d, { via: 'install', quiet: true });
     const tail = 'Undo: pocket-dev admin unpin. Skip next time: POCKET_DEV_NO_PIN=1.';
