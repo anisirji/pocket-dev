@@ -24,7 +24,7 @@ Already installed? Run `pocket-dev update`, or use **Update** in local Admin. Yo
 
 ### Your name
 
-- Pocket Dev asks for your name once, on new and upgraded installs. Other computers show it.
+- Pocket Dev asks for your name once, on new and upgraded installs (in the browser and in `pocket-dev setup`). Other computers show it.
 - Change it in **Connected Computers → ⋯ → Change display name**, from Admin, or with `pocket-dev config set displayName`.
 - Each computer also shares its system, hostname and whether it is a laptop or desktop. The machine switcher uses these to tell computers with the same name apart.
 - A name is a label. It never proves who owns a computer.
@@ -85,6 +85,10 @@ Already installed? Run `pocket-dev update`, or use **Update** in local Admin. Yo
 
 - Local Admin opens the same Connected Computers screen. An invitation link opened on the computer lands on **Join computer**.
 - Help & Permissions, the in-app guides, the README and the feature pages describe the new screens.
+
+### Fixes
+
+- **Admin shortcut said "not running" while Pocket Dev was running.** The Dock, Start menu or app-menu shortcut remembered the folder Pocket Dev was installed in. When that folder went away (a Node version switch, or a trial install into a temporary folder), every click said Pocket Dev was not running. The shortcut now finds `pocket-dev` on the usual paths. If it finds none, it says the install moved and to run `pocket-dev admin pin`. An install into a temporary folder no longer adds a shortcut. Already affected? Run `pocket-dev admin pin` once.
 
 ## Known limits
 
