@@ -672,6 +672,20 @@ async function handleApi(req, res, url) {
     return sendJson(res, 403, { error: 'This page is older than the server. Reload Pocket Dev and try again.' });
   }
   if (MUTATING.has(req.method) && !sameOrigin(req)) return sendJson(res, 403, { error: 'Cross-origin request refused.' });
+  if (resource === 'claude-accounts') {
+    if (collaborators.guest(req) || !auth.deviceFor(req)) return sendJson(res, 403, { error: 'Only the owner can manage Claude accounts.' });
+    if (req.method === 'GET' && !key) return sendJson(res, 200, { accounts: await claudeProvider.accounts.list() });
+    if (req.method === 'POST' && !key) {
+      try { return sendJson(res, 200, { account: claudeProvider.accounts.add((await readJson(req)).name) }); }
+      catch (error) { return sendJson(res, 400, { error: error.message }); }
+    }
+    if (req.method === 'POST' && key && url.pathname.endsWith('/login')) {
+      if (!(await claudeProvider.accounts.list()).some((a) => a.value === key)) return sendJson(res, 404, { error: 'Unknown account.' });
+      claudeProvider.accounts.login(key);
+      return sendJson(res, 200, { started: true });
+    }
+    return sendJson(res, 404, { error: 'Not found.' });
+  }
   if (resource === 'connections' || url.pathname === '/api/ai/providers') {
     return connections.handleApi(req, res, url, { readJson, sendJson, owner: !collaborators.guest(req) && Boolean(auth.deviceFor(req)) });
   }

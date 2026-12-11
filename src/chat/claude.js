@@ -3,10 +3,18 @@ import path from 'node:path';
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { claudeLimitNotice } from './limits.js';
 import { findBin, nativeBin, engineEnv, ENGINE_SETTINGS, cap, lineDiff, INPUT_MAX } from './env.js';
+import { accountChoices, accountDir, markLimited, nextAccount, listWithStatus, addAccount, signIn } from './claude-accounts.js';
 import { saveToolImages, resultText } from './tool-images.js';
 
 const CLAUDE_BIN = process.env.POCKET_DEV_CLAUDE || nativeBin(findBin('claude')) || '/usr/local/bin/claude';
 export const isInstalled = () => fs.existsSync(CLAUDE_BIN);
+
+// Claude accounts for the Settings page: who is signed in, add one, and sign one in through Claude's own browser login.
+export const accounts = {
+  list: () => listWithStatus(CLAUDE_BIN),
+  add: (name) => { const a = addAccount(name); void signIn(CLAUDE_BIN, a.value).catch(() => {}); return { value: a.value, label: a.label }; },
+  login: (value) => { void signIn(CLAUDE_BIN, value).catch(() => {}); },
+};
 
 // The permission modes `claude --help` lists for --permission-mode in 2.1.139.
 const MODES = [
@@ -69,10 +77,12 @@ export async function listModels() {
 }
 
 export async function settingsSchema() {
+  const accounts = accountChoices();
   return [
     { key: 'model', label: 'Model', default: 'default', custom: true, choices: await listModels() },
     { key: 'mode', label: 'Mode', default: 'default', choices: MODES },
     { key: 'effort', label: 'Effort', default: 'default', choices: EFFORTS },
+    ...(accounts.length ? [{ key: 'account', label: 'Account', default: 'default', choices: accounts }] : []),
   ];
 }
 
@@ -341,6 +351,7 @@ export function createClaudeEngine(chat, restricted = null) {
       case 'rate_limit_event': {
         const notice = claudeLimitNotice(m.rate_limit_info, (chat.limitSeen ??= new Map()));
         if (notice) chat.emit(notice);
+        if (notice?.type === 'error') void moveToNextAccount(m.rate_limit_info?.resetsAt);
         return;
       }
       case 'stream_event':
@@ -384,9 +395,26 @@ export function createClaudeEngine(chat, restricted = null) {
     chat.changed();
   }
 
+  // A limit is per account. Switch this chat to the next signed-in account; the next message resumes the same session there.
+  async function moveToNextAccount(resetsAt) {
+    const current = chat.settings.account ?? 'default';
+    markLimited(current, resetsAt > 1e12 ? resetsAt : resetsAt * 1000);
+    const next = await nextAccount(CLAUDE_BIN, current).catch(() => null);
+    if (!next || chat.settings.account === next.value) return;
+    chat.settings = { ...chat.settings, account: next.value };
+    engine.stale = true;
+    chat.emit({ type: 'status', text: `Switched to ${next.label}. Send your message again to continue this chat there.` });
+    chat.changed();
+  }
+
   const engine = {
     async start() {
-      const { model, mode, effort } = chat.settings;
+      const { model, mode, effort, account } = chat.settings;
+      // Each account is its own login folder; chats are shared, so a session resumes under any of them.
+      const env = engineEnv();
+      const configDir = accountDir(account);
+      if (configDir) env.CLAUDE_CONFIG_DIR = configDir;
+      else if (account && account !== 'default') delete env.CLAUDE_CONFIG_DIR;
       const bypass = mode === 'bypassPermissions';
       q = query({
         prompt: input,
@@ -400,7 +428,7 @@ export function createClaudeEngine(chat, restricted = null) {
           allowedTools: chat.grants,
           includePartialMessages: true,
           pathToClaudeCodeExecutable: CLAUDE_BIN,
-          env: engineEnv(),
+          env,
           settings: ENGINE_SETTINGS,
           settingSources: ['user', 'project', 'local'],
           canUseTool,

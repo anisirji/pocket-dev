@@ -45,6 +45,7 @@
       <section data-mount="service"></section>
       <section data-mount="collaborators"></section>
       <section data-mount="tools"></section>
+      <section data-mount="claude-accounts"></section>
       <section>
         <h3>Devices</h3>
         <p class="st-summary"></p>
@@ -135,7 +136,7 @@
   ];
   for (const section of originalSections) {
     const mount = section.dataset.mount;
-    section.dataset.settingsPage = mount === 'connection' ? 'connection' : mount === 'service' ? 'service' : mount === 'tools' ? 'tools'
+    section.dataset.settingsPage = mount === 'connection' ? 'connection' : mount === 'service' ? 'service' : mount === 'tools' || mount === 'claude-accounts' ? 'tools'
       : section.querySelector('.st-summary, .st-stepper, [data-form="password"], [data-act="qr"]') ? 'security' : 'controls';
     if (mount === 'collaborators' || section.querySelector('[data-act="room"], [data-act="logout"]')) section.remove();
   }
@@ -239,6 +240,7 @@
         const module = await import('/service.js'); if (active()) await module.renderServiceSection(mount, api);
       } else if (frame.category === 'tools') {
         const module = await import('/setup-tools.js'); if (active()) await module.renderToolsSection(mount, api);
+        const accounts = await import('/claude-accounts.js'); const accountsMount = $('[data-mount="claude-accounts"]'); if (active() && accountsMount) await accounts.renderClaudeAccounts(accountsMount, api);
       } else if (frame.category === 'security') {
         $('.st-summary').textContent = 'Reading logged-in devices…';
         if (!settings) for (const button of sheet.querySelectorAll('[data-step], [data-act=limit]')) button.disabled = true;
