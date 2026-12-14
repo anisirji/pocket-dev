@@ -23,7 +23,7 @@ Before you start: install the same build on every computer, set a different disp
 
 ## Windows to Windows
 
-8. [ ] Connect two Windows PCs on the same Wi-Fi from the **Nearby** tab (Connect, Accept, Codes match), then repeat steps 3 to 6 with one PC as the AI and the other as the workspace.
+8. [ ] _Partly checked 14 Dec 2026 (`c898e28`): the Nearby flow (Connect, Accept, Codes match) works between a Mac and a Windows PC; two Windows PCs and steps 3 to 6 are still open._ Connect two Windows PCs on the same Wi-Fi from the **Nearby** tab (Connect, Accept, Codes match), then repeat steps 3 to 6 with one PC as the AI and the other as the workspace.
    Expected: same results as above; Windows Firewall asks once for Node.js on private networks.
 
 ## Linux
@@ -57,7 +57,7 @@ Before you start: install the same build on every computer, set a different disp
 
 18. [ ] **macOS 15 Local Network prompt.** On a Mac running macOS 15 or later, start Pocket Dev for the first time and open the **Nearby** tab.
     Expected: macOS asks for Local Network permission for Pocket Dev (or Node.js); after **Allow**, nearby computers appear. After **Don’t Allow**, the tab says **No nearby computers found** and invitation links still work.
-19. [ ] **Windows Firewall and UDP 5353.** On a Windows PC with a fresh Node.js firewall rule, open **Nearby** while a Mac on the same Wi-Fi runs Pocket Dev.
+19. [x] **Windows Firewall and UDP 5353.** _Done 14 Dec 2026, commit `c898e28`: Windows 10 PC (existing Node.js rule, no change needed) and a Mac on macOS 14.5 found each other both ways on Nearby._ On a Windows PC with a fresh Node.js firewall rule, open **Nearby** while a Mac on the same Wi-Fi runs Pocket Dev.
     Expected: each sees the other. If not, note the firewall rule that fixes it (inbound UDP 5353 for Node.js, private networks).
 
 ## Test scripts to update

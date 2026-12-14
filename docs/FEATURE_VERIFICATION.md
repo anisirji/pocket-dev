@@ -1,22 +1,22 @@
-# Version 3.0.3 verification
+# Version 3.1.0 verification
 
 | Item | Status |
 | --- | --- |
 | Implementation | Complete |
-| Manual testing | Completed by the owner; release approved on 30 November 2026 |
-| npm | 3.0.3 published as `latest` |
+| Manual testing | In progress |
+| npm | 3.1.0 published as `latest` |
 | GitHub release | Published |
 
-npm 3.0.3 published as latest after the owner completed manual testing. It includes everything since 3.0.1 (3.0.2 was never published): explicit room controls, own-QR guidance, the HTTP QR-photo fallback, AI-only pairing with the ownership question, guided code entry and single-page AI sharing.
+npm 3.1.0 published as latest on 14 December 2026: Connected Computers with nearby discovery, invitation links and two trust levels, plus Windows fixes. Owner hand checks are not complete.
 
 ## What was tested
 
-- The owner tested 3.0.3 by hand and approved it for release on 30 November 2026.
-- macOS Chrome browser checks: QR pairing at 320, 390 and 1280 px, including a real insecure HTTP LAN origin, native photo input and real QR-image decoding; the ownership question on the computer that showed the QR; guided code entry by typing and pasting; room create, join, leave, transfer and end; Settings at 320 to 1280 px; two-server AI sharing, revocation, normal Chat, usage-limit fallback and Workspace provider lists.
-- API tests with real disposable servers: AI-only pairing, the ownership question surviving a restart, one-direction grants, stale or departed answers refused, confirmed room ending, host transfer and preserved state on failed attempts.
-- Native Windows 11 with Edge 158: Admin and the single-page AI Tools controls at 390×900 and 1280×900 (3.0.3); QR pairing and Settings (3.0.1).
+- Full automated suite on a physical Mac (macOS 14.5, arm64) at c898e28: 1094 tests, 1090 pass, 0 fail, 4 skipped.
+- Full automated suite on a physical Windows 10 PC at c898e28: 1094 tests, 1042 pass, 0 fail, 52 skipped (each skip names the macOS or Linux tool it needs).
+- Live between that Mac and PC on one Wi-Fi with fresh servers: Nearby discovery both ways, Connect, Accept, matching 6-digit code, Codes match on both, then connected and online (15/15).
+- Installed on both computers: each lists the other on Nearby and the existing connection stayed online.
 
-Exact scopes, counts and earlier runs are in [VALIDATION.md](VALIDATION.md) and [QR_PAIRING_UI_VALIDATION.md](QR_PAIRING_UI_VALIDATION.md). Release notes: [RELEASE_3.0.3.md](RELEASE_3.0.3.md).
+Exact scopes, counts and earlier runs are in [VALIDATION.md](VALIDATION.md) and [QR_PAIRING_UI_VALIDATION.md](QR_PAIRING_UI_VALIDATION.md). Release notes: [RELEASE_3.1.0.md](RELEASE_3.1.0.md).
 
 ## Platforms
 

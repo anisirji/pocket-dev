@@ -11,7 +11,7 @@ export const anchor = name => name.toLowerCase().replace(/[^a-z0-9 -]/g, '').rep
 const safeFile = value => typeof value === 'string' && !path.isAbsolute(value) && !value.split('/').includes('..') && !/[?#\\]/.test(value);
 const youtube = value => typeof value === 'string' && /^https:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=[\w-]{11}|youtu\.be\/[\w-]{11})$/.test(value);
 export function validateCatalog(c, { files = true } = {}) {
-  if (!/^3\.0\.\d+$/.test(c.targetVersion) || !['pending','owner-approved'].includes(c.release?.manualStability) || !['not approved','approved','published'].includes(c.release?.npmPublication)) throw Error('Preserve the Version 3 patch version and explicit release gate.');
+  if (!/^3\.\d+\.\d+$/.test(c.targetVersion) || !['pending','owner-approved'].includes(c.release?.manualStability) || !['not approved','approved','published'].includes(c.release?.npmPublication)) throw Error('Preserve the Version 3 patch version and explicit release gate.');
   if (c.features.length !== 10 || c.features.filter(f => f.group === 'Core').map(f => f.id).join(',') !== 'ai-chat,ai-sharing,workspace') throw Error('Keep the three hero features and ten-item catalogue.');
   const ids = new Set();
   for (const f of c.features) {

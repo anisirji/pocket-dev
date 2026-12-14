@@ -2,7 +2,7 @@
 
 Pick up your AI coding chats on your phone, share AI between your computers and work on your projects from any browser.
 
-> **Version 3.0.3 is the current npm release. It was manually tested and approved by the owner on 30 November 2026.** Checks still open on specific devices are listed in [Verification](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md). [Release notes](https://github.com/anisirji/pocket-dev/blob/main/docs/RELEASE_3.0.3.md).
+> **Version 3.1.0 is implemented. Manual testing by the owner is still in progress.** Checks still open on specific devices are listed in [Verification](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md). [Release notes](https://github.com/anisirji/pocket-dev/blob/main/docs/RELEASE_3.1.0.md).
 
 Actual application UI captured on disposable servers with sanitized sample projects. AI responses are scripted; desktop input and camera/audio sources are simulated where identified. Demonstrations do not certify physical hardware, provider entitlement or final manual stability.
 
@@ -30,7 +30,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Use the provider’s own sign-in on the computer running it. Keep the host awake. Usage limits come from the provider; a reset time appears only when the provider supplies one. Antigravity and Copilot remain experimental.
 
-**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#ai-chat).
+**Status:** implemented and demonstrated in an isolated UI; manual testing is still in progress. [Detailed guide](GUIDE.md#ai-chat).
 
 ## AI Sharing
 
@@ -57,7 +57,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Invitation already used or expired: ask for a new link. Can’t connect: the other computer may be off or on another network, so try a Quick Link invitation. You’re already connected: keep your connections, or leave that network first. Connection interrupted: Pocket Dev reconnects by itself when any route works; Retry now tries at once. Restricted connections do not grant files, screen or health readings. Turning a switch off or disconnecting stops affected sessions.
 
-**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](UNIFIED_CONNECTIONS.md).
+**Status:** implemented and demonstrated in an isolated UI; manual testing is still in progress. [Detailed guide](UNIFIED_CONNECTIONS.md).
 
 ## Workspace
 
@@ -83,7 +83,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Offline drafts stay in this browser. Reconnect to the same computer and project. Conflicts keep your draft until you choose how to resolve them. If a shared AI is turned off or goes offline, Workspace marks it Unavailable instead of switching to another AI.
 
-**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#workspace).
+**Status:** implemented and demonstrated in an isolated UI; manual testing is still in progress. [Detailed guide](GUIDE.md#workspace).
 
 ## Smart Notifications
 
@@ -108,7 +108,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** For an audible alert, interact with the page and check browser/system sound settings. Background push depends on browser and vendor support. A GIF demonstrates the toast but cannot demonstrate sound.
 
-**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#smart-notifications).
+**Status:** implemented and demonstrated in an isolated UI; manual testing is still in progress. [Detailed guide](GUIDE.md#smart-notifications).
 
 ## Remote Screen & Control
 
@@ -133,7 +133,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Wallpaper without app windows usually means Screen Recording needs permission. Locked screens and macOS authorization dialogs block input. Only one controller is allowed. Native input remains subject to the Mac’s permissions; unsupported computers retain viewing.
 
-**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#remote-screen--control).
+**Status:** implemented and demonstrated in an isolated UI; manual testing is still in progress. [Detailed guide](GUIDE.md#remote-screen--control).
 
 ## Camera & Audio
 
@@ -158,7 +158,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Keep the computer browser open and allow each requested permission. If speaker autoplay is blocked, use Enable speaker playback in the computer tab. Audio requires direct WebRTC; image fallback preserves video only. Phone microphone access needs HTTPS or another supported secure context. Nothing is recorded.
 
-**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](CAMERA.md).
+**Status:** implemented and demonstrated in an isolated UI; manual testing is still in progress. [Detailed guide](CAMERA.md).
 
 ## Developer Tools
 
@@ -183,7 +183,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Git needs Git installed; native terminals need working PTY support. File and project permissions still apply. Only forward a service you intend to expose.
 
-**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md).
+**Status:** implemented and demonstrated in an isolated UI; manual testing is still in progress. [Detailed guide](GUIDE.md).
 
 ## Computer Management
 
@@ -208,7 +208,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Capabilities depend on the computer and its permissions. Unsupported controls remain unavailable, and closing a preview releases its active resources.
 
-**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#computer-management).
+**Status:** implemented and demonstrated in an isolated UI; manual testing is still in progress. [Detailed guide](GUIDE.md#computer-management).
 
 ## Connected & Self-hosted
 
@@ -235,7 +235,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Check the current address and private-network firewall rules. A Wi-Fi HTTP address supports live alerts, but browser push and phone microphone access require a supported secure context.
 
-**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](GUIDE.md#use-it-away-from-home).
+**Status:** implemented and demonstrated in an isolated UI; manual testing is still in progress. [Detailed guide](GUIDE.md#use-it-away-from-home).
 
 ## Simple Setup & Help
 
@@ -260,7 +260,7 @@ Actual application UI captured on disposable servers with sanitized sample proje
 
 **If it does not work:** Use pocket-dev setup --check or pocket-dev doctor for diagnostics. Keep the existing config and state directories when updating. A missing optional agent does not prevent basic Pocket Dev use.
 
-**Status:** implemented and demonstrated in an isolated UI; part of the owner-approved 3.0.3 release. [Detailed guide](SETUP.md).
+**Status:** implemented and demonstrated in an isolated UI; manual testing is still in progress. [Detailed guide](SETUP.md).
 
 ## Compatibility and validation
 

@@ -1,6 +1,6 @@
 # Pocket Dev 3.1.0
 
-Draft. Not published yet. The version in `package.json` is still 3.0.3, and nothing here is on npm.
+Released 14 December 2026. Owner hand checks still open are listed under [Tested](#tested).
 
 3.1.0 rebuilds **Connected Computers** around one name, one invitation, two trust levels and one place to manage everything. It adds nearby discovery, invitation links that work across networks, a switch for AI terminal access, automatic reconnection, and lets a shared AI use its own tools when both computers are yours. It adds no cloud service and no account.
 
@@ -90,13 +90,23 @@ Already installed? Run `pocket-dev update`, or use **Update** in local Admin. Yo
 
 - **Admin shortcut said "not running" while Pocket Dev was running.** The Dock, Start menu or app-menu shortcut remembered the folder Pocket Dev was installed in. When that folder went away (a Node version switch, or a trial install into a temporary folder), every click said Pocket Dev was not running. The shortcut now finds `pocket-dev` on the usual paths. If it finds none, it says the install moved and to run `pocket-dev admin pin`. An install into a temporary folder no longer adds a shortcut. Already affected? Run `pocket-dev admin pin` once.
 
+### Windows
+
+- **Connecting by name.** A computer's own `<hostname>.local` name is accepted on Windows (it was refused with 421), and the server listens on IPv4 and IPv6, so a Mac's `.local` name that resolves only to IPv6 connects.
+- **Shared AI commands on Windows no longer fail at random.** Microsoft Defender blocked the long `-EncodedCommand` PowerShell launch as a heuristic match (`spawn EPERM`); the script now goes through a private file.
+- **Copilot starts on Windows.** npm installs it as a `.cmd` shim, which Node cannot start without a shell; Pocket Dev now runs the script behind it.
+- **Claude accounts work on Windows.** Account status and sign-in failed to start Claude, so every account read as signed out and the switch to the next account never happened.
+- **The AI computer no longer crashes** on Windows when a shared session ends (its temporary folder was still in use).
+- **Forwarding between computers** uses a fresh connection for each request, so a reused connection closing at the wrong moment no longer ends in `502 ECONNRESET`.
+- **`pocket-dev doctor` no longer hangs** at exit on Windows, and `pocket-dev internet` no longer reports "not running" while Windows reads the Admin state slowly.
+
 ## Known limits
 
 - **macOS 15 Local Network permission** for nearby discovery has not been seen on a real Mac; this Mac runs macOS 14.
-- **Windows Firewall and UDP 5353** for nearby discovery are not verified. Invitation links work either way.
+- **Windows Firewall and UDP 5353:** verified on one Windows 10 PC with its existing Node.js firewall rule, which found and was found by a Mac on the same Wi-Fi. A fresh rule on another PC is not verified.
 - **Approved commands run as you.** They have your files, environment and network, and can change files outside the project. They are not sandboxed.
 - **A deliberately detached process can escape Stop**, for example one started with `nohup` and `setsid`, or a Windows process that leaves its job.
-- **Not yet tested on a real device:** the Windows process-tree stop, and real Mac-to-Windows shared AI runs through Quick Link. The steps are in [CONNECTED_COMPUTERS_CHECKLIST.md](CONNECTED_COMPUTERS_CHECKLIST.md).
+- **Not yet tested on a real device:** real Mac-to-Windows shared AI runs through Quick Link. (The Windows process-tree stop is covered by the automated suite on a real Windows PC.) The steps are in [CONNECTED_COMPUTERS_CHECKLIST.md](CONNECTED_COMPUTERS_CHECKLIST.md).
 - The network host is still a single point of failure. A member and a host that both change address with no internet route cannot find each other again on their own.
 - **Open Pocket Dev** on the invitation page assumes local Admin on port 7778. A phone copies the link and pastes it instead.
 
@@ -104,6 +114,13 @@ Already installed? Run `pocket-dev update`, or use **Update** in local Admin. Yo
 
 Automated checks on macOS with real disposable servers, including three-computer networks: display name sync, invitations (a page view or link preview does not use one up, replay, expiry, a failed join keeping connections), nearby discovery over loopback mDNS with declined and mismatched requests, one-sided and mutual trust, forged tool lists refused, revocation killing a running command's process tree, address changes and LAN-to-internet fallback, and built-in tools in personal sessions with forged requests refused. Chrome checks walk every Connected Computers screen, the routes screens and the personal-session cards at 390 px dark and 1280 px light.
 
-Not yet done: the checks in [CONNECTED_COMPUTERS_CHECKLIST.md](CONNECTED_COMPUTERS_CHECKLIST.md), including Mac to Windows through Quick Link, Windows to Windows, Linux, iPhone and Android link handling, two different Wi-Fi networks and a custom HTTPS domain.
+Before release, on 14 December 2026 (commit `c898e28`):
+
+- Full automated suite on a physical Mac (macOS 14.5, arm64): 1094 tests, 1090 pass, 0 fail, 4 skipped.
+- Full automated suite on a physical Windows 10 PC: 1094 tests, 1042 pass, 0 fail, 52 skipped (each skip states the macOS or Linux tool it needs).
+- Live, between that Mac and that PC on the same Wi-Fi, with fresh disposable servers: each found the other on **Nearby**; **Connect** on the PC, **Accept** on the Mac, the same 6-digit code on both, **Codes match** on both, and each then listed the other as connected and online (15/15 checks).
+- Installed on both computers: each lists the other on **Nearby**, and the existing connection stayed online after the update.
+
+Still open: the checks in [CONNECTED_COMPUTERS_CHECKLIST.md](CONNECTED_COMPUTERS_CHECKLIST.md), including Mac to Windows through Quick Link, Windows to Windows, Linux, iPhone and Android link handling, two different Wi-Fi networks and a custom HTTPS domain.
 
 One new dependency: `multicast-dns` (three small packages) for nearby discovery. No new service.

@@ -2,7 +2,7 @@
 
 > Pick up your AI coding chats on your phone, share AI between your computers and work on your projects from any browser.
 
-Version 3.0.3 is the current npm release. It was manually tested and approved by the owner on 30 November 2026. Check the installed version with pocket-dev version before describing its controls. Node.js 22+. Exact package: @anisirji/pocket-dev. Start: pocket-dev start. No mobile app or required Pocket cloud account.
+Version 3.1.0 is implemented. Manual testing by the owner is still in progress. Check the installed version with pocket-dev version before describing its controls. Node.js 22+. Exact package: @anisirji/pocket-dev. Start: pocket-dev start. No mobile app or required Pocket cloud account.
 
 ## Canonical features
 
@@ -22,7 +22,7 @@ Version 3.0.3 is the current npm release. It was manually tested and approved by
 - [Feature catalogue](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/feature-catalog.json)
 - [Feature instructions](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/FEATURES.md)
 - [Verification](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/FEATURE_VERIFICATION.md)
-- [Release notes](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/RELEASE_3.0.3.md)
+- [Release notes](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/RELEASE_3.1.0.md)
 - [AI setup guide](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/AI_SETUP.md)
 - [Agent instructions](https://raw.githubusercontent.com/anisirji/pocket-dev/main/skills/pocket-dev/SKILL.md)
 - [Technical reference](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/REFERENCE.md)

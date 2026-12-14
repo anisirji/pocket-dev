@@ -59,7 +59,7 @@ Guided setup opens on the first start. Scan the login QR with your phone on the 
 
 **[Documentation](https://github.com/anisirji/pocket-dev/blob/main/docs/START_HERE.md) · [Website](https://www.theani.me/work/pocket-dev) · [Tutorials](https://www.youtube.com/@afk_pocket_dev) · [Report a bug](https://github.com/anisirji/pocket-dev/issues/new/choose)**
 
-**Version 3.0.3 is the current npm release. It was manually tested and approved by the owner on 30 November 2026.** Checks still open on specific devices are listed in [Verification](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md). [Release notes](https://github.com/anisirji/pocket-dev/blob/main/docs/RELEASE_3.0.3.md).
+**Version 3.1.0 is implemented. Manual testing by the owner is still in progress.** Checks still open on specific devices are listed in [Verification](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURE_VERIFICATION.md). [Release notes](https://github.com/anisirji/pocket-dev/blob/main/docs/RELEASE_3.1.0.md).
 
 Runs on your own computer: no phone app and no Pocket Dev cloud account. Optional internet links, browser push and AI providers use their own services, and provider terms still apply. [Access and permissions](https://github.com/anisirji/pocket-dev/blob/main/ACCESS.md) · [Troubleshooting](https://github.com/anisirji/pocket-dev/blob/main/docs/GUIDE.md#troubleshooting) · [Roadmap](https://github.com/anisirji/pocket-dev/blob/main/docs/ROADMAP.md)
 

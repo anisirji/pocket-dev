@@ -103,7 +103,7 @@ These documents describe when the product is useful and its limits. They do not 
 
 ## Version 3: inspect before promising a capability
 
-Version **3.0.3** is the current npm release. The owner tested it by hand and approved it on 30 November 2026; some device-specific checks are still open. An existing installation may be older, so check `pocket-dev version` (or its installed `--help`) before referring to Version 3 controls. See the [canonical features](FEATURES.md) and [verification page](FEATURE_VERIFICATION.md). Do not publish a package or create a public release as part of setup.
+Version **3.1.0** is the current npm release (14 December 2026). Its automated suites pass on a physical Mac and Windows PC; the owner's hand checks are still in progress. An existing installation may be older, so check `pocket-dev version` (or its installed `--help`) before referring to Version 3 controls. See the [canonical features](FEATURES.md) and [verification page](FEATURE_VERIFICATION.md). Do not publish a package or create a public release as part of setup.
 
 The three main workflows are **AI Chat**, **AI Sharing** and **Workspace**:
 
