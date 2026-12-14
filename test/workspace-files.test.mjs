@@ -8,7 +8,9 @@ async function fixture(t) {
   const s = await startServer(t);
   const { cookie } = await s.login();
   const file = path.join(s.home, 'example.js');
-  fs.writeFileSync(file, 'const value = 1;\r\n', { mode: 0o755 });
+  fs.writeFileSync(file, 'const value = 1;\r\n');
+  // The create mode is reduced by the umask (077 on some Macs gives 0700), so set the mode the test checks explicitly.
+  fs.chmodSync(file, 0o755);
   const get = (filePath = file) => s.request('GET', '/api/files/text?' + new URLSearchParams({ path: filePath }), { cookie });
   async function put(content, revision, extra = {}) {
     const response = await fetch(s.base + '/api/files/text?' + new URLSearchParams({ path: file }), {
