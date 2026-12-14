@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { startServer, pause, until } from '../helpers/server.mjs';
 import { fileURLToPath } from 'node:url';
 // The main page opens on Nearby; the computer lists are on the Connected tab, which stays chosen while the page lives.

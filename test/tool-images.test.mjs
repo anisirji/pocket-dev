@@ -19,7 +19,7 @@ test('a tool result image is saved as a private file and shows as a picture, not
   const saved = saveToolImages(dir, content, 'toolu_01ABC');
   assert.deepEqual([...saved.values()], ['toolu_01ABC-1.png']);
   assert.deepEqual(fs.readFileSync(path.join(dir, 'toolu_01ABC-1.png')), PNG);
-  assert.equal(fs.statSync(path.join(dir, 'toolu_01ABC-1.png')).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(dir, 'toolu_01ABC-1.png')).mode & 0o777, 0o600);
   assert.equal(resultText(content, saved), 'read it', 'no [image] text once the picture is saved');
 });
 

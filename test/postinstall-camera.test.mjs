@@ -54,7 +54,7 @@ test('an explicitly disabled camera skips automatic setup and custom state/confi
   f.deps.readFile = (file) => { assert.equal(file, '/custom/config.json'); return '{"cameraView":false}'; };
   await postinstallCamera({ ...globalInstall, POCKET_DEV_CONFIG: '/custom/config.json' }, f.deps);
   assert.deepEqual(f.calls, []);
-  f.deps.readFile = (file) => { assert.equal(file, '/custom/state/config.json'); return '{"cameraBackend":"ffmpeg"}'; };
+  f.deps.readFile = (file) => { assert.equal(file, path.join('/custom/state', 'config.json')); return '{"cameraBackend":"ffmpeg"}'; };
   await postinstallCamera({ ...globalInstall, POCKET_DEV_STATE_DIR: '/custom/state' }, f.deps);
   assert.deepEqual(f.calls[0], { stateDir: '/custom/state' });
 });

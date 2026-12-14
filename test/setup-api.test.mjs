@@ -7,9 +7,17 @@ import { startServer } from './helpers/server.mjs';
 
 // A stand-in for claude: answers --version, and says it is logged out the way `claude auth status` does, with an
 // email address that must never reach the phone.
+const WIN = process.platform === 'win32', EXT = WIN ? '.cmd' : '';
 function fakeClaude(t, loggedIn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-api-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  if (WIN) {
+    // Windows cannot start a shell script; setup runs a .cmd through cmd.exe, so the stand-ins are batch files there.
+    fs.writeFileSync(path.join(dir, `cloudflared${EXT}`), '@echo cloudflared version 2026.1.1\r\n');
+    const cmd = path.join(dir, `claude${EXT}`);
+    fs.writeFileSync(cmd, `@echo off\r\nif "%1"=="--version" echo 9.8.7 (Claude Code)\r\nif "%1"=="auth" (echo {"loggedIn": ${loggedIn}, "email": "private@example.com"}\r\n  if not "${loggedIn}"=="true" exit /b 1)\r\n`);
+    return cmd;
+  }
   fs.writeFileSync(path.join(dir, 'cloudflared'), '#!/bin/sh\necho "cloudflared version 2026.1.1"\n', { mode: 0o700 });
   const file = path.join(dir, 'claude');
   fs.writeFileSync(file, `#!/bin/sh
@@ -23,7 +31,9 @@ esac
 
 test('GET /api/setup/status needs a login and reports each tool without secrets', { timeout: 60000 }, async (t) => {
   const fakeClaudeFile = fakeClaude(t, false);
-  const s = await startServer(t, { env: { POCKET_DEV_CLAUDE: fakeClaudeFile, POCKET_DEV_CODEX: '/nonexistent/codex', POCKET_DEV_CLOUDFLARED: path.join(path.dirname(fakeClaudeFile), 'cloudflared') } });
+  const s = await startServer(t, { env: { POCKET_DEV_CLAUDE: fakeClaudeFile, POCKET_DEV_CODEX: '/nonexistent/codex', POCKET_DEV_CLOUDFLARED: path.join(path.dirname(fakeClaudeFile), `cloudflared${EXT}`),
+    // A Copilot installed on this computer is found through the PATH (on Windows also the registry), so it is named absent.
+    POCKET_DEV_COPILOT: '/nonexistent/copilot' } });
   assert.equal((await s.request('GET', '/api/setup/status')).status, 401);
   const { cookie } = await s.login();
   const r = await s.request('GET', '/api/setup/status', { cookie });

@@ -158,7 +158,8 @@ test('Windows: shortcuts go to the Start menu and Desktop, the script gets paths
   const vbs = files.get(`${dir}\\pocket-dev-admin.vbs`).data;
   assert.match(vbs, /sh\.Run\("""\/opt\/my node\/bin\/node"" ""\/opt\/my node\/lib\/@anisirji\/pocket dev's\/bin\/pocket-dev\.js"" admin", 0, True\)/);
   assert.match(vbs, /MsgBox "Pocket Dev is not running\./);
-  assert.equal(files.get(`${dir}\\pocket-dev.ico`).copiedFrom, '/pkg/assets/brand/pocket-dev.ico');
+  // The package's own brand folder is a path on the computer that runs this, in its own separators.
+  assert.equal(files.get(`${dir}\\pocket-dev.ico`).copiedFrom, path.join('/pkg/assets/brand', 'pocket-dev.ico'));
   const ps = calls.find((c) => c.cmd === 'powershell.exe');
   assert.equal(ps.env.PD_NAME, 'Pocket Dev Admin');
   assert.equal(ps.env.PD_VBS, `${dir}\\pocket-dev-admin.vbs`);
@@ -235,7 +236,7 @@ test('Linux: the Exec line quotes characters that the desktop entry format treat
 
 // ---- The launchers really run -----------------------------------------------------------------------------------------
 
-test('the shell launcher opens nothing and says so when Pocket Dev is not running, and stays quiet when it is', () => {
+test('the shell launcher opens nothing and says so when Pocket Dev is not running, and stays quiet when it is', { skip: process.platform === 'win32' && 'runs the Linux launcher with /bin/sh and shell-script stubs' }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-launcher-'));
   const bin = path.join(dir, 'a bin');
   fs.mkdirSync(bin);

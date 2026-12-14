@@ -23,7 +23,8 @@ test('Codex prefers the standalone install over launchd PATH, with a PATH fallba
   });
   t.mock.method(os, 'homedir', () => root);
   process.env.PATH = `${global}${path.delimiter}${local}`;
-  assert.equal(findBin('codex'), path.join(local, `codex${ext}`));
+  // The ~/.local/bin preference works around launchd's PATH; Windows looks codex up on PATH like every other tool.
+  assert.equal(findBin('codex'), path.join(process.platform === 'win32' ? global : local, `codex${ext}`));
   assert.equal(findBin('claude'), path.join(global, `claude${ext}`), 'other tools still follow PATH');
   if (process.platform !== 'win32') {
     // Windows has no executable bit, so chmod-based availability testing does not apply.

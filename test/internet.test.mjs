@@ -5,8 +5,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { REPO, HOSTNAME, TOKEN, PHONE_IP, pause, until, lanAddress, freePort, traceServer, startServer } from './helpers/server.mjs';
+// On Windows each Admin state read starts PowerShell, so these state-heavy tests get longer when the suite runs in parallel.
+const LIMIT = (ms) => (process.platform === 'win32' ? ms * 2.5 : ms);
 
-test('internet access off by default: nothing new answers, no tunnel starts, no outbound lookups', { timeout: 60000 }, async (t) => {
+test('internet access off by default: nothing new answers, no tunnel starts, no outbound lookups', { timeout: LIMIT(60000) }, async (t) => {
   const trace = await traceServer(t);
   const s = await startServer(t, { traceUrl: trace.url });
   const A = await s.login();
@@ -28,7 +30,7 @@ test('internet access off by default: nothing new answers, no tunnel starts, no 
   assert.equal((await s.request('GET', '/api/status', { via: 'tunnel' })).status, 421, 'no tunnel hostname is accepted');
 });
 
-test('Wi-Fi access off binds loopback only, so the Mac is reached through the tunnel alone', { timeout: 60000 }, async (t) => {
+test('Wi-Fi access off binds loopback only, so the Mac is reached through the tunnel alone', { timeout: LIMIT(60000) }, async (t) => {
   const s = await startServer(t, { network: { wifi: false, internet: { kind: 'domain', hostname: HOSTNAME } }, token: TOKEN });
   assert.equal((await s.request('GET', '/api/status')).status, 200);
   const lan = lanAddress();
@@ -63,7 +65,7 @@ test('Wi-Fi access off binds loopback only, so the Mac is reached through the tu
   if (lan) await assert.rejects(fetch(`http://${lan}:${devPort}/`, { signal: AbortSignal.timeout(2000) }), 'nothing listens on the Wi-Fi address');
 });
 
-test('handoff: a Wi-Fi cookie for the same device, minted through the tunnel and usable once, on the Wi-Fi address only', { timeout: 90000 }, async (t) => {
+test('handoff: a Wi-Fi cookie for the same device, minted through the tunnel and usable once, on the Wi-Fi address only', { timeout: LIMIT(90000) }, async (t) => {
   const s = await startServer(t, { network: { internet: { kind: 'domain', hostname: HOSTNAME } }, token: TOKEN });
   await s.tunnelStatus('connected');
   const D = await s.login({ via: 'tunnel' });
@@ -186,7 +188,7 @@ test('handoff: a Wi-Fi cookie for the same device, minted through the tunnel and
   assert.equal((await s.request('POST', '/api/handoff', { cookie: `${G}; ${A.cookie}`, body: {}, via: 'tunnel' })).status, 403, 'a guest cookie never falls through to the owner');
 });
 
-test('domain tunnel: token in the environment only, never in argv, responses or logs; the hostname is served', { timeout: 60000 }, async (t) => {
+test('domain tunnel: token in the environment only, never in argv, responses or logs; the hostname is served', { timeout: LIMIT(60000) }, async (t) => {
   const trace = await traceServer(t);
   const s = await startServer(t, { network: { wifi: true, internet: { kind: 'quick' } }, traceUrl: trace.url });
   const A = await s.login();
@@ -198,7 +200,7 @@ test('domain tunnel: token in the environment only, never in argv, responses or 
   const saved = await s.local('PUT', '/api/network', { internet: { kind: 'domain', hostname: HOSTNAME }, token: TOKEN });
   assert.equal(saved.status, 200, JSON.stringify(saved.data));
   assert.equal(saved.data.hasToken, true);
-  assert.equal(fs.statSync(path.join(s.stateDir, 'tunnel-token')).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(s.stateDir, 'tunnel-token')).mode & 0o777, 0o600);
   await s.tunnelStatus('connected');
   const st = await s.status();
   assert.deepEqual(st.network.internet, { kind: 'domain', hostname: HOSTNAME });
@@ -253,7 +255,7 @@ test('domain tunnel: token in the environment only, never in argv, responses or 
   assert.equal((await s.request('PUT', '/api/network', { cookie: A.cookie, body: { internet: { kind: 'off' } } })).status, 404);
 });
 
-test('the internet hostname is served over https only: plain http is sent on, and https responses carry HSTS', { timeout: 60000 }, async (t) => {
+test('the internet hostname is served over https only: plain http is sent on, and https responses carry HSTS', { timeout: LIMIT(60000) }, async (t) => {
   const s = await startServer(t, { network: { internet: { kind: 'domain', hostname: HOSTNAME } }, token: TOKEN });
   await s.tunnelStatus('connected');
   // What Cloudflare relays for http://pocket.example.test while Always Use HTTPS is off.
@@ -273,7 +275,7 @@ test('the internet hostname is served over https only: plain http is sent on, an
   assert.equal((await s.request('GET', '/api/status')).headers.get('strict-transport-security'), null, 'Wi-Fi is http, so no HSTS there');
 });
 
-test('a switch link minted through the internet link still works on Wi-Fi after the phone turns internet access off', { timeout: 60000 }, async (t) => {
+test('a switch link minted through the internet link still works on Wi-Fi after the phone turns internet access off', { timeout: LIMIT(60000) }, async (t) => {
   const s = await startServer(t, { network: { internet: { kind: 'domain', hostname: HOSTNAME } }, token: TOKEN });
   await s.tunnelStatus('connected');
   const D = await s.login({ via: 'tunnel' });
@@ -282,16 +284,17 @@ test('a switch link minted through the internet link still works on Wi-Fi after 
   assert.equal(minted.status, 200, JSON.stringify(minted.data));
   const off = await s.request('PUT', '/api/network', { cookie: D.cookie, body: { internet: { kind: 'off' } }, via: 'tunnel' });
   assert.equal(off.status, 200, JSON.stringify(off.data));
-  assert.equal((await s.status()).network.internet.kind, 'off');
   const link = new URL(minted.data.url);
+  // Redeemed before the Admin state read: the test links live 1.5 s, and that read can take longer on Windows.
   const landed = await s.request('GET', link.pathname + link.search);
+  assert.equal((await s.status()).network.internet.kind, 'off');
   assert.equal(landed.status, 200, 'the phone is not stranded: its switch link is honoured on Wi-Fi');
   assert.match(landed.cookie, /^pd_token=/);
   assert.equal((await s.request('GET', '/api/settings', { cookie: landed.cookie })).data.currentDeviceId, deviceId, 'the same device, now on Wi-Fi');
   assert.equal((await s.request('POST', '/api/handoff', { cookie: landed.cookie, body: {} })).status, 404, 'no new switch links while internet access is off');
 });
 
-test('a switch link redeemed by a browser holding another device’s cookie folds that duplicate into the switching device', { timeout: 60000 }, async (t) => {
+test('a switch link redeemed by a browser holding another device’s cookie folds that duplicate into the switching device', { timeout: LIMIT(60000) }, async (t) => {
   const s = await startServer(t, { network: { internet: { kind: 'domain', hostname: HOSTNAME } }, token: TOKEN });
   await s.tunnelStatus('connected');
   const devices = async () => (await s.status()).devices;
@@ -324,7 +327,7 @@ test('a switch link redeemed by a browser holding another device’s cookie fold
   assert.equal((await devices()).find((d) => d.id === blockedId)?.status, 'blocked');
 });
 
-test('a cookie works only on the address it was issued for', { timeout: 60000 }, async (t) => {
+test('a cookie works only on the address it was issued for', { timeout: LIMIT(60000) }, async (t) => {
   const s = await startServer(t, { network: { internet: { kind: 'domain', hostname: HOSTNAME } }, token: TOKEN });
   await s.tunnelStatus('connected');
   const L = await s.login();
@@ -340,7 +343,7 @@ test('a cookie works only on the address it was issued for', { timeout: 60000 },
   assert.equal((await s.request('GET', '/api/settings', { cookie: L.cookie })).status, 200, 'the Wi-Fi cookie still works where it was issued');
 });
 
-test('a devices file from before multi-address cookies still logs its devices in, on Wi-Fi only', { timeout: 60000 }, async (t) => {
+test('a devices file from before multi-address cookies still logs its devices in, on Wi-Fi only', { timeout: LIMIT(60000) }, async (t) => {
   const oldToken = 'a'.repeat(64), olderToken = 'b'.repeat(64);
   const hash = (token) => crypto.createHash('sha256').update(token).digest('hex');
   const s = await startServer(t, { network: { internet: { kind: 'domain', hostname: HOSTNAME } }, token: TOKEN, devices: [
@@ -362,7 +365,7 @@ test('a devices file from before multi-address cookies still logs its devices in
   assert.deepEqual(saved.map((d) => [d.id, d.tokenHash, d.tokenHashes]), [['old00001', hash(oldToken), [{ hash: hash(oldToken), host: 'lan' }]]], 'saved in both shapes; an old cookie is recorded as the Wi-Fi cookie it was');
 });
 
-test('Quick link: on demand from Admin, a random address, and off again', { timeout: 60000 }, async (t) => {
+test('Quick link: on demand from Admin, a random address, and off again', { timeout: LIMIT(60000) }, async (t) => {
   const s = await startServer(t, { network: { internet: { kind: 'quick' } } });
   assert.equal((await s.status()).network.tunnel.status, 'off', 'a restart never publishes a Quick link');
   const on = await s.local('PUT', '/api/remote', { on: true });

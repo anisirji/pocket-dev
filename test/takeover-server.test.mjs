@@ -9,7 +9,10 @@ import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { isolatedEnv } from './isolated-env.mjs';
+// The computer is named the way the product names it: "your Mac" on a Mac, "your computer" elsewhere.
+const HOST = (await import('../src/core/platform.js')).platform.host;
 
+const WIN = process.platform === 'win32';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(fn, timeout = 10000) {
@@ -42,7 +45,7 @@ test('take over through the real server: owner only, CSRF header, security log; 
   fs.utimesSync(conversation, old, old);
 
   const fixture = path.join(root, 'processes.json');
-  const uid = process.getuid();
+  const uid = (process.getuid?.() ?? 0);
   const vscode = { pid: 912865, ppid: 912242, uid, stat: 'S', started: 0, exe: '/Users/x/.vscode/extensions/anthropic.claude-code-2.1.286-darwin-arm64/resources/native-binary/claude', args: `/Users/x/.vscode/extensions/anthropic.claude-code-2.1.286-darwin-arm64/resources/native-binary/claude --resume=${ID}` };
   const writeTable = (table) => fs.writeFileSync(fixture, JSON.stringify(table));
   const readTable = () => JSON.parse(fs.readFileSync(fixture, 'utf8'));
@@ -55,7 +58,7 @@ test('take over through the real server: owner only, CSRF header, security log; 
   const port = await freePort(), adminPort = await freePort();
   const base = `http://127.0.0.1:${port}`, admin = `http://127.0.0.1:${adminPort}`;
   const proc = spawn(process.execPath, ['server.js'], { cwd: REPO, env: isolatedEnv(home, {
-    SHELL: '/bin/zsh', PORT: String(port), POCKET_DEV_ADMIN_PORT: String(adminPort), POCKET_DEV_CONFIG: config,
+    SHELL: WIN ? 'powershell.exe' : '/bin/zsh', PORT: String(port), POCKET_DEV_ADMIN_PORT: String(adminPort), POCKET_DEV_CONFIG: config,
     POCKET_DEV_STATE_DIR: state, POCKET_DEV_NO_OPEN: '1', POCKET_DEV_TERMINAL_HOST: 'off', POCKET_DEV_PROCESS_FIXTURE: fixture,
     POCKET_DEV_CLAUDE: '/nonexistent/claude', POCKET_DEV_CODEX: '/nonexistent/codex',
     POCKET_DEV_PMSET: stub, POCKET_DEV_IOREG: stub, POCKET_DEV_TOP: stub, POCKET_DEV_MEMORY_PRESSURE: stub, POCKET_DEV_UPDATE_CHECK: stub, POCKET_DEV_OSASCRIPT: stub,
@@ -70,9 +73,10 @@ test('take over through the real server: owner only, CSRF header, security log; 
       proc.kill('SIGTERM');
       await Promise.race([once(proc, 'exit'), pause(5000).then(() => proc.kill('SIGKILL'))]);
     }
-    fs.rmSync(root, { recursive: true, force: true });
+    // Windows: the terminal's PowerShell can hold the folder a moment after the server exits; only rm's promise form retries.
+    await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
   });
-  await until(() => { assert.equal(proc.exitCode, null, `server exited during startup:\n${logs}`); return logs.includes('Admin (this Mac only)'); });
+  await until(() => { assert.equal(proc.exitCode, null, `server exited during startup:\n${logs}`); return /Admin \(this (Mac|computer) only\)/.test(logs); });
 
   async function request(method, endpoint, { cookie, body, csrf = true, adminRequest = false } = {}) {
     const res = await fetch((adminRequest ? admin : base) + endpoint, {
@@ -103,8 +107,8 @@ test('take over through the real server: owner only, CSRF header, security log; 
   assert.deepEqual([logged.tool, logged.conversationId, logged.pids, logged.by, typeof logged.deviceId], ['claude', ID, [vscode.pid], 'phone', 'string']);
   assert.equal(logged.category, 'change');
 
-  // A Pocket Dev terminal runs the conversation. Its shell prints its pid so the fixture can put the program under it.
-  const session = (await request('POST', '/api/sessions', { cookie, body: { cwd: app, command: 'echo PD_SHELL=$$' } })).data;
+  // A Pocket Dev terminal runs the conversation (PowerShell on Windows). Its shell prints its pid so the fixture can put the program under it.
+  const session = (await request('POST', '/api/sessions', { cookie, body: { cwd: app, ...(!WIN && { command: 'echo PD_SHELL=$$' }) } })).data;
   const ws = new WebSocket(`${base.replace('http', 'ws')}/ws/${session.id}`, { headers: { cookie, origin: base } });
   sockets.add(ws);
   let output = '';
@@ -114,6 +118,14 @@ test('take over through the real server: owner only, CSRF header, security log; 
     if (msg.t === 'out') output += msg.d;
     if (msg.t === 'exit') exited = true;
   });
+  if (WIN) {
+    // Windows PowerShell 5.1's PSReadLine fails to draw (SetCursorPosition -1) when this long temp-folder prompt fills the
+    // new 80-column terminal, so the line is typed once the terminal has a phone-like width.
+    await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
+    ws.send(JSON.stringify({ t: 'resize', cols: 200, rows: 50 }));
+    await pause(500);
+    ws.send(JSON.stringify({ t: 'in', d: 'echo "PD_SHELL=$PID"\r' }));
+  }
   await until(() => /PD_SHELL=(\d+)/.test(output));
   const shellPid = Number(/PD_SHELL=(\d+)/.exec(output)[1]);
   const inTerminal = { pid: 913000, ppid: shellPid, uid, stat: 'S', started: 0, exe: '/usr/local/bin/claude', args: `claude --resume ${ID}` };
@@ -137,7 +149,7 @@ test('take over through the real server: owner only, CSRF header, security log; 
   assert.equal(mac.status, 200, JSON.stringify(mac.data));
   assert.deepEqual([mac.data.tool, mac.data.id, mac.data.cwd, mac.data.command], ['claude', ID, app, `claude --resume ${ID}`]);
   assert.deepEqual(mac.data.stopped.map((s) => s.kind), ['terminal']);
-  assert.match(output, /\[Continued on your Mac\]/);
+  assert.ok(output.includes(`[Continued on your ${HOST.mac}]`), output);
   assert.equal(readTable().signals, undefined, 'take over sent no signal; the terminal ended its own shell');
   const tab = (await request('GET', '/api/sessions', { cookie })).data.find((s) => s.id === session.id);
   assert.notEqual(tab?.exitCode ?? null, null, 'the tab stays, showing that it ended');

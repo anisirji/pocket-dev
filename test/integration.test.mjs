@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { isolatedEnv } from './isolated-env.mjs';
 
+// The fixture stubs macOS tools; on another system the parts that read them are checked for that system instead.
+const WIN = process.platform === 'win32', MAC = process.platform === 'darwin';
 const REPO = process.env.TEST_REPO || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(fn, timeout = 10000) {
@@ -27,7 +29,8 @@ async function freePort() {
   return port;
 }
 
-test('merged phone and admin server', { timeout: 90000 }, async (t) => {
+// Windows Admin reads start PowerShell, so the whole run takes longer there when the suite runs in parallel.
+test('merged phone and admin server', { timeout: WIN ? 240000 : 90000 }, async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-dev-test-'));
   const home = path.join(root, 'home'), state = path.join(root, 'state');
   fs.mkdirSync(home);
@@ -45,13 +48,16 @@ test('merged phone and admin server', { timeout: 90000 }, async (t) => {
   const resize = path.join(root, 'sips-stub');
   fs.writeFileSync(resize, '#!/bin/sh\n[ "$1" = "-g" ] && { echo "pixelWidth: 800"; echo "pixelHeight: 600"; exit 0; }\nfor a; do case "$prev" in --out) out="$a";; esac; prev="$a"; done\nfor a; do [ -f "$a" ] && raw="$a"; done\ncp "$raw" "$out"\n', { mode: 0o700 });
   const proc = spawn(process.execPath, ['server.js'], { cwd: REPO, env: isolatedEnv(home, {
-    POCKET_DEV_SCREENCAPTURE: shot, POCKET_DEV_SIPS: resize, SHELL: '/bin/zsh', LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8',
+    POCKET_DEV_SCREENCAPTURE: shot, POCKET_DEV_SIPS: resize, SHELL: WIN ? 'powershell.exe' : '/bin/zsh', LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8',
     PORT: String(port), POCKET_DEV_ADMIN_PORT: String(adminPort), POCKET_DEV_CONFIG: config,
     POCKET_DEV_STATE_DIR: state, POCKET_DEV_NO_OPEN: '1', POCKET_DEV_CLAUDE: '/nonexistent/claude',
     POCKET_DEV_CODEX: '/nonexistent/codex', POCKET_DEV_PMSET: stub, POCKET_DEV_IOREG: stub, POCKET_DEV_TOP: stub, POCKET_DEV_MEMORY_PRESSURE: stub,
     POCKET_DEV_UPDATE_CHECK: stub, POCKET_DEV_OSASCRIPT: stub,
     // No process table: Resume's take over can neither list nor signal anything on this Mac.
     POCKET_DEV_PROCESS_FIXTURE: path.join(root, 'no-processes.json'),
+    // The terminal host outlives the server by design. On Windows its open folder would keep the fixture from being
+    // deleted, so terminals there stay in the server process, as in the other server tests.
+    ...(WIN && { POCKET_DEV_TERMINAL_HOST: 'off' }),
   }), stdio: ['ignore', 'pipe', 'pipe'] });
   let logs = '';
   proc.stdout.on('data', (d) => { logs += d; });
@@ -63,9 +69,11 @@ test('merged phone and admin server', { timeout: 90000 }, async (t) => {
       proc.kill('SIGTERM');
       await Promise.race([once(proc, 'exit'), pause(5000).then(() => proc.kill('SIGKILL'))]);
     }
-    fs.rmSync(root, { recursive: true, force: true });
+    // On Windows a terminal's PowerShell or a status query can hold the folder a few seconds after the server exits, and
+    // only the promise form of rm retries EPERM there.
+    await fs.promises.rm(root, { recursive: true, force: true, ...(WIN && { maxRetries: 20, retryDelay: 100 }) });
   });
-  await until(() => { assert.equal(proc.exitCode, null, 'server exited during startup'); return logs.includes('Admin (this Mac only)'); });
+  await until(() => { assert.equal(proc.exitCode, null, 'server exited during startup'); return /Admin \(this (Mac|computer) only\)/.test(logs); });
 
   async function request(method, endpoint, { cookie, body, headers = {}, adminRequest = false, csrf = true } = {}) {
     if (headers.host) {
@@ -77,7 +85,8 @@ test('merged phone and admin server', { timeout: 90000 }, async (t) => {
       });
     }
     const response = await fetch((adminRequest ? admin : base) + endpoint, {
-      method, redirect: 'manual', signal: AbortSignal.timeout(10000),
+      // On Windows Admin reads start PowerShell (scheduled task, battery, open apps), which can take several seconds each.
+      method, redirect: 'manual', signal: AbortSignal.timeout(WIN ? 30000 : 10000),
       headers: { ...(cookie && { cookie }), ...(csrf && { [adminRequest ? 'x-pocket-admin' : 'x-pocket-dev']: '1' }),
         ...(body !== undefined && { 'content-type': 'application/json' }), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -174,7 +183,8 @@ test('merged phone and admin server', { timeout: 90000 }, async (t) => {
     const get = (name, query = '', cookie = A.cookie) => fetch(`${base}/api/chat/${chatId}/attachment/${name}${query}`, { headers: { ...(cookie && { cookie }), 'x-pocket-dev': '1' } });
     const small = await get(`${msg.id}.0`);
     assert.equal(small.status, 200);
-    assert.equal(small.headers.get('content-type'), 'image/jpeg', 'the small version is a JPEG');
+    // The small version comes from the sips stub; elsewhere the real resizer rejects this fake PNG and the original is served.
+    if (MAC) assert.equal(small.headers.get('content-type'), 'image/jpeg', 'the small version is a JPEG');
     const full = await get(`${msg.id}.0`, '?full=1');
     assert.equal(full.headers.get('content-type'), 'image/png');
     assert.equal(await full.text(), 'not really a png, but named like one');
@@ -191,8 +201,11 @@ test('merged phone and admin server', { timeout: 90000 }, async (t) => {
     for (const key of ['status', 'issues', 'battery', 'temperature', 'limits', 'cpu', 'disk', 'power', 'mac', 'network', 'pocketDev']) assert.ok(key in res.data, key);
     assert.ok(['good', 'watch', 'attention'].includes(res.data.status));
     assert.ok(res.data.cpu.usedPercent === null || (res.data.cpu.usedPercent >= 0 && res.data.cpu.usedPercent <= 100), 'CPU counters remain available independently of top');
-    assert.equal(res.data.memory, null);
-    assert.equal(res.data.memoryFreePercent, null, 'unreadable memory pressure is unknown, not zero');
+    if (MAC) {
+      // Only the Mac reads memory through the stubbed memory_pressure; other systems read it natively.
+      assert.equal(res.data.memory, null);
+      assert.equal(res.data.memoryFreePercent, null, 'unreadable memory pressure is unknown, not zero');
+    }
     assert.equal(res.data.pocketDev.version, JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version, 'the version comes from package.json');
   });
   await t.test('vitals: a light reading with limits and alerts, behind login', async () => {
@@ -224,7 +237,8 @@ test('merged phone and admin server', { timeout: 90000 }, async (t) => {
     assert.equal((await request('POST', '/api/permissions/automation/request', { cookie: A.cookie, body: {} })).status, 404);
     const list = await local('GET', '/api/permissions');
     assert.equal(list.status, 200);
-    assert.deepEqual(list.data.items.map((i) => i.id), ['automation', 'accessibility', 'fullDisk', 'screenRecording', 'firewall', 'claude', 'codex', 'antigravity', 'copilot', 'gh']);
+    // The macOS privacy permissions exist only on a Mac; the AI tools are listed everywhere.
+    assert.deepEqual(list.data.items.map((i) => i.id), [...(MAC ? ['automation', 'accessibility', 'fullDisk', 'screenRecording', 'firewall'] : []), 'claude', 'codex', 'antigravity', 'copilot', 'gh']);
     assert.ok(list.data.items.every((i) => ['granted', 'missing', 'waiting', 'not-needed', 'unknown'].includes(i.state)));
     assert.equal(list.data.setup, null);
     assert.equal((await local('POST', '/api/permissions/setup', { status: 'maybe' })).status, 400);
@@ -236,6 +250,10 @@ test('merged phone and admin server', { timeout: 90000 }, async (t) => {
     assert.equal((await request('POST', '/api/sessions', { cookie: A.cookie, body: {}, csrf: false })).status, 403);
     assert.equal((await request('POST', '/api/sessions', { cookie: A.cookie, body: {}, headers: { 'content-type': 'text/plain' } })).status, 415);
     assert.equal((await request('GET', '/api/chat', { cookie: A.cookie, headers: { host: `evil.example:${port}` } })).status, 421);
+    // This computer's own .local name is accepted on every platform; another computer's .local name is not.
+    const own = `${os.hostname().toLowerCase().replace(/\.local$/, '')}.local`;
+    assert.notEqual((await request('GET', '/api/status', { headers: { host: `${own}:${port}` } })).status, 421);
+    assert.equal((await request('GET', '/api/status', { headers: { host: `not-this-computer.local:${port}` } })).status, 421);
     assert.equal((await request('GET', '/', { adminRequest: true, headers: { host: `evil.example:${adminPort}` } })).status, 403);
     assert.equal((await request('GET', '/api/state', { adminRequest: true, headers: { 'x-forwarded-for': '127.0.0.1' } })).status, 403);
     assert.equal((await request('PUT', '/api/settings', { adminRequest: true, csrf: false, body: {} })).status, 403);
@@ -248,7 +266,7 @@ test('merged phone and admin server', { timeout: 90000 }, async (t) => {
     chat = created.data;
     assert.ok(fs.existsSync(path.join(state, 'chats', `${chat.id}.json`)));
     assert.equal(fs.existsSync(path.join(home, '.pocket-dev', 'chats')), false);
-    assert.equal((fs.statSync(path.join(state, 'chats', `${chat.id}.json`)).mode & 0o777), 0o600);
+    if (!WIN) assert.equal((fs.statSync(path.join(state, 'chats', `${chat.id}.json`)).mode & 0o777), 0o600, 'Windows has no POSIX file modes');
     assert.equal((await request('PATCH', `/api/chat/${chat.id}`, { cookie: A.cookie, body: { settings: { mode: 'bypassPermissions' } } })).status, 400);
     assert.equal((await request('POST', '/api/chat', { cookie: A.cookie, body: { tool: 'claude', cwd: home, resume: { sessionId: '../../escape' } } })).status, 400);
     assert.equal((await request('POST', `/api/chat/${chat.id}/answer`, { cookie: A.cookie, body: { requestId: 'unknown', decision: 'allow' } })).status, 400);
@@ -291,7 +309,9 @@ test('merged phone and admin server', { timeout: 90000 }, async (t) => {
   });
   await t.test('new terminal commands run once; Unicode works with an inherited C.UTF-8 locale', async () => {
     const file = path.join(home, 'command-result');
-    const created = await request('POST', '/api/sessions', { cookie: A.cookie, body: { cwd: home, command: `printf 'a\\u202fb|%s\\n' "$LANG" >> '${file}'` } });
+    // The terminal shell is PowerShell on Windows, so the same line is written with its syntax.
+    const command = WIN ? `[IO.File]::AppendAllText('${file}', "a$([char]0x202f)b|$env:LANG\`n")` : `printf 'a\\u202fb|%s\\n' "$LANG" >> '${file}'`;
+    const created = await request('POST', '/api/sessions', { cookie: A.cookie, body: { cwd: home, command } });
     assert.equal(created.status, 201);
     session = created.data;
     // The shell creates the file before printf writes to it, so wait for the whole line.
@@ -328,7 +348,10 @@ test('merged phone and admin server', { timeout: 90000 }, async (t) => {
     assert.equal(inline.status, 200);
     assert.match(inline.headers.get('content-type'), /^text\/plain/);
     assert.match(inline.headers.get('content-security-policy'), /sandbox/);
-    fs.symlinkSync('/etc', path.join(home, 'outside'));
+    // A junction needs no administrator rights on Windows; the type is ignored elsewhere.
+    const outside = path.join(root, 'outside-roots');
+    if (WIN) fs.mkdirSync(outside);
+    fs.symlinkSync(WIN ? outside : '/etc', path.join(home, 'outside'), 'junction');
     assert.equal((await request('GET', `/api/files/list?path=${encodeURIComponent(path.join(home, 'outside'))}`, { cookie: A.cookie })).status, 403);
     assert.equal((await request('POST', '/api/files/rename', { cookie: A.cookie, body: { path: path.join(home, 'note.html'), newName: 'note (1).html' } })).status, 409);
     assert.equal((await request('POST', '/api/files/rename', { cookie: A.cookie, body: { path: path.join(home, 'Desktop'), newName: 'Renamed' } })).status, 200);

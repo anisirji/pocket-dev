@@ -8,7 +8,9 @@ async function fixture(t) {
   const s = await startServer(t);
   const { cookie } = await s.login();
   const file = path.join(s.home, 'example.js');
-  fs.writeFileSync(file, 'const value = 1;\r\n', { mode: 0o755 });
+  fs.writeFileSync(file, 'const value = 1;\r\n');
+  // The create mode is reduced by the umask (077 on some Macs gives 0700), so set the mode the test checks explicitly.
+  fs.chmodSync(file, 0o755);
   const get = (filePath = file) => s.request('GET', '/api/files/text?' + new URLSearchParams({ path: filePath }), { cookie });
   async function put(content, revision, extra = {}) {
     const response = await fetch(s.base + '/api/files/text?' + new URLSearchParams({ path: file }), {
@@ -29,7 +31,7 @@ test('workspace text saves preserve content and modes, reject stale or concurren
   const saved = await put(content, initial.data.revision);
   assert.equal(saved.status, 200);
   assert.equal(fs.readFileSync(file, 'utf8'), content, 'text over the normal JSON request limit saves intact');
-  assert.equal(fs.statSync(file).mode & 0o777, 0o755);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o755);
   assert.equal((await put('stale', initial.data.revision)).status, 409);
   assert.equal(fs.readFileSync(file, 'utf8'), content);
   fs.writeFileSync(file, 'changed by Claude');

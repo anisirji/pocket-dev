@@ -44,7 +44,7 @@ test('internet: saved without a running server, the token from stdin or a file o
   assert.deepEqual(network(), { wifi: true, internet: { kind: 'domain', hostname: 'pocket.example.com' } });
   const tokenFile = path.join(state, 'tunnel-token');
   assert.equal(fs.readFileSync(tokenFile, 'utf8'), `${TOKEN}\n`);
-  assert.equal(fs.statSync(tokenFile).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(tokenFile).mode & 0o777, 0o600);
   assert.equal(piped.stdout.includes(TOKEN), false);
   assert.match(piped.stdout, /Tunnel token: saved/);
   assert.equal(cli('internet', 'status').stdout.includes(TOKEN), false);
@@ -65,7 +65,7 @@ test('config set validates, saves privately, and unset restores the default', (t
   assert.equal(cli('config', 'set', 'maxDevices', '5').status, 0);
   assert.equal(cli('config', 'get', 'maxDevices').stdout.trim(), '5');
   assert.equal(JSON.parse(fs.readFileSync(configFile, 'utf8')).maxDevices, 5);
-  assert.equal(fs.statSync(configFile).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(configFile).mode & 0o777, 0o600);
 
   assert.equal(cli('config', 'set', 'allowedHosts', 'a.example.com, b.example.com').status, 0);
   assert.deepEqual(JSON.parse(fs.readFileSync(configFile, 'utf8')).allowedHosts, ['a.example.com', 'b.example.com']);
@@ -101,7 +101,7 @@ test('a config.json left in the package folder moves to the state folder once', 
   fs.writeFileSync(path.join(pkg, 'config.json'), JSON.stringify({ port: 9191, maxDevices: 3 }));
 
   assert.equal(cli('config', 'get', 'port').stdout.trim().split('\n').pop(), '9191');
-  assert.equal(fs.statSync(configFile).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(configFile).mode & 0o777, 0o600);
   assert.ok(!fs.existsSync(path.join(pkg, 'config.json')), 'old file is moved aside');
   assert.ok(fs.existsSync(path.join(pkg, 'config.json.migrated')), 'old file is kept as a backup');
 

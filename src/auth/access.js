@@ -16,7 +16,7 @@ async function listenError(err, port) {
   return `Could not open port ${port}: ${err.message}`;
 }
 
-// Phone access is the listener on 0.0.0.0:<port>. Disconnected means that port is closed, so nothing on the network
+// Phone access is the listener on [::]:<port> (IPv4 and IPv6; 0.0.0.0 where IPv6 is off). Disconnected means that port is closed, so nothing on the network
 // reaches Pocket Dev; terminals keep running. With keepOpen off, access lasts only while the admin page sends heartbeats.
 // `forwards` reopens the port forwards that were open at the last disconnect. `onOpen` runs once the port is open
 // (the domain tunnel starts there) and `onClose` before it closes.
@@ -48,10 +48,19 @@ export function createPhoneAccess({ server, wss, port, host = '0.0.0.0', config,
   const open = serial(async (by) => {
     if (connected) return { ok: true };
     try {
-      await new Promise((resolve, reject) => {
-        server.once('error', reject);
-        server.listen(port, host, () => { server.off('error', reject); resolve(); });
+      const listen = (on) => new Promise((resolve, reject) => {
+        const fail = (err) => { server.off('listening', done); reject(err); };
+        const done = () => { server.off('error', fail); resolve(); };
+        server.once('error', fail);
+        server.once('listening', done);
+        server.listen(port, on);
       });
+      // '::' is dual-stack, so a .local name that resolves only to IPv6 still reaches this port. A computer with IPv6
+      // turned off cannot bind it; fall back to IPv4 there.
+      try { await listen(host); } catch (err) {
+        if (host !== '::' || !['EAFNOSUPPORT', 'EADDRNOTAVAIL', 'EINVAL'].includes(err.code)) throw err;
+        await listen('0.0.0.0');
+      }
     } catch (err) {
       lastError = await listenError(err, port);
       return { error: lastError };

@@ -65,14 +65,21 @@ test('Plan, Never ask and cancelled Windows approvals cannot launch commands', a
 test("Windows launcher keeps command text intact and uses the user's environment without Pocket Dev's own", () => {
   const command = 'Write-Output "unicode Ω"; $x="quotes\' and $()"\nWrite-Output $x';
   const env = commandEnv({ SystemRoot: 'C:\\Windows', Path: 'C:\\Tools', PATH: 'C:\\Tools;C:\\More', POCKET_DEV_PASSWORD: 'PRIVATE', PORT: '7777', USERPROFILE: 'C:\\Users\\owner' }, 'win32');
-  const spec = windowsWorkspaceCommand(command, env);
+  const spec = windowsWorkspaceCommand(command, env, { scriptDir: 'C:\\Temp\\private' });
   assert.equal(spec.env.PATH, 'C:\\Tools;C:\\More'); assert.equal(spec.env.Path, undefined, 'one PATH entry');
   assert.equal(spec.env.USERPROFILE, 'C:\\Users\\owner');
   for (const key of ['POCKET_DEV_PASSWORD', 'PORT']) assert.equal(spec.env[key], undefined);
-  const script = Buffer.from(spec.args.at(-1), 'base64').toString('utf16le');
-  const encoded = /FromBase64String\('([^']+)'\)/.exec(script)[1];
+  const encoded = /FromBase64String\('([^']+)'\)/.exec(spec.script)[1];
   assert.equal(Buffer.from(encoded, 'base64').toString(), command);
   assert.ok(spec.args.includes('-NoProfile'));
+  assert.match(spec.scriptPath, /^C:\\Temp\\private\\pocket-command-[0-9a-f]{16}\.ps1$/);
+  // A long -EncodedCommand is blocked by Defender's command-line heuristic; the command line holds only the loader.
+  assert.equal(spec.args.includes('-EncodedCommand'), false);
+  assert.ok(spec.args.at(-1).length < 200 && spec.args.at(-1).includes(`'${spec.scriptPath}'`));
+});
+test('Windows launcher quotes a script path holding an apostrophe', () => {
+  const spec = windowsWorkspaceCommand('exit 0', { SystemRoot: 'C:\\Windows' }, { scriptDir: "C:\\Users\\O'Brien\\Temp\\x" });
+  assert.match(spec.args.at(-1), /'C:\\Users\\O''Brien\\Temp\\x\\pocket-command-[0-9a-f]{16}\.ps1'/);
 });
 test('native Windows execution runs PowerShell, reports failures and cancels descendants', { skip: process.platform !== 'win32' }, async (t) => {
   const f = fixture(t);

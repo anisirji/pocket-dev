@@ -95,6 +95,9 @@ export function createWorkspaceTools(chat, { platform = process.platform, spawnI
   // Job Object that ends its descendants when it exits. The tail of the output streams into the tool card while it runs.
   function command(text, signal, progress) {
     const spec = platform === 'win32' ? windowsWorkspaceCommand(text, env) : { bin: '/bin/sh', args: ['-c', text], env };
+    // Windows: PowerShell reads its script from this private file (see windows-workspace-command.js); removed at the end.
+    if (spec.scriptPath) fs.writeFileSync(spec.scriptPath, spec.script, { mode: 0o600 });
+    const cleanup = () => { if (spec.scriptPath) fs.rm(spec.scriptPath, { force: true }, () => {}); };
     return new Promise((resolve, reject) => {
       const child = spawnImpl(spec.bin, spec.args, { cwd: root, env: spec.env, windowsHide: true, detached: platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
       let output = '', dirty = false, ended = false, timedOut = false;
@@ -107,7 +110,7 @@ export function createWorkspaceTools(chat, { platform = process.platform, spawnI
       // Background processes the command left behind end with it, and their copies of the output pipes close.
       child.on('exit', () => { kill(); setTimeout(() => { child.stdout.destroy(); child.stderr.destroy(); }, 2000).unref?.(); });
       const finish = (error, code, exitSignal) => {
-        if (ended) return; ended = true; clearTimeout(timer); clearInterval(stream); signal.removeEventListener('abort', kill); kill();
+        if (ended) return; ended = true; clearTimeout(timer); clearInterval(stream); signal.removeEventListener('abort', kill); kill(); cleanup();
         if (error) return reject(error);
         resolve(`${output}${timedOut ? `\nStopped after ${COMMAND_MS / 60_000} minutes.` : ''}\n${exitSignal ? `Exit signal: ${exitSignal}` : `Exit code: ${code}`}`);
       };

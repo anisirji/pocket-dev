@@ -60,19 +60,21 @@ test('an offline computer and a bad answer are told apart', async () => {
 // ---- How this copy was installed ----------------------------------------------------------------------------------
 
 test('a global npm install is told from a source folder, npx and a project install', () => {
+  // POSIX paths are checked with '/', whatever system runs the test; the last line checks Windows paths.
   const same = (p) => p;
-  assert.equal(installKind('/usr/local/lib/node_modules/@anisirji/pocket-dev', { realpath: same, globalRoot: '/usr/local/lib/node_modules' }), 'global');
-  assert.equal(installKind('/usr/local/lib/node_modules/@anisirji/pocket-dev', { realpath: same }), 'global', 'unknown global folder: assume global');
-  assert.equal(installKind('/home/me/proj/node_modules/@anisirji/pocket-dev', { realpath: same, globalRoot: '/usr/local/lib/node_modules' }), 'local');
-  assert.equal(installKind('/home/me/.npm/_npx/abc/node_modules/@anisirji/pocket-dev', { realpath: same }), 'npx');
-  assert.equal(installKind('/home/me/Desktop/pocket-dev', { realpath: same }), 'source');
+  assert.equal(installKind('/usr/local/lib/node_modules/@anisirji/pocket-dev', { realpath: same, globalRoot: '/usr/local/lib/node_modules', sep: '/' }), 'global');
+  assert.equal(installKind('/usr/local/lib/node_modules/@anisirji/pocket-dev', { realpath: same, sep: '/' }), 'global', 'unknown global folder: assume global');
+  assert.equal(installKind('/home/me/proj/node_modules/@anisirji/pocket-dev', { realpath: same, globalRoot: '/usr/local/lib/node_modules', sep: '/' }), 'local');
+  assert.equal(installKind('/home/me/.npm/_npx/abc/node_modules/@anisirji/pocket-dev', { realpath: same, sep: '/' }), 'npx');
+  assert.equal(installKind('/home/me/Desktop/pocket-dev', { realpath: same, sep: '/' }), 'source');
   // npm link: the link resolves to the source folder
-  assert.equal(installKind('/usr/local/lib/node_modules/@anisirji/pocket-dev', { realpath: () => '/home/me/Desktop/pocket-dev', globalRoot: '/usr/local/lib/node_modules' }), 'source');
+  assert.equal(installKind('/usr/local/lib/node_modules/@anisirji/pocket-dev', { realpath: () => '/home/me/Desktop/pocket-dev', globalRoot: '/usr/local/lib/node_modules', sep: '/' }), 'source');
   assert.equal(installKind('C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\@anisirji\\pocket-dev', { realpath: same, sep: '\\' }), 'global');
 });
 
 // ---- The update command -------------------------------------------------------------------------------------------
 
+const P = (p) => p.split('/').join(path.sep);
 // A context whose every outside action is recorded: no network, no npm, no service.
 function harness({ version = '1.2.0', latest = '1.3.0', lookupError, kind = 'global', isTTY = true, answer = true, npm = { code: 0, stdout: 'added 1 package\n', stderr: '' }, service = true, newVersion = '1.3.0' } = {}) {
   const lines = [], calls = { npm: [], restart: 0, reexec: 0, ask: [] };
@@ -80,8 +82,9 @@ function harness({ version = '1.2.0', latest = '1.3.0', lookupError, kind = 'glo
   const update = createUpdater({
     version, root: '/x', env: {},
     fetchLatest: async () => { if (lookupError) throw new Error(lookupError); return latest; },
-    realpath: () => (kind === 'source' ? '/home/me/pocket-dev' : kind === 'npx' ? '/home/me/.npm/_npx/1/node_modules/@anisirji/pocket-dev' : '/usr/local/lib/node_modules/@anisirji/pocket-dev'),
-    globalRoot: async () => (kind === 'local' ? '/elsewhere' : '/usr/local/lib/node_modules'),
+    // The updater reads these with this system's separator, as real resolved paths would have.
+    realpath: () => P(kind === 'source' ? '/home/me/pocket-dev' : kind === 'npx' ? '/home/me/.npm/_npx/1/node_modules/@anisirji/pocket-dev' : '/usr/local/lib/node_modules/@anisirji/pocket-dev'),
+    globalRoot: async () => P(kind === 'local' ? '/elsewhere' : '/usr/local/lib/node_modules'),
     run: async (cmd, args) => { calls.npm.push([cmd, ...args]); if (npm.code === 0) installedVersion = newVersion; return npm; },
     readVersion: () => installedVersion,
     hasService: async () => service,
@@ -282,7 +285,7 @@ test('the server look-up happens at most once a day and the answer is kept in th
   clock += CHECK_TTL_MS - 1;
   await check.refresh();
   assert.equal(hits, 1, 'inside the day: no second look');
-  assert.equal(fs.statSync(path.join(stateDir, 'update-check.json')).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(stateDir, 'update-check.json')).mode & 0o777, 0o600);
   const restarted = make();
   assert.equal(restarted.view().latest, '1.3.0', 'a restart reads the saved answer');
   await restarted.refresh();

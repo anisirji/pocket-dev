@@ -12,7 +12,7 @@ const { createHistoryApi } = await import('../src/conversations/history.js');
 const { createChatApi } = await import('../src/chat/index.js');
 test.after(async () => { await new Promise((r) => setTimeout(r, 1500)); fs.rmSync(root, { recursive: true, force: true }); });
 
-const ME = process.getuid();
+const ME = (process.getuid?.() ?? 0);
 const HELD = '0b3c1d2e-2222-4222-8333-944455556666';
 const app = path.join(root, 'app');
 fs.mkdirSync(app);

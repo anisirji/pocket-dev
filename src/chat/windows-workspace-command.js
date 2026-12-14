@@ -1,4 +1,6 @@
 import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
 
 // A Job Object controls process lifetime, not filesystem or network access.
 // https://learn.microsoft.com/windows/win32/procthread/job-objects
@@ -37,7 +39,11 @@ public static class PocketWorkspaceJob {
 }`;
 
 // `env` is the user's own environment (see commandEnv): the command runs as the Windows account, with its profile folders.
-export function windowsWorkspaceCommand(command, env) {
+// The script is handed over as a file, not as -EncodedCommand: Microsoft Defender's command-line heuristic
+// (CMD_HSTR:General.ML) blocks a powershell.exe whose command line carries a long base64 script with P/Invoke, and the
+// spawn then fails with EPERM. A script block read from the file is also not subject to the execution policy, which
+// would refuse -File on a default Windows install. The caller writes `script` to `scriptPath` and removes it afterwards.
+export function windowsWorkspaceCommand(command, env, { scriptDir = env.TEMP || env.TMP || os.tmpdir() } = {}) {
   const windows = env.SystemRoot || env.SYSTEMROOT || env.WINDIR || 'C:\\Windows';
   const script = `$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -51,9 +57,11 @@ $global:LASTEXITCODE = 0
 & ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(command).toString('base64')}'))))
 exit $LASTEXITCODE
 `;
+  const scriptPath = path.win32.join(scriptDir, `pocket-command-${crypto.randomBytes(8).toString('hex')}.ps1`);
+  const quoted = scriptPath.replace(/['‘’‚‛]/g, '$&$&');
   return {
     bin: path.win32.join(windows, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
-    args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
-    env,
+    args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', `& ([ScriptBlock]::Create([IO.File]::ReadAllText('${quoted}', [Text.Encoding]::UTF8)))`],
+    env, script, scriptPath,
   };
 }

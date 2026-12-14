@@ -60,7 +60,7 @@ test('Admin microphone revocation immediately closes an existing RTC lease and b
   assert.equal((await server.request('GET', `/api/camera/frame?id=${opened.data.id}`, { cookie: first.cookie })).status, 403, 'disabled video has no frame fallback');
 });
 
-test('disabling and reenabling screen viewing cannot release a frame already being captured', async (t) => {
+test('disabling and reenabling screen viewing cannot release a frame already being captured', { skip: process.platform === 'win32' && 'emulates macOS screencapture and sips with a script stub, which Windows cannot start as a program' }, async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-screen-revocation-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const gate = path.join(root, 'gate'), stub = path.join(root, 'screen-fixture');

@@ -1,5 +1,6 @@
 // Native-style Settings navigation against isolated real servers. No personal devices or credentials are used.
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { startServer, pause, until } from '../helpers/server.mjs';
 import { fileURLToPath } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');

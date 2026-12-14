@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+// The computer is named the way the product names it: "your Mac" on a Mac, "your computer" elsewhere.
+const HOST = (await import('../src/core/platform.js')).platform.host;
 
 // History reads its folders from these at call time, so a temp store stands in for ~/.claude, ~/.codex and ~/.copilot.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-dev-copilothist-'));
@@ -15,7 +17,7 @@ const { createHistoryApi, findConversation, resumeArgv } = await import('../src/
 const { parseWorkspace, copilotDir } = await import('../src/conversations/copilot-history.js');
 test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-const ME = process.getuid();
+const ME = (process.getuid?.() ?? 0);
 const A = '22222222-aaaa-4bbb-8ccc-000000000001';
 const B = '22222222-aaaa-4bbb-8ccc-000000000002';
 const EMPTY = '22222222-aaaa-4bbb-8ccc-000000000003';
@@ -148,7 +150,7 @@ test('Continue on Mac closes only Pocket Dev copies of a Copilot session and nam
   const res = await t.call('POST', '/api/history/mac', { terminalId: 'term9' });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.deepEqual([res.body.tool, res.body.id, res.body.cwd, res.body.command], ['copilot', A, app, `copilot --resume ${A}`]);
-  assert.deepEqual(ended, [['term9', 'Continued on your Mac']]);
+  assert.deepEqual(ended, [['term9', `Continued on your ${HOST.mac}`]]);
   assert.deepEqual(t.signals, [], 'take over sent no signal; the other copilot on the Mac was left alone');
   assert.ok(t.table.has(8000));
 });
@@ -170,7 +172,7 @@ test('Continue on Mac for a Copilot chat releases the chat, and "Open in Pocket 
   const res = await t.call('POST', '/api/history/mac', { tool: 'copilot', id: A });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.equal(res.body.command, `copilot --resume ${A}`);
-  assert.deepEqual(released, [['chat1', 'Continued on your Mac']]);
+  assert.deepEqual(released, [['chat1', `Continued on your ${HOST.mac}`]]);
 });
 
 test('Copilot is found as a program on a command line, however it was started', async () => {

@@ -1,5 +1,6 @@
 // Native dialog help and browser Back in the existing Settings/Workspace shells.
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { startServer } from '../helpers/server.mjs';
 import { fileURLToPath } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');

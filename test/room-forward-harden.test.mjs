@@ -44,7 +44,8 @@ test('a member that leaves closes the terminal it had open through the front dev
   assert.equal(made.status, 201, JSON.stringify(made.data));
   const ws = await open(`${wsBase(a)}/m/${h.id}/ws/${made.data.id}`, { cookie: a.cookie, origin: a.base });
   t.after(() => ws.terminate());
-  ws.send(JSON.stringify({ t: 'in', d: 'echo up-$((1+1))\n' }));
+  // The host's terminal is PowerShell on Windows, which has its own arithmetic syntax.
+  ws.send(JSON.stringify({ t: 'in', d: process.platform === 'win32' ? 'echo "up-$(1+1)"\r' : 'echo up-$((1+1))\n' }));
   await until(() => ws.messages.some((m) => m.t === 'out' && m.d.includes('up-2')), 8000);
   assert.equal((await a.api('POST', '/leave')).status, 200);
   await within(ws.closed, 3000, 'the front socket closing');
@@ -157,7 +158,7 @@ test('a member reaches another member through the host, with role access on at t
   assert.equal(made.status, 201, JSON.stringify(made.data));
   const term = await open(`${wsBase(b)}/m/${a.id}/ws/${made.data.id}`, { cookie: b.cookie, origin: b.base });
   t.after(() => term.terminate());
-  term.send(JSON.stringify({ t: 'in', d: 'echo via-$((3+4))-host\n' }));
+  term.send(JSON.stringify({ t: 'in', d: process.platform === 'win32' ? 'echo "via-$(3+4)-host"\r' : 'echo via-$((3+4))-host\n' }));
   await until(() => term.messages.some((m) => m.t === 'out' && m.d.includes('via-7-host')), 8000);
   const chat = await b.to(a, 'POST', '/api/chat', { tool: 'claude', cwd: a.home });
   assert.equal(chat.status, 201, JSON.stringify(chat.data));

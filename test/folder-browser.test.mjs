@@ -5,11 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { createFolderBrowser } from '../src/workspace/folder-browser.js';
 
+// Windows forbids < and > in file names, so the markup there uses the characters it allows.
+const MARKUP = process.platform === 'win32' ? "&lt;img onerror='bad'&gt;" : '<img onerror=bad>';
+
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-folders-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const home = path.join(root, 'home');
-  for (const name of ['Desktop', 'Documents', 'Downloads', 'project 2', 'project 10', '.hidden', '<img onerror=bad>']) fs.mkdirSync(path.join(home, name), { recursive: true });
+  for (const name of ['Desktop', 'Documents', 'Downloads', 'project 2', 'project 10', '.hidden', MARKUP]) fs.mkdirSync(path.join(home, name), { recursive: true });
   fs.writeFileSync(path.join(home, 'notes.txt'), 'file');
   fs.symlinkSync(path.join(home, 'project 2'), path.join(home, 'project link'));
   fs.symlinkSync(path.join(root, 'missing'), path.join(home, 'broken'));
@@ -39,7 +42,7 @@ test('hidden folders, search, tilde paths and filenames containing markup stay u
   assert.ok((await get({ hidden: '1' })).entries.some((e) => e.name === '.hidden'));
   assert.deepEqual((await get({ q: 'PROJECT 10' })).entries.map((e) => e.name), ['project 10']);
   assert.equal((await get({ path: '~/Desktop' })).path, fs.realpathSync(path.join(home, 'Desktop')));
-  assert.ok((await get()).entries.some((e) => e.name === '<img onerror=bad>'));
+  assert.ok((await get()).entries.some((e) => e.name === MARKUP));
 });
 
 test('a typed file, deleted directory and invalid path produce actionable errors', async (t) => {

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { startServer, until } from './helpers/server.mjs';
 import { isolatedEnv } from './isolated-env.mjs';
 import { readInstalledVersion } from '../src/setup/update.js';

@@ -139,7 +139,9 @@ async function adminApi(method, endpoint, body) {
   let res;
   try {
     res = await fetch(url + endpoint, {
-      method, signal: AbortSignal.timeout(5000),
+      // On Windows the Admin state starts PowerShell (scheduled task, battery, open apps) and can take several seconds, so a
+      // slow answer there must not read as "Pocket Dev is not running".
+      method, signal: AbortSignal.timeout(process.platform === 'win32' ? 30000 : 5000),
       headers: body ? { 'content-type': 'application/json', 'x-pocket-admin': '1' } : {},
       body: body && JSON.stringify(body),
     });

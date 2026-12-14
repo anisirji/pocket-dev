@@ -22,6 +22,10 @@ function fakeNpm(t, { exit = 0, seconds = 0, message = '' } = {}) {
   fs.writeFileSync(file, `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/argv"\necho "added 1 package"\n${message ? `echo "${message}" >&2\n` : ''}sleep ${seconds}\nexit ${exit}\n`, { mode: 0o755 });
   return { file, argv: () => fs.readFileSync(path.join(dir, 'argv'), 'utf8').trim().split('\n') };
 }
+// On Windows the server hands an install to the real external updater (windows-update.js), which stops every process
+// started from this folder and runs npm install -g; the stand-in npm here is also a shell script. That hand-off is
+// covered with injected stand-ins in windows-update.test.mjs, so the tests that start an install run on macOS and Linux.
+const REAL_WINDOWS_UPDATER = process.platform === 'win32' && 'would start the real Windows updater (stops this folder\'s processes, runs npm install -g)';
 const env = (url, extra = {}) => ({ POCKET_DEV_UPDATE_URL: url, POCKET_DEV_NO_UPDATE_CHECK: '0', ...extra });
 const view = (s) => s.local('GET', '/api/update').then((r) => r.data);
 
@@ -34,7 +38,7 @@ test('a source checkout shows the new version but the button is off, with the re
   assert.equal((await s.local('POST', '/api/update', {})).status, 409);
 });
 
-test('the Update button installs with npm install -g and then says what to do next', { timeout: 60000 }, async (t) => {
+test('the Update button installs with npm install -g and then says what to do next', { timeout: 60000, skip: REAL_WINDOWS_UPDATER }, async (t) => {
   const npm = fakeNpm(t);
   const s = await startServer(t, { env: env(await registry(t), { POCKET_DEV_INSTALL_KIND: 'global', POCKET_DEV_NPM: npm.file }) });
   await until(async () => (await view(s)).canUpdate === true);
@@ -48,7 +52,7 @@ test('the Update button installs with npm install -g and then says what to do ne
   assert.ok((await s.local('GET', '/api/log?filter=changes')).data.some((e) => e.type === 'update-started'), 'the Security log records it');
 });
 
-test('a second update while the first runs gets 409', { timeout: 60000 }, async (t) => {
+test('a second update while the first runs gets 409', { timeout: 60000, skip: REAL_WINDOWS_UPDATER }, async (t) => {
   const npm = fakeNpm(t, { seconds: 2 });
   const s = await startServer(t, { env: env(await registry(t), { POCKET_DEV_INSTALL_KIND: 'global', POCKET_DEV_NPM: npm.file }) });
   await until(async () => (await view(s)).canUpdate === true);
@@ -60,7 +64,7 @@ test('a second update while the first runs gets 409', { timeout: 60000 }, async 
   await until(async () => (await view(s)).phase === 'done', 15000);
 });
 
-test('a permission error shows the own-folder fix and Pocket Dev is left as it was', { timeout: 60000 }, async (t) => {
+test('a permission error shows the own-folder fix and Pocket Dev is left as it was', { timeout: 60000, skip: REAL_WINDOWS_UPDATER }, async (t) => {
   const npm = fakeNpm(t, { exit: 243, message: 'npm error code EACCES' });
   const s = await startServer(t, { env: env(await registry(t), { POCKET_DEV_INSTALL_KIND: 'global', POCKET_DEV_NPM: npm.file }) });
   await until(async () => (await view(s)).canUpdate === true);

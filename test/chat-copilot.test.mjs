@@ -364,3 +364,14 @@ test('a session Copilot no longer has is replaced by a new one that is given the
   assert.match(received, /Hello from copilot/, 'and the earlier answer');
   assert.equal(chat.events.filter((e) => e.type === 'user-text' && !e.removed).length, 2);
 });
+
+test('on Windows an npm .cmd shim is started through the script it names, since Node cannot start a .cmd without a shell', async () => {
+  const { launchCommand } = await import('../src/chat/acp-engine.js');
+  // The tail of the shim npm writes for @github/copilot.
+  const shim = '@ECHO off\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@github\\copilot\\npm-loader.js" %*\r\n';
+  assert.deepEqual(launchCommand('C:\\Users\\a\\AppData\\Roaming\\npm\\copilot.cmd', ['--acp', '--stdio'], { platform: 'win32', read: () => shim }),
+    [process.execPath, ['C:\\Users\\a\\AppData\\Roaming\\npm\\node_modules\\@github\\copilot\\npm-loader.js', '--acp', '--stdio']]);
+  assert.throws(() => launchCommand('C:\\tools\\copilot.bat', [], { platform: 'win32', read: () => '@echo something else' }), /not an npm launcher/);
+  assert.deepEqual(launchCommand('/usr/local/bin/copilot', ['--acp'], { platform: 'darwin' }), ['/usr/local/bin/copilot', ['--acp']], 'a program is started as it is');
+  assert.deepEqual(launchCommand('/opt/fake-agy.mjs', ['acp'], { platform: 'linux' }), [process.execPath, ['/opt/fake-agy.mjs', 'acp']], 'a script runs under this Node');
+});
