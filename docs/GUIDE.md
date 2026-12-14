@@ -99,6 +99,8 @@ Written for Linux and not yet tested on a real machine. Tell us what breaks.
 - **No cloud in the middle.** Each computer runs its own server and talks to your phone over your Wi-Fi. Nothing is installed on the phone. Internet access is optional and off by default.
 - **Several computers, one phone.** Connect them from the Nearby list or with an invitation link, switch between the ones you own, and share AI between them. Each computer decides what the others may use.
 
+  [See the Nearby list on desktop](media/v3.1/nearby/01-nearby-1280-light.png) or [on a phone](media/v3.1/nearby/01-nearby-390-dark.png). These are sample computers on disposable test servers; [discovery controls](FEATURES.md#nearby-screens) are shown separately.
+
 <p align="center"><img src="https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/diagrams/architecture.png" width="860" alt="Phone talking to a Mac, a Windows PC and a Linux box over Wi-Fi, each running its own Pocket Dev"></p>
 
 ## Tour

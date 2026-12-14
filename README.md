@@ -35,6 +35,14 @@ Guided setup opens on the first start. Scan the login QR with your phone on the 
 
 [How to use it](https://github.com/anisirji/pocket-dev/blob/main/docs/UNIFIED_CONNECTIONS.md) · [Still screenshot](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/media/v3/ai-sharing.png)
 
+### Find computers nearby
+
+On the same network, open **Connected computers → Nearby**, choose **Connect**, then compare the code shown on both computers before approving. You can turn off **Discoverable on local network** whenever you do not want this computer listed.
+
+<a href="https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURES.md#nearby-screens"><img src="https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/media/v3.1/nearby/01-nearby-1280-light.png" width="960" alt="Pocket Dev Nearby list showing three sample computers and their Connect buttons"></a>
+
+[Phone screenshot](https://raw.githubusercontent.com/anisirji/pocket-dev/main/docs/media/v3.1/nearby/01-nearby-390-dark.png) · [More Nearby screens](https://github.com/anisirji/pocket-dev/blob/main/docs/FEATURES.md#nearby-screens)
+
 ## Workspace
 
 **Your project. One place.** Edit files, run project terminals, chat with AI and review Git changes in one VS Code-inspired workspace, on desktop or phone.

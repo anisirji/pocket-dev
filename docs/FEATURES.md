@@ -47,6 +47,16 @@ Actual application UI captured on disposable servers with sanitized sample proje
 - One sharing switch per provider in AI Tools, and an AI terminal access switch for someone else’s computer
 - Shared AI in New chat, the Provider menu, usage-limit actions and Workspace; every tool card names the computer it runs on
 
+### Nearby screens
+
+These screens were captured from disposable test servers using sample device names. The Nearby list offers **Connect** for each available computer; **Discoverable on local network** controls whether this computer appears in other lists.
+
+| Nearby list | Discovery switched off | What discovery shares |
+| --- | --- | --- |
+| [Desktop](media/v3.1/nearby/01-nearby-1280-light.png) · [Phone](media/v3.1/nearby/01-nearby-390-dark.png) | [Desktop](media/v3.1/nearby/01-discoverable-off-1280-light.png) · [Phone](media/v3.1/nearby/01-discoverable-off-390-dark.png) | [Desktop](media/v3.1/nearby/01-discoverable-info-1280-light.png) · [Phone](media/v3.1/nearby/01-discoverable-info-390-dark.png) |
+
+![Nearby list on a phone, with sample computers and Connect buttons](media/v3.1/nearby/01-nearby-390-dark.png)
+
 ### How to use it
 
 1. Open Connected computers in phone Settings or local Admin. The Nearby tab lists computers on the same network: choose Connect, the other computer accepts, and both choose Codes match when the 6-digit codes are the same.
