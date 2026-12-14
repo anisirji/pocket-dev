@@ -148,8 +148,10 @@ export function createForward({ room, auth, collaborators, sendJson, canConnect 
       if (!res.headersSent) sendJson(res, 502, { error: `${p.route.name} did not answer: ${err.message}`, deviceId: p.route.deviceId });
       else res.destroy();
     };
+    // A connection of its own: Node keeps idle sockets alive by default, and one reused just as the target closes it ends in
+    // ECONNRESET, which a forwarded POST cannot safely retry.
     const up = lib.request({ protocol: base.protocol, hostname: base.hostname.replace(/^\[|\]$/g, ''), port: base.port || undefined, method: req.method,
-      path: pathFor(p, targetId, rest, url.search), headers: headersFor(req, p, base, rest, false), timeout: idleMs }, (ur) => {
+      path: pathFor(p, targetId, rest, url.search), headers: headersFor(req, p, base, rest, false), timeout: idleMs, agent: false }, (ur) => {
       clearTimeout(answer);
       const headers = {};
       const dropped = new Set(String(ur.headers.connection ?? '').split(',').map((v) => v.trim().toLowerCase()));

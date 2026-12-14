@@ -106,7 +106,9 @@ export function createRemoteProviders({ room, connections, engineFactory = null,
         if (session.chat) session.chat.closed = true;
         try { await session.engine?.stop(); } catch {}
         if (session.chat) { clearTimeout(session.chat.persistTimer); session.chat.closed = true; }
-        if (dir) fs.rmSync(dir, { recursive: true, force: true });
+        // On Windows the AI program just stopped can hold its folder a moment longer (EPERM). Only the promise form of rm
+        // retries that, and a folder that still cannot go must never take the server down from this close handler.
+        if (dir) await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
       };
       session.stop = stop;
       ws.on('pong', () => { session.alive = true; });

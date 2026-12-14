@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
 import readline from 'node:readline';
 import crypto from 'node:crypto';
-import { engineEnv, cap, INPUT_MAX } from './env.js';
+import { engineEnv, cap, INPUT_MAX, launchCommand } from './env.js';
+
+export { launchCommand };
 
 // The Agent Client Protocol client that Antigravity (`agy acp`) and GitHub Copilot (`copilot --acp --stdio`) share. One
 // process serves one chat. What differs per tool (the program, its arguments, how a tool call names a file or a command,
@@ -13,20 +13,6 @@ const CALL_TIMEOUT_MS = 60_000;
 
 const TOOL_STATUS = { pending: 'running', in_progress: 'running', completed: 'ok', failed: 'error' };
 const STOP_STATUS = { end_turn: 'done', max_tokens: 'done', max_turn_requests: 'done', cancelled: 'interrupted', refusal: 'failed' };
-
-// The program and arguments that start `bin`. A JavaScript entry point (an npm package's script, or a test stand-in) runs
-// under this Node, since Windows cannot start a script by its shebang (spawn EFTYPE). On Windows npm installs a tool as a
-// .cmd shim, which Node refuses to start without a shell (EINVAL); the shim only runs a script with node, so that script is
-// run directly, as codex-rpc.js does for Codex.
-export function launchCommand(bin, args, { platform = process.platform, read = (f) => fs.readFileSync(f, 'utf8') } = {}) {
-  let file = bin;
-  if (platform === 'win32' && /\.(cmd|bat)$/i.test(bin)) {
-    const entry = /"%dp0%\\([^"]+\.[cm]?js)"/i.exec(read(bin))?.[1];
-    if (!entry) throw new Error(`Cannot start ${path.win32.basename(bin)}: it is not an npm launcher. Point Pocket Dev at the program itself instead.`);
-    file = path.win32.join(path.win32.dirname(bin), entry);
-  }
-  return /\.[cm]?js$/i.test(file) ? [process.execPath, [file, ...args]] : [file, args];
-}
 
 export const textOf = (content) => (content?.type === 'text' ? content.text : '');
 

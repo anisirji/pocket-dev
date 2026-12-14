@@ -58,8 +58,13 @@ test('a chat moves to the next signed-in account that is not at its limit', asyn
   const real = (await import('node:child_process')).execFile;
   const cp = await import('node:child_process');
   // nextAccount uses the real runner, so point it at a script that answers like Claude.
-  const script = path.join(home, 'claude');
-  fs.writeFileSync(script, `#!/bin/sh\ncase "$CLAUDE_CONFIG_DIR" in *${path.basename(two.dir)}) echo '{"loggedIn":true}';; *) echo '{"loggedIn":false}'; exit 1;; esac\n`, { mode: 0o755 });
+  // Windows cannot start a shell script, so there the stand-in is a Node script, which the runner starts through Node.
+  const script = path.join(home, process.platform === 'win32' ? 'claude.mjs' : 'claude');
+  if (process.platform === 'win32') {
+    fs.writeFileSync(script, `const yes = (process.env.CLAUDE_CONFIG_DIR ?? '').endsWith(${JSON.stringify(path.basename(two.dir))});\nconsole.log(JSON.stringify({ loggedIn: yes }));\nprocess.exitCode = yes ? 0 : 1;\n`);
+  } else {
+    fs.writeFileSync(script, `#!/bin/sh\ncase "$CLAUDE_CONFIG_DIR" in *${path.basename(two.dir)}) echo '{"loggedIn":true}';; *) echo '{"loggedIn":false}'; exit 1;; esac\n`, { mode: 0o755 });
+  }
   const next = await nextAccount(script, 'default', { home });
   assert.equal(next?.value, two.value, 'skips the signed-out account');
   markLimited(two.value, Date.now() + 60000);

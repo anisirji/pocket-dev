@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { launchCommand } from './env.js';
 
 // Claude accounts are separate login folders (CLAUDE_CONFIG_DIR). The Claude Accounts VS Code extension lists them in
 // ~/.claude-profiles/accounts.json; a folder there with a .claude.json is a login even if the list was lost. "default"
@@ -48,7 +49,9 @@ export function accountStatus(bin, value, { home, run = execFile, now = Date.now
   const hit = statusCache.get(key);
   if (hit && now - hit.at < 60000) return hit.promise;
   const promise = new Promise((resolve) => {
-    run(bin, ['auth', 'status', '--json'], { env: profileEnv(accountDir(value, home)), timeout: 10000, windowsHide: true }, (_e, stdout) => {
+    let command;
+    try { command = launchCommand(bin, ['auth', 'status', '--json']); } catch { return resolve({ loggedIn: false, email: null }); }
+    run(...command, { env: profileEnv(accountDir(value, home)), timeout: 10000, windowsHide: true }, (_e, stdout) => {
       try {
         const r = JSON.parse(stdout);
         resolve({ loggedIn: r.loggedIn === true, email: r.email ?? r.account?.email ?? null });
@@ -80,7 +83,7 @@ export function addAccount(name, home = os.homedir()) {
 export function signIn(bin, value, home, run = execFile) {
   const dir = accountDir(value, home);
   return new Promise((resolve, reject) => {
-    const child = run(bin, ['auth', 'login', '--claudeai'], { env: profileEnv(dir), timeout: 300000, windowsHide: true }, (error) => {
+    const child = run(...launchCommand(bin, ['auth', 'login', '--claudeai']), { env: profileEnv(dir), timeout: 300000, windowsHide: true }, (error) => {
       statusCache.delete(dir ?? 'default');
       return error ? reject(new Error('Sign-in did not finish. Try again.')) : resolve();
     });

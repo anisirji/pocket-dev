@@ -159,7 +159,9 @@ export async function startServer(t, { network, devices, token, lanIpFile = true
     const tunnel = via === 'tunnel' ? { host: HOSTNAME, 'x-forwarded-proto': 'https', 'cf-connecting-ip': PHONE_IP } : {};
     const payload = body === undefined ? undefined : JSON.stringify(body);
     return new Promise((resolve, reject) => {
-      const req = http.request((adminRequest ? admin : base) + endpoint, { method, timeout: REQUEST_TIMEOUT_MS, headers: {
+      // agent: false, a connection per request: a pooled keep-alive socket reused just as the server closes it ends in
+      // ECONNRESET, which a busy computer hits now and then.
+      const req = http.request((adminRequest ? admin : base) + endpoint, { method, timeout: REQUEST_TIMEOUT_MS, agent: false, headers: {
         ...(cookie && { cookie }), ...(csrf && { [adminRequest ? 'x-pocket-admin' : 'x-pocket-dev']: '1' }),
         ...(payload !== undefined && { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload) }), ...tunnel, ...headers,
       } }, (res) => {
@@ -179,7 +181,8 @@ export async function startServer(t, { network, devices, token, lanIpFile = true
   const local = (method, endpoint, body) => request(method, endpoint, { adminRequest: true, body });
   const login = (options) => request('POST', '/api/login', { body: { password: 'test-password' }, ...options });
   const current = () => local('GET', '/api/state').then((r) => r.data);
-  const tunnelStatus = (status) => until(async () => (await current()).network.tunnel.status === status);
+  // Each look is an Admin state read, which takes seconds on Windows when the suite runs in parallel.
+  const tunnelStatus = (status) => until(async () => (await current()).network.tunnel.status === status, STARTUP_MS);
   const recorded = (name) => fs.readFileSync(path.join(record, name), 'utf8');
   // Startup output alone is not an HTTP readiness check. Wait for the public status route
   // before tests open their first connection, including on slower hosted runners.

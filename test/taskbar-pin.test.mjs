@@ -258,7 +258,7 @@ test('the shell launcher opens nothing and says so when Pocket Dev is not runnin
   fs.rmSync(dir, { recursive: true });
 });
 
-test('the shell launcher whose install is gone uses pocket-dev on PATH, and says the install moved only when none is found', () => {
+test('the shell launcher whose install is gone uses pocket-dev on PATH, and says the install moved only when none is found', { skip: process.platform === 'win32' && 'runs the Linux launcher with /bin/sh and shell-script stubs' }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-launcher-'));
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
@@ -408,7 +408,10 @@ test('postinstall: does nothing for a local install, npx, CI, the opt-out or an 
 });
 
 test('postinstall: a trial install into a temporary folder never touches the Dock', () => {
-  for (const cli of ['/private/tmp/verify-prefix/lib/node_modules/@anisirji/pocket-dev/bin/pocket-dev.js', '/var/folders/q7/T/x/bin/pocket-dev.js', path.join(os.tmpdir(), 'p', 'bin', 'pocket-dev.js')]) {
+  // The macOS temporary folders are absolute POSIX paths only on a Mac or Linux; Windows reads them as C:\\private\\tmp, which is
+  // not temporary there. The folder this computer itself uses for temporary files is checked everywhere.
+  const macTemp = process.platform === 'win32' ? [] : ['/private/tmp/verify-prefix/lib/node_modules/@anisirji/pocket-dev/bin/pocket-dev.js', '/var/folders/q7/T/x/bin/pocket-dev.js'];
+  for (const cli of [...macTemp, path.join(os.tmpdir(), 'p', 'bin', 'pocket-dev.js')]) {
     const { d, calls, files } = fixture('darwin');
     d.cli = cli;
     assert.equal(postinstallPin(GLOBAL, d), null, cli);

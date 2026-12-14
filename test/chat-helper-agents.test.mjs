@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startServer, pause, until } from './helpers/server.mjs';
+import { startServer, until } from './helpers/server.mjs';
 
 const FAKE_CLAUDE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'helpers', 'fake-claude.mjs');
 
@@ -13,8 +13,11 @@ test('helper agents show what they are doing, and the todo list is kept', { time
   const id = (await call('POST', '/api/chat', { tool: 'claude', cwd: s.home })).data.id;
   await call('POST', `/api/chat/${id}/message`, { text: 'use the helpers' });
 
-  await pause(500);
-  let events = (await call('GET', `/api/chat/${id}`)).data.events;
+  // Waits for the states themselves rather than for fixed times, which a busy computer (a parallel run on Windows) misses.
+  let events;
+  const read = async () => { events = (await call('GET', `/api/chat/${id}`)).data.events; return events; };
+  await until(async () => (await read()).find((e) => e.id === 'toolu_h1')?.steps === 2 && events.find((e) => e.id === 'toolu_h2')?.steps === 1
+    && events.some((e) => e.id === 'toolu_todo'), 15000);
   const h1 = events.find((e) => e.id === 'toolu_h1');
   const h2 = events.find((e) => e.id === 'toolu_h2');
   assert.equal(h1.status, 'running');
@@ -29,9 +32,8 @@ test('helper agents show what they are doing, and the todo list is kept', { time
   const todo = events.find((e) => e.id === 'toolu_todo');
   assert.deepEqual(todo.todos, [{ text: 'Write plan', status: 'completed' }, { text: 'Build it', status: 'in_progress' }]);
 
-  await pause(1000);
   // The first helper's result arrives at 0.7 s and the turn ends at 0.9 s, which marks anything still going as stopped.
-  events = (await call('GET', `/api/chat/${id}`)).data.events;
+  await until(async () => (await read()).find((e) => e.id === 'toolu_h2')?.status !== 'running', 15000);
   assert.equal(events.find((e) => e.id === 'toolu_h1').status, 'ok', 'a finished helper is marked done');
   assert.equal(events.find((e) => e.id === 'toolu_h2').status, 'stopped', 'a helper left running when the turn ends is stopped');
 });
