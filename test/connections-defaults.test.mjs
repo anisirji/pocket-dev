@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { startServer, until } from './helpers/server.mjs';
-import { fileURLToPath } from 'node:url';
 
 const fake = fileURLToPath(new URL('./helpers/fake-claude.mjs', import.meta.url));
 async function device(t) {

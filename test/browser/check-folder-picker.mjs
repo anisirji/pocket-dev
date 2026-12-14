@@ -5,7 +5,6 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { startServer, until, pause } from '../helpers/server.mjs';
-import { fileURLToPath } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const cleanups = [], t = { after: (fn) => cleanups.unshift(fn) };
 let browser;

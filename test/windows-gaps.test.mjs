@@ -11,7 +11,6 @@ import { createPlatform, NO_WINDOWS_ZIP } from '../src/core/platform.js';
 import { servicePlan } from '../src/core/platform-service.js';
 import { connectToHost } from '../src/terminals/terminals.js';
 import { startServer } from './helpers/server.mjs';
-import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MEM = () => ({ total: 8 * 1024 ** 3, free: 2 * 1024 ** 3 });

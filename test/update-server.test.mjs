@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 import { startServer, until } from './helpers/server.mjs';
 import { isolatedEnv } from './isolated-env.mjs';
 import { readInstalledVersion } from '../src/setup/update.js';
-import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

@@ -7,7 +7,6 @@ import { spawnSync } from 'node:child_process';
 import { createPlatform } from '../src/core/platform.js';
 import { fileURLToPath } from 'node:url';
 import { startServer, until, HOSTNAME, TOKEN } from './helpers/server.mjs';
-import { fileURLToPath } from 'node:url';
 
 // The server emulates macOS and runs helpers/fake-power.mjs as osascript, sudo, pmset and scutil. Windows cannot start a
 // script file as a program (spawn EFTYPE), so these run on macOS and Linux only.

@@ -5,7 +5,6 @@ import path from 'node:path';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { startServer } from '../helpers/server.mjs';
-import { fileURLToPath } from 'node:url';
 const [baseline, candidate] = process.argv.slice(2);
 assert.ok(baseline && candidate, 'Pass baseline and installed candidate directories.');
 const cleanups = [], t = { after: (fn) => cleanups.push(fn) };
