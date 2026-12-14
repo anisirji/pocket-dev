@@ -334,6 +334,10 @@ test('LAN addresses and names: en0 first and .local on Mac; real interfaces firs
   assert.deepEqual(win.p.lanIps(), ['192.168.0.4']);
   assert.equal(win.p.localName(), null);
   assert.equal(win.p.capabilities().mdns.available, false);
+  // Not advertised, but Windows and Avahi answer mDNS for <hostname>.local, so requests naming it are accepted.
+  assert.deepEqual(mac.p.hostNames(), ['my-box.local']);
+  assert.deepEqual(win.p.hostNames(), [`${win.p.hostname().toLowerCase()}.local`]);
+  assert.deepEqual(linux.p.hostNames(), [`${linux.p.hostname().toLowerCase()}.local`]);
 });
 
 test('terminal shell arguments: -l for login shells, none for PowerShell and cmd', () => {

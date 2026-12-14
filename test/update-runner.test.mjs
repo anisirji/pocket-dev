@@ -12,6 +12,10 @@ const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-upd-'))
 const until = async (fn, ms = 2000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return; await new Promise((r) => setTimeout(r, 5)); } assert.fail('timed out'); };
 
 // A version check that already knows a newer version exists.
+// These cover the in-process npm flow (macOS and Linux). Left to default on Windows, the runner would hand the install to
+// the real external updater, which stops every process started from this folder and runs npm install -g; it is
+// covered with injected stand-ins in windows-update.test.mjs. The guards make sure nothing real can start.
+const POSIX_FLOW = { platform: 'linux', handOff: async () => assert.fail('the real Windows updater must never start in a test'), takeResult: () => null };
 const knows = (t, { latest = '1.3.0', version = '1.2.0', lookup } = {}) => createVersionCheck({ version, stateDir: tmp(t), lookup: lookup ?? (async () => latest) });
 
 function runner(t, { run, service = { installed: false, isThisServer: false }, kind = 'global', restarts = [], lookup } = {}) {
@@ -19,6 +23,7 @@ function runner(t, { run, service = { installed: false, isThisServer: false }, k
   return {
     check, restarts,
     r: createUpdateRunner({
+      ...POSIX_FLOW,
       versionCheck: check, kind, version: '1.2.0', readVersion: () => '1.3.0',
       run: run ?? (async (cmd, args, { onChunk }) => { onChunk('added 1 package\n'); return { code: 0, stdout: 'added 1 package\n', stderr: '' }; }),
       serviceInfo: async () => service, restartThisServer: () => restarts.push('restart'), restartDelayMs: 1,
@@ -113,9 +118,10 @@ test('when the registry says the copy is already current nothing is installed', 
 });
 
 test('npm is taken from beside the running node, with POCKET_DEV_NPM as the override', () => {
+  // The POSIX cases name their platform, since Windows looks for npm.cmd instead.
   const beside = path.join('/opt/node/bin', 'npm');
-  assert.equal(npmCommand({ env: {}, execPath: '/opt/node/bin/node', exists: (f) => f === beside }), beside);
-  assert.equal(npmCommand({ env: {}, execPath: '/opt/node/bin/node', exists: () => false }), 'npm');
+  assert.equal(npmCommand({ env: {}, execPath: '/opt/node/bin/node', platform: 'linux', exists: (f) => f === beside }), beside);
+  assert.equal(npmCommand({ env: {}, execPath: '/opt/node/bin/node', platform: 'linux', exists: () => false }), 'npm');
   assert.equal(npmCommand({ env: { POCKET_DEV_NPM: '/x/fake-npm' }, execPath: '/opt/node/bin/node' }), '/x/fake-npm');
   assert.equal(npmCommand({ env: {}, execPath: 'C:\\node\\node.exe', platform: 'win32', exists: (f) => f.endsWith('npm.cmd') }).endsWith('npm.cmd'), true);
 });
@@ -159,6 +165,7 @@ test('the terminal line appears only for a saved newer version and never when th
 test('when npm finishes but the version on disk is unchanged the message says so instead of claiming an install', async (t) => {
   const check = knows(t);
   const r = createUpdateRunner({
+    ...POSIX_FLOW,
     versionCheck: check, kind: 'global', version: '1.2.0', readVersion: () => '1.2.0',
     run: async () => ({ code: 0, stdout: '', stderr: '' }), serviceInfo: async () => ({ installed: false, isThisServer: false }),
   });

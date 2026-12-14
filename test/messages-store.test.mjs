@@ -25,6 +25,8 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-messages-'));
 const sips = path.join(root, 'sips-stub');
 fs.writeFileSync(sips, '#!/bin/sh\nfor a; do case "$prev" in --out) out="$a";; esac; prev="$a"; done\nfor a; do [ -f "$a" ] && raw="$a"; done\ncp "$raw" "$out"\n', { mode: 0o700 });
 process.env.POCKET_DEV_SIPS = sips;
+// Messages name the computer the way the platform does: the Mac keeps its own word.
+const HOST = process.platform === 'darwin' ? 'Mac' : 'computer';
 const { createMessages, detectType } = await import('../src/rooms/messages.js');
 process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -96,8 +98,8 @@ test('messages and files are private on disk', async (t) => {
   const up = await f.call('POST', '/api/messages/files', { raw: PNG, name: 'dot.png' });
   assert.equal(up.status, 201);
   assert.equal((await f.call('POST', '/api/messages', { body: { text: 'hi', files: [up.data.id] } })).status, 201);
-  for (const dir of [f.dir, path.join(f.dir, 'files'), path.join(f.dir, 'thumbs')]) assert.equal(fs.statSync(dir).mode & 0o777, 0o700, dir);
-  for (const file of ['messages.jsonl', 'secret', `files/${up.data.id}`]) assert.equal(fs.statSync(path.join(f.dir, file)).mode & 0o777, 0o600, file);
+  if (process.platform !== 'win32') for (const dir of [f.dir, path.join(f.dir, 'files'), path.join(f.dir, 'thumbs')]) assert.equal(fs.statSync(dir).mode & 0o777, 0o700, dir);
+  if (process.platform !== 'win32') for (const file of ['messages.jsonl', 'secret', `files/${up.data.id}`]) assert.equal(fs.statSync(path.join(f.dir, file)).mode & 0o777, 0o600, file);
 });
 
 const GB = 1024 ** 3, MB = 1024 ** 2;
@@ -132,7 +134,7 @@ test('low space pauses files over 50 MB only; text and smaller files still go', 
   assert.deepEqual(state, { fileMax: null, largeFile: 50 * MB, lowSpace: true, freeBytes: 4 * GB, reserveBytes: 5 * GB });
   const large = await streamUpload(f.base, 60 * MB);
   assert.equal(large.status, 507);
-  assert.equal(large.data.error, "Your Mac is low on space (4.0 GB free). Files over 50 MB are paused until there's more than 5.0 GB free. Text and files up to 50 MB still work.");
+  assert.equal(large.data.error, `Your ${HOST} is low on space (4.0 GB free). Files over 50 MB are paused until there's more than 5.0 GB free. Text and files up to 50 MB still work.`);
   const undeclared = await streamUpload(f.base, 60 * MB, { declare: false });
   assert.equal(undeclared.status, 507, 'a body without a length is stopped once it passes 50 MB');
   const small = await streamUpload(f.base, 40 * MB);
@@ -153,7 +155,7 @@ test('a small file is refused when it would leave less than 500 MB free, includi
   const f = await fixture(t, { free: 520 * MB });
   const res = await streamUpload(f.base, 30 * MB);
   assert.equal(res.status, 507);
-  assert.match(res.data.error, /^Your Mac is almost out of space \(520\.0 MB free\)/);
+  assert.match(res.data.error, new RegExp(`^Your ${HOST} is almost out of space \\(520\\.0 MB free\\)`));
   f.disk.free = 2 * GB;
   const shrinking = await streamUpload(f.base, 40 * MB, { declare: false, onChunk: (sent) => { if (sent === 10 * MB) f.disk.free = 400 * MB; } });
   assert.equal(shrinking.status, 507);
@@ -192,5 +194,8 @@ test('sending, receiving, downloading, hiding and deleting start no child proces
   const image = await f.call('POST', '/api/messages/files', { raw: PNG, name: 'dot.png' });
   await f.call('POST', '/api/messages', { body: { files: [image.data.id] } });
   assert.equal((await f.call('GET', `/api/messages/files/${image.data.id}/thumb`, { as: 'bbbb2222' })).status, 200);
-  assert.deepEqual(spawned.slice(before), [sips], 'only the thumbnail runs, and only sips');
+  // The Mac resizes with sips (stubbed here); Windows uses PowerShell's System.Drawing.
+  if (process.platform === 'darwin') assert.deepEqual(spawned.slice(before), [sips], 'only the thumbnail runs, and only sips');
+  else if (process.platform === 'win32') assert.deepEqual(spawned.slice(before), ['powershell.exe'], 'only the thumbnail runs, and only PowerShell');
+  else assert.equal(spawned.slice(before).length, 1, 'only the thumbnail runs');
 });

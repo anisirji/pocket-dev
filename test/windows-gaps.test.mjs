@@ -6,12 +6,13 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import net from 'node:net';
 import http from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { createPlatform, NO_WINDOWS_ZIP } from '../src/core/platform.js';
 import { servicePlan } from '../src/core/platform-service.js';
 import { connectToHost } from '../src/terminals/terminals.js';
 import { startServer } from './helpers/server.mjs';
 
-const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MEM = () => ({ total: 8 * 1024 ** 3, free: 2 * 1024 ** 3 });
 
 function make({ os: system, answer = () => ({ code: 0, stdout: '', stderr: '' }), files = [], texts = {}, cpus, env = {} } = {}) {
@@ -187,7 +188,7 @@ test('host wording: the Mac keeps its words, other systems say computer', () => 
 test('a pending device on Windows is told to wait on the host computer, and the Admin line names the computer', async (t) => {
   const s = await startServer(t, { env: { POCKET_DEV_PLATFORM: 'win32' } });
   assert.match(s.logs(), /Admin \(this computer only\)/);
-  const mac = await startServer(t, {});
+  const mac = await startServer(t, { env: { POCKET_DEV_PLATFORM: 'darwin' } });
   assert.match(mac.logs(), /Admin \(this Mac only\)/);
 });
 
@@ -317,7 +318,8 @@ test('connecting gives up after the wait with the last error, and a wrong protoc
 
 test('a real host that starts late is found: the socket appears after the first tries fail', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-late-'));
-  const sock = path.join(dir, 's.sock');
+  // Windows has no Unix-socket files: the terminal host uses a named pipe there.
+  const sock = process.platform === 'win32' ? `\\\\.\\pipe\\${path.basename(dir)}` : path.join(dir, 's.sock');
   const server = net.createServer((c) => c.end());
   let tries = 0;
   const attempt = (p) => new Promise((resolve, reject) => {

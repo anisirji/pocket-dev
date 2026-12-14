@@ -10,6 +10,8 @@ import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { isolatedEnv } from './isolated-env.mjs';
+// The computer is named the way the product names it: "the Mac" on a Mac, "the host computer" elsewhere.
+const HOST = (await import('../src/core/platform.js')).platform.host;
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MB = 1024 * 1024;
@@ -40,7 +42,7 @@ test('Messages between the Mac, owner devices and guests', { timeout: 120000 }, 
   const stub = path.join(root, 'stub');
   fs.writeFileSync(stub, '#!/bin/sh\nprintf "No\\n"\n', { mode: 0o700 });
   const env = isolatedEnv(home, {
-    SHELL: '/bin/zsh', PORT: String(port), POCKET_DEV_ADMIN_PORT: String(adminPort), POCKET_DEV_CONFIG: config,
+    SHELL: process.platform === 'win32' ? 'powershell.exe' : '/bin/zsh', PORT: String(port), POCKET_DEV_ADMIN_PORT: String(adminPort), POCKET_DEV_CONFIG: config,
     POCKET_DEV_STATE_DIR: state, POCKET_DEV_NO_OPEN: '1', POCKET_DEV_TERMINAL_HOST: 'off', POCKET_DEV_CLAUDE: '/nonexistent/claude', POCKET_DEV_CODEX: '/nonexistent/codex',
     POCKET_DEV_PMSET: stub, POCKET_DEV_IOREG: stub, POCKET_DEV_TOP: stub, POCKET_DEV_MEMORY_PRESSURE: stub, POCKET_DEV_UPDATE_CHECK: stub, POCKET_DEV_OSASCRIPT: stub, POCKET_DEV_SIPS: stub,
     POCKET_DEV_PROCESS_FIXTURE: path.join(root, 'no-processes.json'),
@@ -56,9 +58,10 @@ test('Messages between the Mac, owner devices and guests', { timeout: 120000 }, 
       proc.kill('SIGTERM');
       await Promise.race([once(proc, 'exit'), pause(5000).then(() => proc.kill('SIGKILL'))]);
     }
-    fs.rmSync(root, { recursive: true, force: true });
+    // Windows can hold the folder a moment after the server exits; only the promise form of rm retries EPERM there.
+    await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
   });
-  await until(() => { assert.equal(proc.exitCode, null, `server exited: ${logs}`); return logs.includes('Admin (this Mac only)'); });
+  await until(() => { assert.equal(proc.exitCode, null, `server exited: ${logs}`); return /Admin \(this (Mac|computer) only\)/.test(logs); }, process.platform === 'win32' ? 30000 : 10000);
 
   async function request(method, endpoint, { cookie, body, raw, name, headers = {}, mac = false, csrf = true } = {}) {
     const res = await fetch((mac ? admin : base) + endpoint, {
@@ -230,17 +233,20 @@ test('Messages between the Mac, owner devices and guests', { timeout: 120000 }, 
     assert.equal((await request('GET', '/api/messages', { cookie: A.cookie })).data.limits.fileMax, null);
     const declared = await streamUpload(internet, 100 * MB + 1, { headers: CONNECTOR });
     assert.equal(declared.status, 413);
-    assert.equal(declared.data.error, 'Over the internet you can send files up to 100 MB. This file is 100.0 MB. Connect on the same Wi-Fi as the Mac to send it.');
+    assert.equal(declared.data.error, `Over the internet you can send files up to 100 MB. This file is 100.0 MB. Connect on the same Wi-Fi as ${HOST.the} to send it.`);
     const counted = await streamUpload(internet, 101 * MB, { declare: false, headers: CONNECTOR });
     assert.equal(counted.status, 413);
     assert.match(counted.data.error, /^Over the internet you can send files up to 100 MB/);
   });
 
   await t.test('on Wi-Fi a 150 MB file uploads while the server\'s memory stays flat', async () => {
-    const rss = () => Number(execFileSync('ps', ['-o', 'rss=', '-p', String(proc.pid)], { encoding: 'utf8' })) * 1024;
+    // Windows has no ps: tasklist gives the working set ("12,345 K"), and each call is slow enough to sample less often.
+    const rss = process.platform === 'win32'
+      ? () => Number(/"([\d,.\s]+) K"\s*$/.exec(execFileSync('tasklist', ['/FI', `PID eq ${proc.pid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8' }).trim())[1].replace(/\D/g, '')) * 1024
+      : () => Number(execFileSync('ps', ['-o', 'rss=', '-p', String(proc.pid)], { encoding: 'utf8' })) * 1024;
     const before = rss();
     let peak = before;
-    const sampler = setInterval(() => { peak = Math.max(peak, rss()); }, 25);
+    const sampler = setInterval(() => { peak = Math.max(peak, rss()); }, process.platform === 'win32' ? 250 : 25);
     const res = await streamUpload(A.cookie, 150 * MB);
     clearInterval(sampler);
     assert.equal(res.status, 201, JSON.stringify(res.data));

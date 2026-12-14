@@ -44,7 +44,8 @@ test('a member reaches the host: files, a download with Range, and a terminal so
   ws.on('message', (raw) => { const m = JSON.parse(raw); if (m.t === 'out') out += m.d; });
   await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
   t.after(() => ws.terminate());
-  ws.send(JSON.stringify({ t: 'in', d: 'echo from-$((20+22))-host\n' }));
+  // The host's terminal is PowerShell on Windows, which has its own arithmetic syntax.
+  ws.send(JSON.stringify({ t: 'in', d: process.platform === 'win32' ? 'echo "from-$(20+22)-host"\r' : 'echo from-$((20+22))-host\n' }));
   await until(() => out.includes('from-42-host'), 8000);
   const sessions = await h.request('GET', '/api/sessions', { cookie: h.cookie });
   assert.ok(sessions.data.some((s) => s.id === made.data.id), 'the terminal lives on the host, not on A');

@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { startServer, until, pause } from '../helpers/server.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const cleanups = [], t = { after: (fn) => cleanups.unshift(fn) };
 let browser;
 try {
-  const env = { POCKET_DEV_CLAUDE: new URL('../helpers/fake-claude.mjs', import.meta.url).pathname, POCKET_DEV_ROOM_PING_MS: '300' };
+  const env = { POCKET_DEV_CLAUDE: fileURLToPath(new URL('../helpers/fake-claude.mjs', import.meta.url)), POCKET_DEV_ROOM_PING_MS: '300' };
   const a = await startServer(t, { env }), b = await startServer(t, { env });
   for (const s of [a, b]) { s.cookie = (await s.login()).cookie; s.call = (m, p, body) => s.request(m, p, { cookie: s.cookie, body }); s.id = (await s.call('GET', '/api/room')).data.deviceId; }
   const projectA = path.join(fs.realpathSync(a.home), 'Project A'), projectB = path.join(fs.realpathSync(b.home), 'Project B');

@@ -60,10 +60,17 @@ test('Windows launcher keeps command text intact and excludes inherited credenti
   assert.equal(spec.env.PATH, 'C:\\Tools');
   assert.equal(spec.env.USERPROFILE, 'C:\\Temp\\private');
   for (const key of ['ANTHROPIC_API_KEY', 'AWS_SECRET_ACCESS_KEY', 'NODE_OPTIONS']) assert.equal(spec.env[key], undefined);
-  const script = Buffer.from(spec.args.at(-1), 'base64').toString('utf16le');
-  const encoded = /FromBase64String\('([^']+)'\)/.exec(script)[1];
+  const encoded = /FromBase64String\('([^']+)'\)/.exec(spec.script)[1];
   assert.equal(Buffer.from(encoded, 'base64').toString(), command);
   assert.ok(spec.args.includes('-NoProfile'));
+  assert.equal(spec.scriptPath, 'C:\\Temp\\private\\pocket-command.ps1');
+  // A long -EncodedCommand is blocked by Defender's command-line heuristic; the command line holds only the loader.
+  assert.equal(spec.args.includes('-EncodedCommand'), false);
+  assert.ok(spec.args.at(-1).length < 200 && spec.args.at(-1).includes("'C:\\Temp\\private\\pocket-command.ps1'"));
+});
+test('Windows launcher quotes a script path holding an apostrophe', () => {
+  const spec = windowsWorkspaceCommand('exit 0', "C:\\Users\\O'Brien\\Temp\\x", { SystemRoot: 'C:\\Windows' });
+  assert.ok(spec.args.at(-1).includes("'C:\\Users\\O''Brien\\Temp\\x\\pocket-command.ps1'"));
 });
 test('native Windows execution runs PowerShell, reports failures and cancels descendants', { skip: process.platform !== 'win32' }, async (t) => {
   const f = fixture(t);

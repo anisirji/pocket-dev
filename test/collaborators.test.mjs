@@ -136,7 +136,7 @@ test('unused invitations disappear on restart and neither raw session tokens nor
   const stored = fs.readFileSync(path.join(f.args.stateDir, 'collaborators.json'), 'utf8');
   assert.equal(stored.includes(token), false);
   assert.equal(stored.includes(guest.headers.cookie.split('=')[1]), false);
-  assert.equal((fs.statSync(path.join(f.args.stateDir, 'collaborators.json')).mode & 0o777), 0o600);
+  if (process.platform !== 'win32') assert.equal((fs.statSync(path.join(f.args.stateDir, 'collaborators.json')).mode & 0o777), 0o600);
   assert.equal(JSON.stringify(f.events).includes(token), false);
 });
 

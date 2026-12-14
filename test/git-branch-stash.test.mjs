@@ -15,13 +15,16 @@ function fixture(t) {
   const remote = path.join(root, 'origin.git'), work = path.join(root, 'work'), other = path.join(root, 'other');
   git(root, 'init', '-q', '--bare', '-b', 'main', remote);
   git(root, 'clone', '-q', remote, work);
+  // The server's git reads this computer's own config (Git for Windows turns core.autocrlf on), the test's does not: the
+  // repository sets it, so both see the same line endings.
+  git(work, 'config', 'core.autocrlf', 'false');
   git(work, 'config', 'user.name', 'T'); git(work, 'config', 'user.email', 't@t'); git(work, 'checkout', '-q', '-b', 'main');
   write(work, 'a.txt', 'one\n');
   git(work, 'add', '.'); git(work, 'commit', '-q', '-m', 'first'); git(work, 'push', '-q', '-u', 'origin', 'main');
   git(work, 'branch', 'feature');
   // A branch that exists only on the remote.
   git(root, 'clone', '-q', remote, other);
-  git(other, 'config', 'user.name', 'O'); git(other, 'config', 'user.email', 'o@o');
+  git(other, 'config', 'core.autocrlf', 'false'); git(other, 'config', 'user.name', 'O'); git(other, 'config', 'user.email', 'o@o');
   git(other, 'checkout', '-q', '-b', 'remote-only'); write(other, 'r.txt', 'r\n');
   git(other, 'add', '.'); git(other, 'commit', '-q', '-m', 'remote work'); git(other, 'push', '-q', 'origin', 'remote-only');
   git(work, 'fetch', '-q');

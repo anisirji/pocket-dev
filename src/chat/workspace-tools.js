@@ -69,6 +69,7 @@ export function createWorkspaceTools(chat, { platform = process.platform, sandbo
     if (sandbox === 'windows-approved') {
       const windows = windowsWorkspaceCommand(command, temp);
       ({ bin, args, env } = windows);
+      fs.writeFileSync(windows.scriptPath, windows.script);
       for (const folder of ['Roaming', 'Local']) fs.mkdirSync(path.join(temp, 'AppData', folder), { recursive: true });
     } else if (sandbox === 'seatbelt') {
       const literal = (v) => JSON.stringify(v);

@@ -58,7 +58,7 @@ function fixture({ chats = [], bound = [], procs = [], owner = true, resume } = 
     log() {}, listChats: () => chats,
     resumeChat: async (s) => { imported.push(s); return resume ? resume(s) : { id: 'new-chat', tool: s.tool, sessionId: s.id }; },
     own: { chats: () => bound, releaseChat: async (id) => { released.push(id); bound.splice(0); return true; } },
-    system: { listProcesses: async () => [...table.values()], kill(pid, signal) { signals.push([pid, signal]); table.delete(pid); }, sleep: async () => {}, uid: process.getuid(), selfPid: 999_999 },
+    system: { listProcesses: async () => [...table.values()], kill(pid, signal) { signals.push([pid, signal]); table.delete(pid); }, sleep: async () => {}, uid: (process.getuid?.() ?? 0), selfPid: 999_999 },
   });
   const call = async (method, url, body, req = {}) => {
     const res = {};
@@ -67,7 +67,7 @@ function fixture({ chats = [], bound = [], procs = [], owner = true, resume } = 
   };
   return { call, signals, imported, released };
 }
-const liveProcess = () => ({ pid: 12345, ppid: 1, uid: process.getuid(), stat: 'S', started: 0, exe: '/usr/bin/claude', args: `claude --resume ${ids.claude}` });
+const liveProcess = () => ({ pid: 12345, ppid: 1, uid: (process.getuid?.() ?? 0), stat: 'S', started: 0, exe: '/usr/bin/claude', args: `claude --resume ${ids.claude}` });
 
 test('one list includes all four native providers and deduplicates sleeping and past provider sessions', async () => {
   const all = await fixture().call('GET', '/api/history/chats');

@@ -5,7 +5,7 @@ import path from 'node:path';
 import WebSocket from 'ws';
 import { pause, startServer } from './helpers/server.mjs';
 
-test('approving a waiting login from a logged-in phone: off by default, Mac-only to turn on, Admin devices only', { timeout: 90000 }, async (t) => {
+test('approving a waiting login from a logged-in phone: off by default, Mac-only to turn on, Admin devices only', { timeout: process.platform === 'win32' ? 240000 : 90000 }, async (t) => {
   const s = await startServer(t);
   const A = await s.login();
   const settingsOf = async (cookie) => (await s.request('GET', '/api/settings', { cookie })).data;

@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parsePs, parseLsof, readCodexLocks, resumeTarget, findCopies, stopProcesses, createTakeover, STOPS } from '../src/conversations/takeover.js';
+// The computer is named the way the product names it: "your Mac" on a Mac, "your computer" elsewhere.
+const HOST = (await import('../src/core/platform.js')).platform.host;
 
 // Every process here is made up. Nothing in this file lists or signals a real process.
 const ME = 501;
@@ -204,7 +206,7 @@ test('the busy flag: a file written in the last 10 s needs a second confirmation
   assert.equal(first.status, 409);
   assert.equal(first.body.code, 'busy');
   assert.equal(first.body.busy, true);
-  assert.equal(first.body.error, 'Claude Code in VS Code is still replying on the Mac. Continuing stops that reply.');
+  assert.equal(first.body.error, `Claude Code in VS Code is still replying on ${HOST.the}. Continuing stops that reply.`);
   assert.equal(first.body.holder, 'Claude Code in VS Code');
   assert.deepEqual(sys.signals, [], 'nothing is stopped before the second confirmation');
   const second = await takeOver({ tool: 'claude', id: ID, mtimeMs: 1_000_000 - 3000, confirmBusy: true });
@@ -319,7 +321,7 @@ test('a Codex app-server replying in ANOTHER thread blocks, says so, and is left
   assert.equal(r.status, 409);
   assert.equal(r.body.code, 'busy');
   assert.equal(r.body.holder, 'Codex in VS Code');
-  assert.equal(r.body.error, 'Codex in VS Code is replying in another conversation on the Mac. Continuing stops that reply.');
+  assert.equal(r.body.error, `Codex in VS Code is replying in another conversation on ${HOST.the}. Continuing stops that reply.`);
   assert.deepEqual(sys.signals, []);
   turns[OTHER] = false;
   const later = await takeOver({ tool: 'codex', id: ID, mtimeMs: OLD });
@@ -327,7 +329,7 @@ test('a Codex app-server replying in ANOTHER thread blocks, says so, and is left
   assert.deepEqual(sys.signals, [[server.pid, 'SIGINT']]);
 });
 
-test('lsof exiting 1 with a listing still reports the holders, and a failure other than exit 1 is not "nobody holds it"', async (t) => {
+test('lsof exiting 1 with a listing still reports the holders, and a failure other than exit 1 is not "nobody holds it"', { skip: process.platform === 'win32' && 'stubs lsof, a macOS/Linux tool, with a shell script' }, async (t) => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-lsof-'));
   t.after(() => fs.rmSync(bin, { recursive: true, force: true }));
   const fake = (code) => {

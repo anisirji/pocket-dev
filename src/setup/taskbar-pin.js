@@ -58,8 +58,9 @@ fi
 const base = (d) => d.home;
 
 // ---- macOS ----------------------------------------------------------------------------------------------------------
+// The macOS and Linux parts build POSIX paths, as the Windows part builds Windows ones, so `d.platform` alone decides.
 
-const macApp = (d) => path.join(base(d), 'Applications', `${APP_NAME}.app`);
+const macApp = (d) => path.posix.join(base(d), 'Applications', `${APP_NAME}.app`);
 
 function macPlist() {
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -83,7 +84,7 @@ export function macLauncher(d) {
   return shLauncher(d, { message: `  /usr/bin/osascript -e ${shq(dialog)} >/dev/null 2>&1` });
 }
 
-const dockEntry = (app) => `<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>${xml(pathToFileURL(`${app}/`).href)}</string><key>_CFURLStringType</key><integer>15</integer></dict><key>file-label</key><string>${APP_NAME}</string></dict><key>tile-type</key><string>file-tile</string></dict>`;
+const dockEntry = (app) => `<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>${xml(pathToFileURL(`${app}/`, { windows: false }).href)}</string><key>_CFURLStringType</key><integer>15</integer></dict><key>file-label</key><string>${APP_NAME}</string></dict><key>tile-type</key><string>file-tile</string></dict>`;
 
 // The Dock's settings hold binary bookmark data, which plutil cannot write as JSON, so the tile list is read from the XML
 // itself: the file URL of each entry in persistent-apps, in order (null for an entry without one, such as a spacer).
@@ -110,11 +111,11 @@ function dockApps(d) {
 }
 
 function dockIndexes(urls, app) {
-  const want = path.resolve(app);
+  const want = path.posix.resolve(app);
   const out = [];
   urls.forEach((url, i) => {
     if (typeof url !== 'string') return;
-    try { if (path.resolve(decodeURIComponent(url.replace(/^file:\/\//, ''))) === want) out.push(i); } catch {}
+    try { if (path.posix.resolve(decodeURIComponent(url.replace(/^file:\/\//, ''))) === want) out.push(i); } catch {}
   });
   return out;
 }
@@ -133,7 +134,7 @@ function settles(d, app, want, again) {
 const mac = {
   describe(d) {
     return [
-      { label: `Create the ${APP_NAME} app in ${path.join(base(d), 'Applications')}.`, lines: [`Will write: ${macApp(d)} (opens the Admin page of the Pocket Dev that is running)`] },
+      { label: `Create the ${APP_NAME} app in ${path.posix.join(base(d), 'Applications')}.`, lines: [`Will write: ${macApp(d)} (opens the Admin page of the Pocket Dev that is running)`] },
       { label: 'Add it to your Dock.', lines: ['Will run: defaults write com.apple.dock persistent-apps -array-add <the app>', 'Will run: killall Dock   (the Dock restarts and flickers once)'] },
     ];
   },
@@ -143,11 +144,11 @@ const mac = {
   },
   pin(d) {
     const app = macApp(d);
-    d.fs.mkdir(path.join(app, 'Contents', 'MacOS'));
-    d.fs.mkdir(path.join(app, 'Contents', 'Resources'));
-    d.fs.write(path.join(app, 'Contents', 'Info.plist'), macPlist());
-    d.fs.write(path.join(app, 'Contents', 'MacOS', 'PocketDevAdmin'), macLauncher(d), 0o755);
-    d.fs.copy(path.join(d.brand, 'pocket-dev.icns'), path.join(app, 'Contents', 'Resources', 'AppIcon.icns'));
+    d.fs.mkdir(path.posix.join(app, 'Contents', 'MacOS'));
+    d.fs.mkdir(path.posix.join(app, 'Contents', 'Resources'));
+    d.fs.write(path.posix.join(app, 'Contents', 'Info.plist'), macPlist());
+    d.fs.write(path.posix.join(app, 'Contents', 'MacOS', 'PocketDevAdmin'), macLauncher(d), 0o755);
+    d.fs.copy(path.posix.join(d.brand, 'pocket-dev.icns'), path.posix.join(app, 'Contents', 'Resources', 'AppIcon.icns'));
     const lines = [`Created ${app}`];
     const dock = dockApps(d);
     if (!dock.ok) return { changed: true, lines: [...lines, 'Could not read the Dock settings, so it was not added to the Dock. Drag the app from Applications into the Dock yourself.'] };
@@ -279,12 +280,12 @@ const win = {
 
 const DESKTOP_ID = 'pocket-dev-admin.desktop';
 const linuxPaths = (d) => {
-  const data = d.env.XDG_DATA_HOME || path.join(d.home, '.local', 'share');
+  const data = d.env.XDG_DATA_HOME || path.posix.join(d.home, '.local', 'share');
   return {
-    entry: path.join(data, 'applications', DESKTOP_ID),
-    script: path.join(data, 'pocket-dev', 'pocket-dev-admin.sh'),
-    png: path.join(data, 'icons', 'hicolor', '256x256', 'apps', 'pocket-dev-admin.png'),
-    svg: path.join(data, 'icons', 'hicolor', 'scalable', 'apps', 'pocket-dev-admin.svg'),
+    entry: path.posix.join(data, 'applications', DESKTOP_ID),
+    script: path.posix.join(data, 'pocket-dev', 'pocket-dev-admin.sh'),
+    png: path.posix.join(data, 'icons', 'hicolor', '256x256', 'apps', 'pocket-dev-admin.png'),
+    svg: path.posix.join(data, 'icons', 'hicolor', 'scalable', 'apps', 'pocket-dev-admin.svg'),
   };
 };
 
@@ -321,7 +322,7 @@ const setFavorites = (d, list) => d.run('gsettings', ['set', 'org.gnome.shell', 
 const linux = {
   describe(d) {
     const p = linuxPaths(d);
-    const items = [{ label: `Add "${APP_NAME}" to your applications menu.`, lines: [`Will write: ${p.entry}, ${p.script} and two icon files under ${path.dirname(path.dirname(path.dirname(p.png)))}`] }];
+    const items = [{ label: `Add "${APP_NAME}" to your applications menu.`, lines: [`Will write: ${p.entry}, ${p.script} and two icon files under ${path.posix.dirname(path.posix.dirname(path.posix.dirname(p.png)))}`] }];
     if (isGnome(d)) items.push({ label: 'Add it to your GNOME favourites (the dock).', lines: ["Will run: gsettings set org.gnome.shell favorite-apps [..., 'pocket-dev-admin.desktop']"] });
     else items.push({ label: 'Other desktops: stop at the applications menu.', lines: ['Pin it from there (KDE: right-click, Pin to Task Manager).'] });
     return items;
@@ -332,11 +333,11 @@ const linux = {
   },
   pin(d) {
     const p = linuxPaths(d);
-    for (const f of [p.entry, p.script, p.png, p.svg]) d.fs.mkdir(path.dirname(f));
+    for (const f of [p.entry, p.script, p.png, p.svg]) d.fs.mkdir(path.posix.dirname(f));
     d.fs.write(p.script, linuxLauncher(d), 0o755);
     d.fs.write(p.entry, linuxEntry(d), 0o644);
-    d.fs.copy(path.join(d.brand, 'png', 'pocket-dev-256.png'), p.png);
-    d.fs.copy(path.join(d.brand, 'pocket-dev.svg'), p.svg);
+    d.fs.copy(path.posix.join(d.brand, 'png', 'pocket-dev-256.png'), p.png);
+    d.fs.copy(path.posix.join(d.brand, 'pocket-dev.svg'), p.svg);
     const lines = [`Created ${p.entry}`];
     if (!isGnome(d)) return { changed: true, lines: [...lines, 'It is in your applications menu. This desktop is not GNOME, so pin it from the menu yourself (KDE: right-click, Pin to Task Manager).'] };
     const list = favorites(d);

@@ -25,7 +25,8 @@ test('isolatedEnv points HOME and every Claude and Codex folder inside the test 
   try {
     const env = isolatedEnv('/tmp/t-home', { PORT: '1' });
     assert.deepEqual([env.HOME, env.CLAUDE_CONFIG_DIR, env.CODEX_HOME, env.POCKET_DEV_CLAUDE_DIR, env.POCKET_DEV_CODEX_DIR, env.PORT],
-      ['/tmp/t-home', '/tmp/t-home/.claude', '/tmp/t-home/.codex', '/tmp/t-home/.claude/projects', '/tmp/t-home/.codex', '1']);
+      // Folders inside the home are joined with this system's separator.
+      ['/tmp/t-home', path.join('/tmp/t-home', '.claude'), path.join('/tmp/t-home', '.codex'), path.join('/tmp/t-home', '.claude', 'projects'), path.join('/tmp/t-home', '.codex'), '1']);
     assert.equal(env.POCKET_DEV_CODEX_SOCKET, undefined, "never the owner's running Codex daemon");
     assert.equal(env.POCKET_DEV_CHAT_DIR, undefined);
   } finally {

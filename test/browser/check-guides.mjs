@@ -1,11 +1,12 @@
 // Native dialog help and browser Back in the existing Settings/Workspace shells.
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { startServer } from '../helpers/server.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const cleanups = [], t = { after: (fn) => cleanups.push(fn) };
 let browser;
 try {
-  const server = await startServer(t, { env: { POCKET_DEV_CLAUDE: new URL('../helpers/fake-claude.mjs', import.meta.url).pathname } }), login = await server.login();
+  const server = await startServer(t, { env: { POCKET_DEV_CLAUDE: fileURLToPath(new URL('../helpers/fake-claude.mjs', import.meta.url)) } }), login = await server.login();
   const chat = await server.request('POST', '/api/chat', { cookie: login.cookie, body: { tool: 'claude', cwd: server.home, title: 'Help check' } });
   assert.equal(chat.status, 201);
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });

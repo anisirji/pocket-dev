@@ -137,12 +137,19 @@ export async function probeTerminals({ shell, shellArgs, cwd = os.homedir(), env
     const helper = /posix_spawnp/.test(err.message) ? ' (its helper file may not be executable, or the shell path is wrong)' : '';
     return { available: false, reason: `the terminal component loaded but could not start ${shell}: ${String(err.message).split('\n')[0]}${helper}` };
   }
+  let exited;
+  const gone = new Promise((resolve) => { exited = resolve; });
   const outcome = await new Promise((resolve) => {
     const timer = setTimeout(() => resolve('running'), wait);
     proc.onData(() => { clearTimeout(timer); resolve('output'); });
-    proc.onExit(({ exitCode }) => { clearTimeout(timer); resolve(exitCode === 0 ? 'exited' : `exit ${exitCode}`); });
+    proc.onExit(({ exitCode }) => { exited(); clearTimeout(timer); resolve(exitCode === 0 ? 'exited' : `exit ${exitCode}`); });
   });
   try { proc.kill(); } catch {}
+  // On Windows a ConPTY left closing when the doctor exits can keep the process from ending for minutes, so wait (briefly)
+  // until the shell has really gone.
+  let stop;
+  await Promise.race([gone, new Promise((r) => { stop = setTimeout(r, 3000); })]);
+  clearTimeout(stop);
   if (outcome.startsWith('exit ')) return { available: false, reason: `the shell ${shell} stopped at once (${outcome})` };
   return { available: true, detail: `started ${shell} and stopped it` };
 }

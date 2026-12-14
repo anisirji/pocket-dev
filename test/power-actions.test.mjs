@@ -5,8 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createPlatform } from '../src/core/platform.js';
+import { fileURLToPath } from 'node:url';
 import { startServer, until, HOSTNAME, TOKEN } from './helpers/server.mjs';
 
+// The server emulates macOS and runs helpers/fake-power.mjs as osascript, sudo, pmset and scutil. Windows cannot start a
+// script file as a program (spawn EFTYPE), so these run on macOS and Linux only.
+const NO_STUB = process.platform === 'win32' && 'the macOS tool stub is a Node script, which Windows cannot run as a program';
 const PASSWORD = 'fixture pass\'word';
 // A phone on Wi-Fi: a request that is not from this Mac itself and not through the tunnel (no TLS on either hop).
 const PHONE = { 'x-forwarded-for': '192.168.1.50' };
@@ -17,7 +21,7 @@ async function fixture(t, { network, token } = {}) {
   const file = path.join(root, 'power.json');
   const update = (patch) => fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file)), ...patch }));
   fs.writeFileSync(file, JSON.stringify({ disabled: false, closed: false, password: PASSWORD }));
-  const stub = new URL('./helpers/fake-power.mjs', import.meta.url).pathname;
+  const stub = fileURLToPath(new URL('./helpers/fake-power.mjs', import.meta.url));
   const server = await startServer(t, { network, token, env: { POCKET_DEV_PLATFORM: 'darwin', POCKET_DEV_POWER_FIXTURE: file,
     POCKET_DEV_PMSET: stub, POCKET_DEV_IOREG: stub, POCKET_DEV_OSASCRIPT: stub, POCKET_DEV_UPDATE_CHECK: stub,
     POCKET_DEV_SUDO: stub, POCKET_DEV_SCUTIL: stub, USER: 'fixture-user', POCKET_DEV_SHUTDOWN_BLOCKED_MS: '150' } });
@@ -28,7 +32,7 @@ async function fixture(t, { network, token } = {}) {
   return { server, cookie, call, read, update, log };
 }
 
-test('lid changes require login, CSRF, explicit confirmation and a boolean; legacy local routes cannot elevate', async (t) => {
+test('lid changes require login, CSRF, explicit confirmation and a boolean; legacy local routes cannot elevate', { skip: NO_STUB }, async (t) => {
   const f = await fixture(t), body = { confirmed: true, disabled: true };
   assert.equal((await f.call('lid', body, { cookie: undefined })).status, 401);
   assert.equal((await f.call('lid', body, { csrf: false })).status, 403);
@@ -39,7 +43,7 @@ test('lid changes require login, CSRF, explicit confirmation and a boolean; lega
   assert.deepEqual(f.log(), []);
 });
 
-test('lid on and off use native authorization, verify the setting and never create a terminal', async (t) => {
+test('lid on and off use native authorization, verify the setting and never create a terminal', { skip: NO_STUB }, async (t) => {
   const f = await fixture(t);
   for (const disabled of [true, false]) {
     const result = await f.call('lid', { disabled, confirmed: true, command: 'ignored; not a command API' });
@@ -51,7 +55,7 @@ test('lid on and off use native authorization, verify the setting and never crea
   assert.deepEqual((await f.server.request('GET', '/api/sessions', { cookie: f.cookie })).data, []);
 });
 
-test('closed lid, cancellation and failed authorization keep the original setting', async (t) => {
+test('closed lid, cancellation and failed authorization keep the original setting', { skip: NO_STUB }, async (t) => {
   const f = await fixture(t);
   f.update({ closed: true }); assert.equal((await f.call('lid', { disabled: true, confirmed: true })).status, 409); assert.deepEqual(f.log(), []);
   f.update({ closed: false, cancel: true }); const cancel = await f.call('lid', { disabled: true, confirmed: true });
@@ -59,7 +63,7 @@ test('closed lid, cancellation and failed authorization keep the original settin
   f.update({ cancel: false, fail: true }); assert.equal((await f.call('lid', { disabled: true, confirmed: true })).status, 503); assert.equal(f.read().disabled, false);
 });
 
-test('one pending approval refuses competing actions and rechecks the lid after approval', async (t) => {
+test('one pending approval refuses competing actions and rechecks the lid after approval', { skip: NO_STUB }, async (t) => {
   const f = await fixture(t); f.update({ hold: true });
   const pending = f.call('lid', { disabled: true, confirmed: true });
   await until(() => f.log().length === 1);
@@ -69,7 +73,7 @@ test('one pending approval refuses competing actions and rechecks the lid after 
   f.update({ closed: true, hold: false }); assert.equal((await pending).status, 503); assert.equal(f.read().disabled, false);
 });
 
-test('sleep with lid sleep disabled restores it through authorization and honors update refusal', async (t) => {
+test('sleep with lid sleep disabled restores it through authorization and honors update refusal', { skip: NO_STUB }, async (t) => {
   const f = await fixture(t); f.update({ disabled: true, updating: true });
   assert.equal((await f.call('sleep', { confirmed: true })).status, 409); assert.deepEqual(f.log(), []);
   f.update({ updating: false }); assert.equal((await f.call('sleep', {})).status, 400);
@@ -79,7 +83,7 @@ test('sleep with lid sleep disabled restores it through authorization and honors
   assert.deepEqual((await f.server.request('GET', '/api/sessions', { cookie: f.cookie })).data, []);
 });
 
-test('force shutdown requires confirmation and approval; cancellation does not end terminals or schedule shutdown', async (t) => {
+test('force shutdown requires confirmation and approval; cancellation does not end terminals or schedule shutdown', { skip: NO_STUB }, async (t) => {
   const f = await fixture(t); f.update({ cancel: true });
   const terminal = await f.server.request('POST', '/api/sessions', { cookie: f.cookie, body: { cwd: f.server.home } });
   assert.equal(terminal.status, 201);
@@ -106,7 +110,7 @@ function assertPasswordOnlyOnStdin(f, password = PASSWORD) {
   assert.equal(fs.readFileSync(path.join(f.server.root, 'config.json'), 'utf8').includes(password), false);
 }
 
-test('this Mac gets the native prompt; a phone types the password, warned only when the link is not encrypted', async (t) => {
+test('this Mac gets the native prompt; a phone types the password, warned only when the link is not encrypted', { skip: NO_STUB }, async (t) => {
   const f = await fixture(t, { network: { wifi: true, internet: { kind: 'domain', hostname: HOSTNAME } }, token: TOKEN });
   assert.deepEqual((await f.server.request('GET', '/api/power', { cookie: f.cookie })).data.adminAuth, { method: 'native' });
   const phone = await f.server.login({ headers: PHONE });
@@ -126,7 +130,7 @@ test('this Mac gets the native prompt; a phone types the password, warned only w
   assertPasswordOnlyOnStdin(f);
 });
 
-test('a phone must send the password; sudo runs only the fixed command, with the password on standard input', async (t) => {
+test('a phone must send the password; sudo runs only the fixed command, with the password on standard input', { skip: NO_STUB }, async (t) => {
   const f = await fixture(t);
   const phone = await f.server.login({ headers: PHONE });
   const call = (action, body) => f.server.request('POST', `/api/power/${action}`, { cookie: phone.cookie, headers: PHONE, body });
@@ -156,7 +160,7 @@ test('a phone must send the password; sudo runs only the fixed command, with the
   assertPasswordOnlyOnStdin(f);
 });
 
-test('a wrong password or a non-admin account changes nothing and says why; a guard after approval is not a wrong password', async (t) => {
+test('a wrong password or a non-admin account changes nothing and says why; a guard after approval is not a wrong password', { skip: NO_STUB }, async (t) => {
   const f = await fixture(t);
   const phone = await f.server.login({ headers: PHONE });
   const lid = (password) => f.server.request('POST', '/api/power/lid', { cookie: phone.cookie, headers: PHONE, body: { disabled: true, confirmed: true, password } });
@@ -178,7 +182,7 @@ test('a wrong password or a non-admin account changes nothing and says why; a gu
   assertPasswordOnlyOnStdin(f);
 });
 
-test('five wrong passwords lock out every password, the right one included, without running sudo', async (t) => {
+test('five wrong passwords lock out every password, the right one included, without running sudo', { skip: NO_STUB }, async (t) => {
   const f = await fixture(t);
   const phone = await f.server.login({ headers: PHONE });
   const lid = (password) => f.server.request('POST', '/api/power/lid', { cookie: phone.cookie, headers: PHONE, body: { disabled: true, confirmed: true, password } });
@@ -194,7 +198,7 @@ test('five wrong passwords lock out every password, the right one included, with
   assert.equal(f.log().length, runs, 'a locked request never reaches sudo'); assert.equal(f.read().disabled, false);
 });
 
-test('a right password resets the wrong-password count', async (t) => {
+test('a right password resets the wrong-password count', { skip: NO_STUB }, async (t) => {
   const f = await fixture(t);
   const phone = await f.server.login({ headers: PHONE });
   const lid = (disabled, password) => f.server.request('POST', '/api/power/lid', { cookie: phone.cookie, headers: PHONE, body: { disabled, confirmed: true, password } });

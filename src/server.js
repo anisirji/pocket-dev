@@ -111,7 +111,7 @@ function hostAllowed(host) {
   if (remoteNames().includes(name) && (port === null || port === 443)) return true;
   const extra = config.read().allowedHosts;
   if (Array.isArray(extra) && extra.some((h) => typeof h === 'string' && h.toLowerCase() === name)) return true;
-  return (port ?? 80) === PORT && [...LOOPBACK_NAMES, localName(), ...lanIps()].includes(name);
+  return (port ?? 80) === PORT && [...LOOPBACK_NAMES, ...platform.hostNames(), ...lanIps()].includes(name);
 }
 // The internet hostname is served only through the connector on https. Anything else naming it (Cloudflare relaying a
 // plain-http visit, a LAN client choosing that Host) would otherwise run as a Wi-Fi request and get a Wi-Fi cookie.
@@ -122,7 +122,7 @@ const HSTS = 'max-age=31536000';
 function handoffArrival(req) {
   if (fromConnector(req)) return { direction: 'to-remote', host: cookieHost(req) };
   const parsed = parseHost(req.headers.host);
-  const lan = Boolean(parsed) && parsed.port === PORT && [localName(), ...lanIps()].includes(parsed.name);
+  const lan = Boolean(parsed) && parsed.port === PORT && [...platform.hostNames(), ...lanIps()].includes(parsed.name);
   return lan ? { direction: 'to-lan', host: 'lan' } : null;
 }
 const remoteHost = () => (urls().remote ? new URL(urls().remote).hostname : null);
@@ -1222,7 +1222,7 @@ const publishDomain = async () => {
   if (network().internet.kind === 'domain' && readToken()) await tunnel.start();
 };
 const access = createPhoneAccess({
-  server, wss, port: PORT, host: WIFI ? '0.0.0.0' : '127.0.0.1', config, log: auth.admin.log,
+  server, wss, port: PORT, host: WIFI ? '::' : '127.0.0.1', config, log: auth.admin.log,
   onOpen: publishDomain,
   onClose: () => tunnel.stop(),
   forwards: { ports: () => [...forwards.keys()], open: openForward, close: closeForward },

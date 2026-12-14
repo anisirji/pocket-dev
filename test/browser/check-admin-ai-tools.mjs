@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { startServer, pause } from '../helpers/server.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const cleanups = [], t = { after: (fn) => cleanups.push(fn) };
 let browser;
 try {
-  const fake = new URL('../helpers/fake-claude.mjs', import.meta.url).pathname;
+  const fake = fileURLToPath(new URL('../helpers/fake-claude.mjs', import.meta.url));
   const server = await startServer(t, { env: { POCKET_DEV_CLAUDE: fake } });
   await server.local('POST', '/api/permissions/setup', { status: 'skipped' });
   assert.equal((await server.local('GET', '/api/setup/status')).status, 200);

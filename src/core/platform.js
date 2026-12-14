@@ -174,7 +174,9 @@ export function createPlatform({
   const host = mac
     ? { the: 'the Mac', The: 'The Mac', this: 'this Mac', This: 'This Mac', mac: 'Mac', Mac: 'Mac' }
     : { the: 'the host computer', The: 'The host computer', this: 'this computer', This: 'This computer', mac: 'computer', Mac: 'Computer' };
-  const onPath = (name) => (env.PATH ?? env.Path ?? '').split(win ? ';' : ':').filter(Boolean).some((d) => exists(path.join(d, name)));
+  // Paths handed to this system's programs follow its own separators, also when POCKET_DEV_PLATFORM names another system.
+  const sysPath = win ? path.win32 : path.posix;
+  const onPath = (name) => (env.PATH ?? env.Path ?? '').split(win ? ';' : ':').filter(Boolean).some((d) => exists(sysPath.join(d, name)));
 
   // Resolves one { trashPath } or { error } per path, in order. trashPath is null when the system does not say.
   async function trash(paths) {
@@ -814,18 +816,18 @@ $src.Dispose()`;
   async function screenshot(dir, { display } = {}) {
     need('screenshot');
     if (mac) {
-      const file = path.join(dir, 'raw.jpg');
+      const file = sysPath.join(dir, 'raw.jpg');
       if (display != null && (!Number.isInteger(display) || display < 1 || display > 16)) throw new Error('Choose an available display.');
       await sh(tool('SCREENCAPTURE', '/usr/sbin/screencapture'), ['-x', ...(display == null ? ['-m'] : ['-D', String(display)]), '-t', 'jpg', file], { timeout: 15_000 });
       return file;
     }
     if (win) {
-      const file = path.join(dir, 'raw.jpg');
+      const file = sysPath.join(dir, 'raw.jpg');
       await powershell(WIN_CAPTURE, { timeout: 15_000, env: { ...env, POCKET_DEV_OUT: file } });
       return file;
     }
     const [name, args, ext] = linuxCapture();
-    const file = path.join(dir, `raw.${ext}`);
+    const file = sysPath.join(dir, `raw.${ext}`);
     await sh(name, args(file), { timeout: 15_000 });
     return file;
   }
@@ -949,6 +951,15 @@ $src.Dispose()`;
     return name.endsWith('.local') ? name : `${name}.local`;
   }
 
+  // Every name another computer may use to reach this one on the LAN. Windows (and Linux with Avahi) answer mDNS for
+  // <hostname>.local even though Pocket Dev does not advertise it, so a request naming exactly this computer's own
+  // .local name is accepted. A DNS-rebinding page cannot be served under that name, so accepting it is safe.
+  function hostNames() {
+    if (mac) return [localName()];
+    const name = hostname().toLowerCase().replace(/\.local$/, '');
+    return name ? [`${name}.local`] : [];
+  }
+
   // Login shells take -l; PowerShell and cmd have no such flag.
   function shellArgs(shell) {
     const name = shell.split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
@@ -1034,7 +1045,7 @@ $src.Dispose()`;
     listApps, installedApps, launchApp, openInVSCode, quitApp, appWindows, processTable, systemApps, macScript, windowPermission, probeWindowAccess,
     screenshot, resizeImage,
     installService, serviceStatus, setAutostart, stopService, uninstallService, servicePlan: servicePlanFor,
-    lanIps, localName, hostname, computerName, user, shellArgs, portOwner,
+    lanIps, localName, hostNames, hostname, computerName, user, shellArgs, portOwner,
   };
 }
 

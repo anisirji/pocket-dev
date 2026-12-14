@@ -131,6 +131,7 @@ test('a missing cloudflared is reported with the install command instead of spaw
   net.internet = { kind: 'quick', hostname: null };
   const view = await tunnel.start();
   assert.equal(view.status, 'error');
-  assert.match(view.error, /brew install cloudflared/);
+  assert.match(view.error, process.platform === 'win32' ? /winget install Cloudflare\.cloudflared/
+    : process.platform === 'darwin' ? /brew install cloudflared/ : /developers\.cloudflare\.com/);
   assert.equal(spawned.length, 0);
 });

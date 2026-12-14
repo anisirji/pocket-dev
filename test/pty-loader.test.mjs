@@ -61,7 +61,8 @@ test('fixHelperPermissions makes a non-executable spawn-helper executable and le
   const from = new URL(`file://${root}/x.js`).href;
   assert.deepEqual(fixHelperPermissions('win32', from), []);
   assert.deepEqual(fixHelperPermissions('darwin', from), [helper]);
-  assert.equal(fs.statSync(helper).mode & 0o111, 0o111);
-  assert.deepEqual(fixHelperPermissions('darwin', from), [], 'idempotent');
+  if (process.platform !== 'win32') assert.equal(fs.statSync(helper).mode & 0o111, 0o111);
+  // Windows cannot set an executable bit, so there the helper never stops looking non-executable.
+  if (process.platform !== 'win32') assert.deepEqual(fixHelperPermissions('darwin', from), [], 'idempotent');
   assert.deepEqual(fixHelperPermissions('darwin', new URL('file:///nonexistent/x.js').href), [], 'no node-pty: nothing, no throw');
 });

@@ -51,9 +51,16 @@ $global:LASTEXITCODE = 0
 & ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(command).toString('base64')}'))))
 exit $LASTEXITCODE
 `;
+  // The script is handed over as a file in the command's private temp folder, not as -EncodedCommand: Microsoft
+  // Defender's command-line heuristic (CMD_HSTR:General.ML) blocks a powershell.exe whose command line carries a long
+  // base64 script with P/Invoke, and the spawn then fails with EPERM. A script block read from the file is also not
+  // subject to the execution policy, which would refuse -File on a default Windows install.
+  const scriptPath = path.win32.join(temp, 'pocket-command.ps1');
+  const quoted = scriptPath.replace(/['‘’‚‛]/g, '$&$&');
   return {
     bin: path.win32.join(windows, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
-    args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+    args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', `& ([ScriptBlock]::Create([IO.File]::ReadAllText('${quoted}', [Text.Encoding]::UTF8)))`],
+    script, scriptPath,
     env: { PATH: parent.PATH || parent.Path || '', PATHEXT: parent.PATHEXT || '.COM;.EXE;.BAT;.CMD',
       SystemRoot: windows, WINDIR: windows, SystemDrive: path.win32.parse(windows).root.slice(0, 2),
       ComSpec: path.win32.join(windows, 'System32', 'cmd.exe'),

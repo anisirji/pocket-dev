@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { startServer, until, pause } from '../helpers/server.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const cleanup = []; let browser, page;
 try {
-  const s = await startServer({ after: (fn) => cleanup.unshift(fn) }, { env: { POCKET_DEV_CLAUDE: new URL('../helpers/fake-claude.mjs', import.meta.url).pathname } });
+  const s = await startServer({ after: (fn) => cleanup.unshift(fn) }, { env: { POCKET_DEV_CLAUDE: fileURLToPath(new URL('../helpers/fake-claude.mjs', import.meta.url)) } });
   const home = fs.realpathSync(s.home), a = path.join(home, 'Project A'), b = path.join(home, 'Project B');
   for (const root of [a, b]) { fs.mkdirSync(root); fs.mkdirSync(path.join(root, 'src')); fs.writeFileSync(path.join(root, 'index.js'), 'const version = 1;\n'); fs.writeFileSync(path.join(root, 'src', 'child.js'), 'export default 1;\n'); }
   const { cookie } = await s.login();

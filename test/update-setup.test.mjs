@@ -61,8 +61,9 @@ const text = (f) => f.out.join('\n');
 function fakeUpdate({ latest = '1.3.0', version = '1.2.0', skip = false, npmCode = 0, error = null } = {}) {
   const calls = { npm: 0, reexec: 0 };
   const real = createUpdater({
-    version, root: '/g/node_modules/@anisirji/pocket-dev', env: skip ? { POCKET_DEV_NO_UPDATE_CHECK: '1' } : {},
-    realpath: (p) => p, globalRoot: async () => '/g/node_modules',
+    // Paths in this system's separators, as the updater reads real resolved paths.
+    version, root: path.join(path.sep, 'g', 'node_modules', '@anisirji', 'pocket-dev'), env: skip ? { POCKET_DEV_NO_UPDATE_CHECK: '1' } : {},
+    realpath: (p) => p, globalRoot: async () => path.join(path.sep, 'g', 'node_modules'),
     fetchLatest: async () => { if (error) throw new Error(error); return latest; },
     run: async () => { calls.npm++; return { code: npmCode, stdout: '', stderr: '' }; },
     readVersion: () => latest, hasService: async () => false,

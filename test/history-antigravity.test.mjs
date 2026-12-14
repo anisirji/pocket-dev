@@ -46,7 +46,7 @@ function api() {
     readJson: async (req) => req.body ?? {},
     deviceFor: () => ({ id: 'dev1', name: 'Pixel 8', ip: '192.168.1.20' }),
     log: () => {},
-    system: { listProcesses: async () => [], kill() {}, sleep: async () => {}, uid: process.getuid(), selfPid: 999_999 },
+    system: { listProcesses: async () => [], kill() {}, sleep: async () => {}, uid: (process.getuid?.() ?? 0), selfPid: 999_999 },
   });
   const call = async (method, url, body) => {
     const res = {};

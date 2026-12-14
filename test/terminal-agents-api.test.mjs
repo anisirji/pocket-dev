@@ -11,7 +11,7 @@ process.env.POCKET_DEV_CODEX_DIR = path.join(root, 'codex');
 const { createHistoryApi } = await import('../src/conversations/history.js');
 test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-const ME = process.getuid();
+const ME = (process.getuid?.() ?? 0);
 const ID = '5a1b2c3d-1111-4222-8333-944455556666';
 const folder = path.join(process.env.POCKET_DEV_CLAUDE_DIR, '-tmp-app');
 fs.mkdirSync(path.join(folder, ID, 'subagents'), { recursive: true });

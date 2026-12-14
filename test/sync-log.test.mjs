@@ -124,7 +124,7 @@ test('persistence: reload restores state, cursors and the local counter', () => 
   const other = createSyncLog({ device: 'B', now: clockAt(100) });
   a.apply([other.append({ type: 'm', key: 'j', value: 'b' })]);
   a.remove('m', 'j');
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   fs.appendFileSync(file, '{"torn":'); // crash mid-write
 
   const r = createSyncLog({ device: 'A', file, now: clockAt(50) }); // clock went backwards
@@ -135,7 +135,7 @@ test('persistence: reload restores state, cursors and the local counter', () => 
   assert.equal(r.get('k'), 'v3'); // hybrid time did not go backwards
 
   r.compact();
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   assert.equal(fs.readdirSync(path.dirname(file)).length, 1);
   const r2 = createSyncLog({ device: 'A', file });
   assert.deepEqual(obj(r2.state()), obj(r.state()));

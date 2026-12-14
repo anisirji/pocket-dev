@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+// The computer is named the way the product names it: "your Mac" on a Mac, "your computer" elsewhere.
+const HOST = (await import('../src/core/platform.js')).platform.host;
 
 // History reads its folders from these at call time, so a temp store stands in for ~/.claude and ~/.codex.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-dev-takeover-'));
@@ -14,7 +16,7 @@ const { createChatApi } = await import('../src/chat/index.js');
 // A chat saves itself a second after it changes, so the store stays until those saves are done.
 test.after(async () => { await new Promise((r) => setTimeout(r, 1500)); fs.rmSync(root, { recursive: true, force: true }); });
 
-const ME = process.getuid();
+const ME = (process.getuid?.() ?? 0);
 const ID = '0b3c1d2e-1111-4222-8333-944455556666';
 const app = path.join(root, 'app');
 fs.mkdirSync(app);
@@ -123,7 +125,7 @@ test('the Open in Pocket Dev section lists Pocket Dev copies with the resume com
   assert.equal(items[0].cwd, app);
   assert.ok(items[0].details.includes(`Then run: claude --resume ${ID}`));
   assert.equal(await t.handle.openHere.act(`claude:${ID}`), true);
-  assert.deepEqual(ended, [['term9', 'Continued on your Mac']]);
+  assert.deepEqual(ended, [['term9', `Continued on your ${HOST.mac}`]]);
   assert.deepEqual(system.signals, [[7002, 'SIGHUP']], 'take over itself sent nothing; VS Code was left alone');
   assert.equal(t.logged[0].by, 'mac');
   assert.equal(await t.handle.openHere.act('claude:not-a-real-id!'), false);
@@ -145,7 +147,7 @@ test('Continue on Mac closes only Pocket Dev copies, names the resume command, a
   const byTerminal = await t.call('POST', '/api/history/mac', { terminalId: 'term9' });
   assert.equal(byTerminal.status, 200, JSON.stringify(byTerminal.body));
   assert.deepEqual([byTerminal.body.tool, byTerminal.body.id, byTerminal.body.cwd, byTerminal.body.command], ['claude', ID, app, `claude --resume ${ID}`]);
-  assert.deepEqual(ended, [['term9', 'Continued on your Mac']]);
+  assert.deepEqual(ended, [['term9', `Continued on your ${HOST.mac}`]]);
   assert.deepEqual(system.signals, [[7002, 'SIGHUP']], 'VS Code was left alone');
   assert.deepEqual([t.logged[0].type, t.logged[0].by, t.logged[0].deviceId], ['conversation-taken-over', 'phone', 'dev1']);
 
@@ -310,7 +312,7 @@ test('a busy Mac reply opens the chat at once, held: messages queue, the model w
   await until(() => t.sent.length === 1, 'the queued message to go out');
   assert.deepEqual(t.sent, ['then add tests']);
   const view = await t.get(id);
-  assert.ok(view.events.some((e) => e.type === 'status' && e.text === 'Continued here. Claude Code in VS Code on your Mac was closed, so its window may say the session ended. That is normal, nothing is lost. Use Continue on computer in chat settings to go back.'));
+  assert.ok(view.events.some((e) => e.type === 'status' && e.text === `Continued here. Claude Code in VS Code on your ${HOST.mac} was closed, so its window may say the session ended. That is normal, nothing is lost. Use Continue on computer in chat settings to go back.`));
   assert.equal((await t.chat('PATCH', `/api/chat/${id}`, { settings: { model: 'sonnet' } })).status, 200, 'the model can change again');
 });
 
@@ -339,7 +341,7 @@ test('Stop on a held chat stops the Mac reply with SIGINT, takes over, and sends
   assert.deepEqual(t.signals, [[t.holder.pid, 'SIGINT']], 'the busy holder gets SIGINT to finish its write, as a confirmed take over');
   await until(() => t.sent.length === 1, 'the queued message to go out');
   assert.deepEqual(t.sent, ['do this instead']);
-  assert.ok((await t.get(id)).events.some((e) => e.text === 'Stopped the reply on your Mac. The conversation continues here. Claude Code in VS Code was closed, so its window may say the session ended. That is normal.'));
+  assert.ok((await t.get(id)).events.some((e) => e.text === `Stopped the reply on your ${HOST.mac}. The conversation continues here. Claude Code in VS Code was closed, so its window may say the session ended. That is normal.`));
 });
 
 test('a chat still held when Pocket Dev restarts comes back released, with its waiting messages not sent', async () => {
@@ -365,7 +367,7 @@ test('a Stop that had to end the program at once (Windows, no console) says its 
   const { id } = (await t.open()).body.chat;
   await t.chat('POST', `/api/chat/${id}/interrupt`);
   await until(async () => (await t.get(id)).held === null, 'the hold to end');
-  assert.ok((await t.get(id)).events.some((e) => e.text === 'Stopped the reply on your Mac. Its last step may be lost. The conversation continues here. Claude Code in VS Code was closed, so its window may say the session ended. That is normal.'));
+  assert.ok((await t.get(id)).events.some((e) => e.text === `Stopped the reply on your ${HOST.mac}. Its last step may be lost. The conversation continues here. Claude Code in VS Code was closed, so its window may say the session ended. That is normal.`));
 });
 
 const ticks = (n) => new Promise((r) => setTimeout(r, n * 15 + 30));
@@ -403,7 +405,7 @@ test('sending from the phone takes over: the idle Mac program gets SIGINT first 
   assert.deepEqual(t.signals, [[t.holder.pid, 'SIGINT']]);
   await until(() => t.sent.length === 1, 'the message to go out');
   assert.deepEqual(t.sent, ['continue on the phone']);
-  assert.ok((await t.get(id)).events.some((e) => e.text?.startsWith('Continued here. Claude Code in VS Code on your Mac was closed')));
+  assert.ok((await t.get(id)).events.some((e) => e.text?.startsWith(`Continued here. Claude Code in VS Code on your ${HOST.mac} was closed`)));
 });
 
 test('a Mac program that closes by itself ends the hold with no signal sent', async () => {
@@ -414,7 +416,7 @@ test('a Mac program that closes by itself ends the hold with no signal sent', as
   await until(async () => (await t.get(id)).held === null, 'the hold to end');
   assert.deepEqual(t.signals, []);
   const view = await t.get(id);
-  assert.equal(view.events.at(-1).text, 'Claude Code in VS Code closed on your Mac. The conversation continues here.');
+  assert.equal(view.events.at(-1).text, `Claude Code in VS Code closed on your ${HOST.mac}. The conversation continues here.`);
   assert.equal(view.nativeReleased, false, 'the chat continues here');
 });
 

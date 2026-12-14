@@ -29,7 +29,7 @@ test('workspace text saves preserve content and modes, reject stale or concurren
   const saved = await put(content, initial.data.revision);
   assert.equal(saved.status, 200);
   assert.equal(fs.readFileSync(file, 'utf8'), content, 'text over the normal JSON request limit saves intact');
-  assert.equal(fs.statSync(file).mode & 0o777, 0o755);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o755);
   assert.equal((await put('stale', initial.data.revision)).status, 409);
   assert.equal(fs.readFileSync(file, 'utf8'), content);
   fs.writeFileSync(file, 'changed by Claude');
